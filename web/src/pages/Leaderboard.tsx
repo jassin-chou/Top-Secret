@@ -2,7 +2,8 @@
  * 排行榜與獎牌：#/leaderboard
  * - 只計算跟真人的對戰；用 Google 登入、打滿 MIN_RANKED_GAMES 場才會上榜
  * - 名字是 Gmail 的 @ 前面那段，後面接著獎牌：
- *   登入的人可以自己挑最多 4 面展示；沒挑過就自動顯示最稀有的 3 面
+ *   固定最多顯示 4 面：登入的人可以自己挑，沒挑過就自動顯示最稀有的 4 面；
+ *   沒顯示出來的獎牌用 +N 表示
  */
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -82,7 +83,6 @@ export function LeaderboardPage({ backend, account, onSignIn }: Props) {
 
   const rows = data?.boards[scope] ?? [];
   const me = data?.me;
-  const myRank = data?.boards.all.find((r) => r.me)?.rank;
   const earned = useMemo(() => new Set(Object.keys(me?.medals ?? {})), [me]);
   const guest = !account || account.guest;
 
@@ -120,10 +120,10 @@ export function LeaderboardPage({ backend, account, onSignIn }: Props) {
     <section className="leaderboard">
       <header className="history-head">
         <h1 className="room-title">排行榜</h1>
-        <p className="hint">只算跟真人的對戰，跟電腦練習不算。用 Google 登入、跟真人打滿 {MIN_RANKED_GAMES} 場（所有玩法合計）就會上榜，玩過的玩法也會出現在那個玩法的榜上。</p>
+        <p className="hint lb-intro">只算跟真人的對戰，跟電腦練習不算。用 Google 登入、跟真人打滿 {MIN_RANKED_GAMES} 場（各玩法合計）就會上榜。</p>
       </header>
 
-      {guest ? (
+      {guest && (
         <div className="account-card account-card--guest">
           <div>
             <h2>登入 Google 才會上榜</h2>
@@ -131,23 +131,6 @@ export function LeaderboardPage({ backend, account, onSignIn }: Props) {
           </div>
           <GoogleButton onSignIn={onSignIn} />
         </div>
-      ) : (
-        me && (
-          <div className="lb-me">
-            <p>
-              你在排行榜上叫 <strong>{me.name ?? '（讀取中）'}</strong>
-            </p>
-            <p className="lb-me-record">
-              跟真人 {me.games} 場、贏 {me.wins} 場
-              {me.games > 0 && `，勝率 ${Math.round((me.wins / me.games) * 100)}%`}
-              {me.games >= MIN_RANKED_GAMES
-                ? myRank
-                  ? `，目前第 ${myRank} 名`
-                  : ''
-                : `。再打 ${MIN_RANKED_GAMES - me.games} 場就會上榜`}
-            </p>
-          </div>
-        )
       )}
 
       <div className="history-filters" role="group" aria-label="依玩法看排行">

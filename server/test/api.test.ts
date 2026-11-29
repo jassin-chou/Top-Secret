@@ -366,8 +366,8 @@ test('leaderboard: Google players, games against people only, medals', async () 
   assert.equal(lb.boards.ab.length, 2);
   assert.ok('first_win' in lb.me.medals);
   assert.ok('bot_slayer' in lb.me.medals);
-  // 名字後面預設只顯示最稀有的 3 面，其餘算在 more
-  assert.deepEqual(lb.boards.all[0].medals, sortMedals(Object.keys(lb.me.medals)).slice(0, 3));
+  // 名字後面預設只顯示最稀有的 4 面，其餘算在 more
+  assert.deepEqual(lb.boards.all[0].medals, sortMedals(Object.keys(lb.me.medals)).slice(0, 4));
   assert.equal(lb.boards.all[0].medals.length + lb.boards.all[0].more, Object.keys(lb.me.medals).length);
   assert.equal(lb.me.name, 'amy.lin');
 
@@ -387,13 +387,14 @@ test('leaderboard: Google players, games against people only, medals', async () 
   await assert.rejects(amy('showcase', { medals: ['first_win', 'first_win', 'a', 'b', 'c'] }), /最多只能展示 4 面/);
   assert.deepEqual((await amy<Show>('showcase', { medals: ['first_win'] })).stats.showcase, ['first_win']);
   const custom = (await amy<Board>('leaderboard')).boards.all.find((r) => r.me)!;
-  assert.deepEqual([custom.medals, custom.more], [['first_win'], 0]);
+  // 自己挑的也一樣顯示還有幾面沒顯示
+  assert.deepEqual([custom.medals, custom.more], [['first_win'], Object.keys(lb.me.medals).length - 1]);
   await amy('showcase', { medals: [] });
   assert.deepEqual((await amy<Board>('leaderboard')).boards.all.find((r) => r.me)!.medals, []);
   // 恢復自動：最稀有的排前面
   assert.equal((await amy<Show>('showcase', { medals: null })).stats.showcase, null);
   const back = await amy<Board>('leaderboard');
-  assert.deepEqual(back.boards.all.find((r) => r.me)!.medals, sortMedals(Object.keys(back.me.medals)).slice(0, 3));
+  assert.deepEqual(back.boards.all.find((r) => r.me)!.medals, sortMedals(Object.keys(back.me.medals)).slice(0, 4));
 });
 
 test('invite links expire after 24 idle hours', async () => {

@@ -701,8 +701,7 @@ try {
   await G.locator('.lb-row', { hasText: 'captain.lee' }).first().waitFor();
   await G.locator('.lb-row.is-me .lb-rate', { hasText: '83' }).waitFor();
   await G.locator('.lb-row.is-me').getByRole('button', { name: /密碼破譯大師/ }).waitFor();
-  if ((await G.locator('.lb-row.is-me .medal-btn').count()) !== 3) throw new Error('名字後面最多顯示 3 面獎牌');
-  await G.locator('.lb-row.is-me .lb-more', { hasText: /^\+\d+$/ }).waitFor(); // 半夜跑會多一面「夜貓子」
+  if ((await G.locator('.lb-row.is-me .medal-btn').count()) !== 4) throw new Error('名字後面最多顯示 4 面獎牌');
   const firstMedal = await G.locator('.lb-row.is-me .medal-btn').first().getAttribute('class');
   if (!(await G.locator('.lb-row.is-me .medal-btn').first().locator('.medal--t4').count())) throw new Error(`最稀有的獎牌要排第一（${firstMedal}）`);
   await G.locator('.lb-row.is-me').getByRole('button', { name: /密碼破譯大師/ }).click();
@@ -715,7 +714,7 @@ try {
   const myMedals = G.locator('.lb-row.is-me .medal-btn');
   await G.getByRole('button', { name: '選擇展示的獎牌' }).click();
   const filled = G.locator('.showcase-slot.is-filled');
-  if ((await filled.count()) !== 3) throw new Error('一開始要帶入目前自動顯示的 3 面');
+  if ((await filled.count()) !== 4) throw new Error('一開始要帶入目前自動顯示的 4 面');
   while (await filled.count()) await filled.first().click();
   await G.locator('button.medal-card', { hasText: '初登場勝利' }).click();
   await G.locator('button.medal-card', { hasText: '密碼破譯大師' }).click();
@@ -728,7 +727,7 @@ try {
   await G.waitForFunction(() => document.querySelectorAll('.lb-row.is-me .medal-btn').length === 2);
   const order = await myMedals.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? e.textContent));
   if (!/初登場勝利/.test(order[0] ?? '') || !/密碼破譯大師/.test(order[1] ?? '')) throw new Error(`要照挑的順序：${order}`);
-  if (await G.locator('.lb-row.is-me .lb-more').count()) throw new Error('自己挑的不顯示 +N');
+  await G.locator('.lb-row.is-me .lb-more', { hasText: /^\+[2-9]\d*$/ }).waitFor(); // 自己挑的也要顯示還有幾面沒顯示
   await G.getByText('（自己挑的 2 面）').waitFor();
   // 第 5 面選不進去
   await G.getByRole('button', { name: '選擇展示的獎牌' }).click();
@@ -739,8 +738,8 @@ try {
   if ((await G.locator('.showcase-slot.is-filled').count()) > 4) throw new Error('最多 4 面');
   await G.getByRole('button', { name: /改回自動/ }).click();
   await G.locator('.toast', { hasText: '改回自動顯示最稀有的獎牌' }).waitFor();
-  await G.waitForFunction(() => document.querySelectorAll('.lb-row.is-me .medal-btn').length === 3);
-  await G.getByText(/自動顯示最稀有的 3 面/).waitFor();
+  await G.waitForFunction(() => document.querySelectorAll('.lb-row.is-me .medal-btn').length === 4);
+  await G.getByText(/自動顯示最稀有的 4 面/).waitFor();
 
   await G.getByRole('button', { name: '飛機版', exact: true }).click();
   await G.getByText('上榜的人裡還沒有人跟真人玩過飛機版').waitFor();

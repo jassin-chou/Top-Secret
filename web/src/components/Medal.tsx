@@ -1,7 +1,7 @@
 /**
  * 獎牌圖示（SVG）：形狀 × 顏色 × 圖案 組合出每一面獎牌。
  * 跟網站一樣是平塗的原子筆風格：普通是描邊，稀有多一圈內框，
- * 史詩整面蓋滿像印章，傳說再加一層螢光筆底色。
+ * 史詩整面蓋滿像印章，傳說再多一圈雙線外框。
  */
 import type { ReactNode } from 'react';
 import { medalById, type MedalColor, type MedalIcon, type MedalShape } from '@planehunt/shared';
@@ -32,8 +32,10 @@ function tint(hex: string, amount = 0.88): string {
 }
 
 /** 外形（40×40）；body 是主體，extra 是畫在主體後面的裝飾（例如緞帶尾巴） */
-function shapeParts(shape: MedalShape, fill: string, dark: string, edge: string, ring: string | null): { body: ReactNode; back?: ReactNode } {
-  const common = { fill, stroke: edge, strokeWidth: 1.6, strokeLinejoin: 'round' as const };
+function shapeParts(shape: MedalShape, fill: string, dark: string, edge: string, ring: string | null, sw?: number): { body: ReactNode; back?: ReactNode } {
+  /** sw：外框粗細；畫傳說的雙線外框時會用粗線再描一次 */
+  const w = (base: number) => sw ?? base;
+  const common = { fill, stroke: edge, strokeWidth: w(1.6), strokeLinejoin: 'round' as const };
   const inner = ring ? { fill: 'none', stroke: ring, strokeWidth: 1, strokeOpacity: 0.7 } : null;
   switch (shape) {
     case 'round':
@@ -92,8 +94,8 @@ function shapeParts(shape: MedalShape, fill: string, dark: string, edge: string,
       return {
         back: (
           <>
-            <path d="M12.5 24 8 38.5l5.2-2.6 3.3 3.4L19.5 27z" fill={dark} stroke={edge} strokeWidth="1.2" strokeLinejoin="round" />
-            <path d="M27.5 24 32 38.5l-5.2-2.6-3.3 3.4L20.5 27z" fill={dark} stroke={edge} strokeWidth="1.2" strokeLinejoin="round" />
+            <path d="M12.5 24 8 38.5l5.2-2.6 3.3 3.4L19.5 27z" fill={dark} stroke={edge} strokeWidth={w(1.2)} strokeLinejoin="round" />
+            <path d="M27.5 24 32 38.5l-5.2-2.6-3.3 3.4L20.5 27z" fill={dark} stroke={edge} strokeWidth={w(1.2)} strokeLinejoin="round" />
           </>
         ),
         body: (
@@ -109,10 +111,10 @@ function shapeParts(shape: MedalShape, fill: string, dark: string, edge: string,
         body: (
           <>
             <path d="M4.5 31.5 6.2 11.5l7.6 7.8L20 6.2l6.2 13.1 7.6-7.8 1.7 20z" {...common} />
-            <rect x="4.5" y="31" width="31" height="5.5" rx="1.6" fill={dark} stroke={edge} strokeWidth="1.2" />
-            <circle cx="6.2" cy="10.5" r="2" fill={fill} stroke={edge} strokeWidth="1.1" />
-            <circle cx="20" cy="5.2" r="2.2" fill={fill} stroke={edge} strokeWidth="1.1" />
-            <circle cx="33.8" cy="10.5" r="2" fill={fill} stroke={edge} strokeWidth="1.1" />
+            <rect x="4.5" y="31" width="31" height="5.5" rx="1.6" fill={dark} stroke={edge} strokeWidth={w(1.2)} />
+            <circle cx="6.2" cy="10.5" r="2" fill={fill} stroke={edge} strokeWidth={w(1.1)} />
+            <circle cx="20" cy="5.2" r="2.2" fill={fill} stroke={edge} strokeWidth={w(1.1)} />
+            <circle cx="33.8" cy="10.5" r="2" fill={fill} stroke={edge} strokeWidth={w(1.1)} />
           </>
         ),
       };
@@ -280,6 +282,10 @@ export function Medal({ id, size = 22, locked = false, label = true }: Props) {
   const iconColor = solid ? '#ffffff' : ink;
   const ring = m.tier === 1 ? null : solid ? '#ffffff' : ink;
   const { body, back } = shapeParts(m.shape, fill, solid ? ink : tint(ink, 0.6), ink, ring);
+  // 傳說：外面再多一圈墨水線（中間留一條白縫），像雙線框的印章
+  const legend = m.tier === 4;
+  const outer = legend ? shapeParts(m.shape, ink, ink, ink, null, 6.4) : null;
+  const gap = legend ? shapeParts(m.shape, '#ffffff', '#ffffff', '#ffffff', null, 3.6) : null;
   // 星形中間比較窄，圖案縮小一點、往下一點
   const iconBox = m.shape === 'star' ? 'translate(14 14.4) scale(.75)' : m.shape === 'crown' ? 'translate(13 18) scale(.875)' : m.shape === 'ribbon' ? 'translate(13 9.5) scale(.875)' : 'translate(12 12)';
   return (
@@ -294,9 +300,19 @@ export function Medal({ id, size = 22, locked = false, label = true }: Props) {
       focusable="false"
     >
       {label && <title>{`${m.name}：${m.desc}`}</title>}
-      {back}
-      {body}
-      <g transform={iconBox}>{iconPaths(m.icon, iconColor, fill)}</g>
+      <g transform={legend ? 'translate(2.4 2.4) scale(.88)' : undefined}>
+        {outer && (
+          <>
+            {outer.back}
+            {outer.body}
+            {gap!.back}
+            {gap!.body}
+          </>
+        )}
+        {back}
+        {body}
+        <g transform={iconBox}>{iconPaths(m.icon, iconColor, fill)}</g>
+      </g>
     </svg>
   );
 }

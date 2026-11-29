@@ -3595,11 +3595,6 @@ html.is-poked .content {
   overflow: visible;
 }
 
-/* 傳說：像螢光筆描過一圈（平的，不發光） */
-.medal--t4 {
-  filter: drop-shadow(1.5px 0 0 var(--hl)) drop-shadow(-1.5px 0 0 var(--hl)) drop-shadow(0 1.5px 0 var(--hl)) drop-shadow(0 -1.5px 0 var(--hl));
-}
-
 .medal.is-locked {
   filter: grayscale(1);
   opacity: 0.3;
@@ -3627,26 +3622,6 @@ html.is-poked .content {
   max-width: var(--lobby-w);
   margin: 0 auto;
   padding-top: 16px;
-}
-
-.lb-me {
-  padding: 14px 20px;
-  border: 1.5px solid var(--grid);
-  border-left: 5px solid var(--ink);
-  border-radius: var(--radius);
-}
-
-.lb-me p {
-  margin: 0;
-}
-
-.lb-me strong {
-  color: var(--ink);
-  font-size: var(--step-1);
-}
-
-.lb-me-record {
-  color: var(--muted);
 }
 
 .lb-list {
@@ -3722,6 +3697,10 @@ html.is-poked .content {
   background: var(--ink);
   color: #ffffff;
   font-size: var(--step--1);
+}
+
+.lb-intro {
+  max-width: none;
 }
 
 .lb-medals {

@@ -43,7 +43,7 @@ export interface PlayerStats {
   medals: Partial<Record<MedalId, EarnedMedal>>;
   /**
    * 自己挑的展示獎牌（最多 SHOWCASE_MAX 面，照挑的順序）。
-   * 沒挑過是 null：排行榜自動顯示最稀有的 DEFAULT_SHOWN 面；挑了空的就是什麼都不顯示。
+   * 沒挑過是 null：排行榜自動顯示最稀有的 DEFAULT_SHOWN 面；挑了空的就只顯示 +N。
    */
   showcase: MedalId[] | null;
   /** 最近算過的對戰紀錄 id，避免同一局算兩次 */
@@ -56,7 +56,7 @@ export const MIN_RANKED_GAMES = 3;
 /** 自己挑的展示獎牌最多幾面 */
 export const SHOWCASE_MAX = 4;
 /** 沒挑過時，排行榜自動顯示最稀有的幾面 */
-export const DEFAULT_SHOWN = 3;
+export const DEFAULT_SHOWN = SHOWCASE_MAX;
 
 const emptyMode = (): ModeRecord => ({ games: 0, wins: 0, streak: 0, bestStreak: 0 });
 
@@ -337,8 +337,9 @@ export interface LeaderRow {
  */
 export function shownMedals(s: Pick<PlayerStats, 'medals' | 'showcase'>): { medals: MedalId[]; more: number } {
   const earned = sortMedals(Object.keys(s.medals));
-  if (s.showcase) return { medals: s.showcase.filter((id) => s.medals[id]).slice(0, SHOWCASE_MAX), more: 0 };
-  return { medals: earned.slice(0, DEFAULT_SHOWN), more: Math.max(0, earned.length - DEFAULT_SHOWN) };
+  const medals = s.showcase ? s.showcase.filter((id) => s.medals[id]).slice(0, SHOWCASE_MAX) : earned.slice(0, DEFAULT_SHOWN);
+  // 不管是自己挑的還是自動的，沒顯示出來的都用 +N 表示
+  return { medals, more: Math.max(0, earned.length - medals.length) };
 }
 
 /** 檢查使用者挑的展示獎牌；null 代表恢復成自動 */
