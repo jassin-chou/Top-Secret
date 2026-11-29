@@ -3,6 +3,7 @@ import {
   cellKey,
   coordLabel,
   deduceFoundPlanes,
+  type FoundPlane,
   opponentOf,
   pieceShapes,
   shipName,
@@ -105,8 +106,9 @@ export function Battle({ game, me, uid, act, onLeave, roomLabel }: Props) {
   const [cursor, setCursor] = useState<Cell | null>(null);
   const [firing, setFiring] = useState(false);
   const [markMode, setMarkMode] = useState(false);
-  // 飛機版：找到機頭後，自動推理那架飛機的位置並標出周圍一定是空的格子（偏好記在這台裝置上）
-  const [autoMark, setAutoMark] = useLocalState('planehunt.autoMark', true);
+  // 飛機版「標示邊界」：找到機頭後推理那架飛機的位置，框出飛機並標出周圍一定是空的格子。
+  // 預設關閉，按了才開（偏好記在這台裝置上）
+  const [autoMark, setAutoMark] = useLocalState('planehunt.autoMark', false);
   const canAutoMark = settings.mode === 'plane' && total > 1;
   // 推理筆記只存在自己的瀏覽器分頁，不會傳給伺服器
   const [marks, setMarks] = useSessionState<string[]>(`planehunt.marks.${game.id}.${game.round}`, []);
@@ -280,10 +282,10 @@ export function Battle({ game, me, uid, act, onLeave, roomLabel }: Props) {
                 type="button"
                 className={`chip${autoMark ? ' is-on' : ''}`}
                 aria-pressed={autoMark}
-                title="找到機頭後，推得出位置的飛機會框起來，周圍一定是空的格子會標上淡淡的點"
+                title="找到機頭後幫你推理：推得出位置的飛機會框起來，周圍一定是空的格子會標上淡淡的點"
                 onClick={() => setAutoMark(!autoMark)}
               >
-                {autoMark ? '自動標記：開' : '自動標記：關'}
+                {autoMark ? '標示邊界：開' : '標示邊界'}
               </button>
             )}
           </div>
@@ -330,14 +332,13 @@ export function Battle({ game, me, uid, act, onLeave, roomLabel }: Props) {
                 : `點格子開火。右鍵可以做記號，幫自己推理。${
                     isShip && total > 1
                       ? '擊沉的船周圍會自動標上淡淡的點，那些格子一定是空的。'
-                      : canAutoMark && autoMark
-                        ? '找到機頭後會自動推理：推得出位置的飛機會用紅筆框起來，淡淡的點是一定空的格子。'
-                        : ''
+                      : ''
                   }`
               : finished
                 ? `紅色虛線是${oppName}藏${noun}的位置。`
                 : ''}
           </p>
+          {playing && canAutoMark && <AutoMarkStatus on={autoMark} deduced={deduced} headsFound={myShots.filter((x) => x.r === 'head').length} />}
         </div>
 
         <aside className="mine">
@@ -400,5 +401,21 @@ export function Battle({ game, me, uid, act, onLeave, roomLabel }: Props) {
 
       <Legend mode={mode} />
     </section>
+  );
+}
+
+/** 飛機版「標示邊界」的說明：還推不出位置時，告訴玩家為什麼還沒框出來 */
+function AutoMarkStatus({ on, deduced, headsFound }: { on: boolean; deduced: FoundPlane[]; headsFound: number }) {
+  if (!headsFound) return null;
+  if (!on) return <p className="hint automark-status">想讓系統幫你推理飛機位置、標出旁邊一定是空的格子，可以按上方的「標示邊界」。</p>;
+  const pending = deduced.filter((d) => !d.known && d.options.length > 1);
+  if (!pending.length) {
+    return <p className="hint automark-status">找到的飛機位置都推出來了：紅框是飛機，淡淡的點一定是空的。</p>;
+  }
+  const list = pending.map((d) => `${coordLabel(d.head.x, d.head.y)} 的飛機還有 ${d.options.length} 種可能的方向`).join('、');
+  return (
+    <p className="hint automark-status">
+      {list}，多開幾砲排除掉其他方向後就會框出來；淡淡的點是不管朝哪邊都一定空的格子。
+    </p>
   );
 }

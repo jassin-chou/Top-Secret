@@ -450,7 +450,7 @@ test('phone invite link skips virtual network adapters', () => {
 test('invite link preview: /i/<code> shows who invites you to which game (for LINE cards)', async () => {
   const site = base.replace(/\/api$/, '');
   const host = client('token-host-host-host-hos');
-  const { game } = await host<{ game: GameView }>('create', {
+  const { game } = await host('create', {
     name: '阿明<b>',
     settings: { mode: 'ship', size: 10, fleet: [5, 4, 3, 3, 2] },
   });
