@@ -148,11 +148,14 @@ try {
   step(`房號 ${code}`);
   await shot(A, '02-waiting');
 
-  step('邀請連結帶著 ?openExternalBrowser=1（LINE 會改用手機瀏覽器開）');
-  const invite = await A.evaluate((c) => {
-    // 跟「複製邀請連結」用的是同一個格式
-    return `${location.origin}${location.pathname}?openExternalBrowser=1#/r/${c}`;
-  }, code);
+  step('邀請連結是 /i/房號：LINE 抓得到「誰邀請你玩哪一種」的預覽卡片，帶 ?openExternalBrowser=1');
+  const invite = `${BASE}i/${code}?openExternalBrowser=1`;
+  const card = await (await fetch(invite)).text();
+  const ogTitle = /property="og:title" content="([^"]*)"/.exec(card)?.[1];
+  if (ogTitle !== '阿明 邀請你玩「尋機頭（飛機版）」｜絕對機密 Top Secret') throw new Error(`預覽卡片標題不對：${ogTitle}`);
+  if (!/property="og:description" content="房號 [A-Z0-9]+：7×7 空域，每人 2 架「火箭」/.test(card)) throw new Error('預覽卡片說明要有設定');
+  if (!/property="og:image" content="http[^"]+\/og\/plane\.png"/.test(card)) throw new Error('預覽卡片要有飛機版的圖');
+  if ((await fetch(/property="og:image" content="([^"]+)"/.exec(card)[1])).status !== 200) throw new Error('預覽圖要抓得到');
 
   step('從 LINE 內建瀏覽器打開：上方有提醒，按 Google 登入不會開彈窗、改成提示');
   const ctxL = await browser.newContext({
@@ -705,12 +708,44 @@ try {
   if (await G.locator('.lb-row', { hasText: '測試' }).count()) throw new Error('不該出現暱稱，要用 Gmail 前綴');
   await G.locator('.medal-card.is-earned', { hasText: '好人緣' }).count();
   await shot(G, '23-leaderboard');
-  await G.getByRole('button', { name: '飛機版' }).click();
+
+  step('自己挑展示的獎牌：最多 4 面，照點的順序；也可以改回自動');
+  const myMedals = G.locator('.lb-row.is-me .medal-btn');
+  await G.getByRole('button', { name: '選擇展示的獎牌' }).click();
+  const filled = G.locator('.showcase-slot.is-filled');
+  if ((await filled.count()) !== 3) throw new Error('一開始要帶入目前自動顯示的 3 面');
+  while (await filled.count()) await filled.first().click();
+  await G.locator('button.medal-card', { hasText: '初登場勝利' }).click();
+  await G.locator('button.medal-card', { hasText: '密碼破譯大師' }).click();
+  await G.locator('button.medal-card.is-picked', { hasText: '初登場勝利' }).locator('.medal-card-pick', { hasText: '1' }).waitFor();
+  if (await G.locator('div.medal-card:not(.is-earned)').first().locator('xpath=ancestor::button').count()) throw new Error('沒拿到的獎牌不能選');
+  await shot(G, '23b-showcase-picking');
+  await G.getByRole('button', { name: '儲存' }).click();
+  await G.locator('.toast', { hasText: '展示的獎牌更新好了' }).waitFor();
+  await G.locator('.showcase-editor').waitFor({ state: 'detached' });
+  await G.waitForFunction(() => document.querySelectorAll('.lb-row.is-me .medal-btn').length === 2);
+  const order = await myMedals.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? e.textContent));
+  if (!/初登場勝利/.test(order[0] ?? '') || !/密碼破譯大師/.test(order[1] ?? '')) throw new Error(`要照挑的順序：${order}`);
+  if (await G.locator('.lb-row.is-me .lb-more').count()) throw new Error('自己挑的不顯示 +N');
+  await G.getByText('（自己挑的 2 面）').waitFor();
+  // 第 5 面選不進去
+  await G.getByRole('button', { name: '選擇展示的獎牌' }).click();
+  for (const name of ['三連勝', '讀心術', '速解密碼']) {
+    const card = G.locator('button.medal-card', { hasText: name });
+    if (await card.count()) await card.click();
+  }
+  if ((await G.locator('.showcase-slot.is-filled').count()) > 4) throw new Error('最多 4 面');
+  await G.getByRole('button', { name: /改回自動/ }).click();
+  await G.locator('.toast', { hasText: '改回自動顯示最稀有的獎牌' }).waitFor();
+  await G.waitForFunction(() => document.querySelectorAll('.lb-row.is-me .medal-btn').length === 3);
+  await G.getByText(/自動顯示最稀有的 3 面/).waitFor();
+
+  await G.getByRole('button', { name: '飛機版', exact: true }).click();
   await G.getByText('上榜的人裡還沒有人跟真人玩過飛機版').waitFor();
-  await G.getByRole('button', { name: '幾A幾B' }).click();
+  await G.getByRole('button', { name: '幾A幾B', exact: true }).click();
   await G.locator('.lb-row.is-me').waitFor();
   await G.setViewportSize({ width: 390, height: 844 });
-  await G.getByRole('button', { name: '全部' }).click();
+  await G.getByRole('button', { name: '全部', exact: true }).click();
   await G.waitForTimeout(200);
   await shot(G, '24-leaderboard-mobile');
   const overflow = await G.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

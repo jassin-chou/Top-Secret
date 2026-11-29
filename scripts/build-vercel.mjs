@@ -153,6 +153,22 @@ await writeFile(join(funcDir, '.vc-config.json'), JSON.stringify(vcConfig, null,
 
 // ---------- 4. 靜態檔案與路由 ----------
 await cp(join(root, 'web/dist'), join(out, 'static'), { recursive: true });
+
+// 首頁的分享預覽卡片需要完整網址：Vercel 建置時有 VERCEL_PROJECT_PRODUCTION_URL（也可以自己設 SITE_URL）
+{
+  const raw = process.env.SITE_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL || '';
+  const site = raw ? (raw.startsWith('http') ? raw : `https://${raw}`).replace(/\/$/, '') : '';
+  const indexPath = join(out, 'static/index.html');
+  let index = await readFile(indexPath, 'utf8');
+  index = site
+    ? index.replaceAll('__SITE_URL__', site)
+    : index
+        .split('\n')
+        .filter((line) => !line.includes('__SITE_URL__'))
+        .join('\n');
+  await writeFile(indexPath, index);
+  console.log(site ? `✓ 首頁預覽卡片網址：${site}` : '• 沒有 SITE_URL：首頁預覽卡片不放圖片（邀請連結不受影響）');
+}
 await writeFile(
   join(out, 'config.json'),
   JSON.stringify(
@@ -163,6 +179,8 @@ await writeFile(
         { src: '^/assets/(.*)$', headers: { 'cache-control': 'public, max-age=31536000, immutable' }, continue: true },
         // /api/create → api.func，動作名稱放在 ?action=
         { src: '^/api/([^/]+)/?$', dest: '/api?action=$1' },
+        // 邀請連結 /i/<房號>：伺服器產生帶預覽卡片（og:title 等）的頁面，再轉進房間
+        { src: '^/i/([A-Za-z0-9-]{1,20})/?$', dest: '/api?action=invite&code=$1' },
         { handle: 'filesystem' },
       ],
     },

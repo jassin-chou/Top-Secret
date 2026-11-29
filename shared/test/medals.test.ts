@@ -152,3 +152,23 @@ test('leaderboard: Google players with enough games, best win rate first', () =>
   assert.equal(nameFromEmail('jassin.chou@gmail.com'), 'jassin.chou');
   assert.deepEqual(sortMedals(['first_win', 'nope', 'bot_master']), ['bot_master', 'first_win']);
 });
+
+test('showcase: pick up to 4 medals to show, or fall back to the rarest 3', async () => {
+  const { shownMedals, normalizeShowcase, SHOWCASE_MAX, DEFAULT_SHOWN } = await import('../src/index.js');
+  const at = { at: 1, game: 'x' };
+  const medals = { first_win: at, games_10: at, streak_3: at, ship_general: at, streak_10: at };
+  // 沒挑過：最稀有的 3 面 + 還有 2 面
+  const auto = shownMedals({ medals, showcase: null });
+  assert.equal(auto.medals.length, DEFAULT_SHOWN);
+  assert.equal(auto.medals[0], 'streak_10');
+  assert.equal(auto.more, 2);
+  // 挑過：照挑的順序；之後就算資料裡有沒拿到的也不顯示
+  assert.deepEqual(shownMedals({ medals, showcase: ['games_10', 'first_win', 'ab_general'] }), { medals: ['games_10', 'first_win'], more: 0 });
+  assert.deepEqual(shownMedals({ medals, showcase: [] }), { medals: [], more: 0 });
+
+  assert.deepEqual(normalizeShowcase(['first_win', 'first_win', 'streak_3'], { medals }), ['first_win', 'streak_3']);
+  assert.equal(normalizeShowcase(null, { medals }), null);
+  assert.throws(() => normalizeShowcase(['ab_general'], { medals }), /已經拿到/);
+  assert.throws(() => normalizeShowcase(Array(SHOWCASE_MAX + 1).fill('first_win'), { medals }), /最多/);
+  assert.throws(() => normalizeShowcase('first_win', { medals }), /格式/);
+});

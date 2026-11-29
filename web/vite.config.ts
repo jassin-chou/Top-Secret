@@ -4,6 +4,8 @@ import react from '@vitejs/plugin-react';
 const apiProxy = {
   // 本機開發時，前端的 /api 會轉給 http://localhost:8787（api 的 dev server）
   '/api': { target: 'http://127.0.0.1:8787', changeOrigin: false },
+  // 邀請連結的預覽頁 /i/<房號>（給 LINE 等 App 抓預覽卡片）
+  '/i/': { target: 'http://127.0.0.1:8787', changeOrigin: false },
 };
 
 export default defineConfig({

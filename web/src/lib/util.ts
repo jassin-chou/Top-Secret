@@ -72,11 +72,13 @@ export function useRoute(): [Route, (path: string) => void] {
 }
 
 /**
- * 邀請連結。多帶 ?openExternalBrowser=1：在 LINE 聊天室點開時，LINE 會改用手機的預設瀏覽器開，
+ * 邀請連結：/i/<房號>。伺服器會回一頁帶預覽卡片的網頁（LINE 等 App 會顯示
+ * 「誰邀請你玩哪一種」），打開後自動轉到 /#/r/<房號>。
+ * 多帶 ?openExternalBrowser=1：在 LINE 聊天室點開時，LINE 會改用手機的預設瀏覽器開，
  * 不會用 LINE 內建瀏覽器（Google 不允許在 App 內建瀏覽器登入）。其他地方會忽略這個參數。
  */
 export function inviteLink(code: string): string {
-  return `${location.origin}${location.pathname}?openExternalBrowser=1#/r/${code}`;
+  return `${location.origin}/i/${code}?openExternalBrowser=1`;
 }
 
 export type InAppBrowser = 'line' | 'facebook' | 'instagram' | 'wechat' | 'webview';

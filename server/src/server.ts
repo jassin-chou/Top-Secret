@@ -3,7 +3,7 @@ import { networkInterfaces } from 'node:os';
 import { GameError, normalizeRoomCode, viewFor } from '@planehunt/shared';
 import type { ApiConfig } from './config.js';
 import type { Authenticator } from './auth/index.js';
-import { corsHeaders, createApi } from './core/http.js';
+import { corsHeaders, createApi, siteUrlFrom } from './core/http.js';
 import { isObservable, type GameStore } from './store/types.js';
 
 export interface ServerDeps {
@@ -102,6 +102,23 @@ export function startServer(deps: ServerDeps, port: number, host = '0.0.0.0'): P
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
+    // 邀請連結的預覽頁（本機開發時由 Vite 轉過來，跟 Vercel 上的 /i/<房號> 一樣）
+    const invite = /^\/i\/([A-Za-z0-9-]{1,20})\/?$/.exec(url.pathname);
+    if (invite && req.method === 'GET') {
+      url.searchParams.set('code', invite[1]);
+      const out = await api({
+        method: 'GET',
+        action: 'invite',
+        authorization: null,
+        origin: req.headers.origin,
+        rawBody: '',
+        query: url.searchParams,
+        siteUrl: siteUrlFrom(req.headers, 'http'),
+      });
+      res.writeHead(out.status, out.headers);
+      res.end(out.body);
+      return;
+    }
     const match = /^\/api\/([a-z]+)\/?$/i.exec(url.pathname);
     if (!match) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });

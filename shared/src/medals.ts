@@ -6,6 +6,7 @@
  * - 排行榜只列出用 Google 登入、而且跟真人打滿 MIN_RANKED_GAMES 局的玩家
  */
 import type { BotLevel } from './bot.js';
+import { GameError } from './errors.js';
 import type { HistoryEntry } from './history.js';
 import type { GameMode } from './types.js';
 
@@ -40,6 +41,11 @@ export interface PlayerStats {
   botWins: number;
   botHardWins: number;
   medals: Partial<Record<MedalId, EarnedMedal>>;
+  /**
+   * 自己挑的展示獎牌（最多 SHOWCASE_MAX 面，照挑的順序）。
+   * 沒挑過是 null：排行榜自動顯示最稀有的 DEFAULT_SHOWN 面；挑了空的就是什麼都不顯示。
+   */
+  showcase: MedalId[] | null;
   /** 最近算過的對戰紀錄 id，避免同一局算兩次 */
   recent: string[];
   updatedAt: number;
@@ -47,6 +53,10 @@ export interface PlayerStats {
 
 export const MODES: GameMode[] = ['plane', 'ship', 'ab'];
 export const MIN_RANKED_GAMES = 3;
+/** 自己挑的展示獎牌最多幾面 */
+export const SHOWCASE_MAX = 4;
+/** 沒挑過時，排行榜自動顯示最稀有的幾面 */
+export const DEFAULT_SHOWN = 3;
 
 const emptyMode = (): ModeRecord => ({ games: 0, wins: 0, streak: 0, bestStreak: 0 });
 
@@ -64,6 +74,7 @@ export function emptyStats(): PlayerStats {
     botWins: 0,
     botHardWins: 0,
     medals: {},
+    showcase: null,
     recent: [],
     updatedAt: 0,
   };
@@ -83,6 +94,7 @@ export function normalizeStats(raw: Partial<PlayerStats> | null | undefined): Pl
     },
     opponents: raw.opponents ?? [],
     medals: raw.medals ?? {},
+    showcase: Array.isArray(raw.showcase) ? raw.showcase : null,
     recent: raw.recent ?? [],
   };
 }
@@ -297,8 +309,35 @@ export interface LeaderRow {
   /** 勝率（0～100 的整數） */
   rate: number;
   bestStreak: number;
+  /** 名字後面要顯示的獎牌（已經依自己挑的、或最稀有的排好） */
   medals: MedalId[];
+  /** 沒顯示出來的獎牌還有幾面（自己挑過的話是 0） */
+  more: number;
   me: boolean;
+}
+
+/**
+ * 名字後面顯示哪些獎牌：挑過就照挑的（只留真的拿到的），
+ * 沒挑過就自動顯示最稀有的 DEFAULT_SHOWN 面，其餘用 +N 表示。
+ */
+export function shownMedals(s: Pick<PlayerStats, 'medals' | 'showcase'>): { medals: MedalId[]; more: number } {
+  const earned = sortMedals(Object.keys(s.medals));
+  if (s.showcase) return { medals: s.showcase.filter((id) => s.medals[id]).slice(0, SHOWCASE_MAX), more: 0 };
+  return { medals: earned.slice(0, DEFAULT_SHOWN), more: Math.max(0, earned.length - DEFAULT_SHOWN) };
+}
+
+/** 檢查使用者挑的展示獎牌；null 代表恢復成自動 */
+export function normalizeShowcase(raw: unknown, s: Pick<PlayerStats, 'medals'>): MedalId[] | null {
+  if (raw === null) return null;
+  if (!Array.isArray(raw)) throw new GameError('BAD_REQUEST', '展示獎牌的格式不正確');
+  if (raw.length > SHOWCASE_MAX) throw new GameError('BAD_REQUEST', `最多只能展示 ${SHOWCASE_MAX} 面獎牌`);
+  const out: MedalId[] = [];
+  for (const id of raw) {
+    if (typeof id !== 'string' || !medalById(id as MedalId)) throw new GameError('BAD_REQUEST', '沒有這面獎牌');
+    if (!s.medals[id as MedalId]) throw new GameError('BAD_REQUEST', '只能展示已經拿到的獎牌');
+    if (!out.includes(id as MedalId)) out.push(id as MedalId);
+  }
+  return out;
 }
 
 export function recordFor(s: PlayerStats, scope: BoardScope) {
@@ -322,7 +361,7 @@ export function rankPlayers(
         name: p.stats.name!,
         ...r,
         exact: r.games ? r.wins / r.games : 0,
-        medals: sortMedals(Object.keys(p.stats.medals)),
+        ...shownMedals(p.stats),
         total: p.stats.games,
       };
     })
@@ -343,6 +382,7 @@ export function rankPlayers(
       rate: Math.round(r.exact * 100),
       bestStreak: r.bestStreak,
       medals: r.medals,
+      more: r.more,
       me: r.uid === meUid,
     };
   });

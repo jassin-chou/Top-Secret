@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
-import { CLASSIC_SHAPE, planeCells, type GameView, type Plane } from '@planehunt/shared';
+import { CLASSIC_SHAPE, planeCells, sortMedals, type GameView, type Plane } from '@planehunt/shared';
 import { lanAddresses, startServer } from '../src/server.js';
 import { MemoryStore } from '../src/store/memory.js';
 import { LocalAuth } from '../src/auth/index.js';
@@ -323,7 +323,7 @@ test('players can chat during a game; strangers cannot', async () => {
 
 test('leaderboard: Google players, games against people only, medals', async () => {
   type Board = {
-    boards: Record<string, Array<{ name: string; games: number; wins: number; rate: number; medals: string[]; me: boolean }>>;
+    boards: Record<string, Array<{ name: string; games: number; wins: number; rate: number; medals: string[]; more: number; me: boolean }>>;
     me: { google: boolean; name: string | null; games: number; medals: Record<string, unknown> };
   };
   const amy = client('token-amy-amy-amy-amy-a|amy.lin@gmail.com');
@@ -364,8 +364,11 @@ test('leaderboard: Google players, games against people only, medals', async () 
   );
   assert.equal(lb.boards.plane.length, 0);
   assert.equal(lb.boards.ab.length, 2);
-  assert.ok(lb.boards.all[0].medals.includes('first_win'));
-  assert.ok(lb.boards.all[0].medals.includes('bot_slayer'));
+  assert.ok('first_win' in lb.me.medals);
+  assert.ok('bot_slayer' in lb.me.medals);
+  // 名字後面預設只顯示最稀有的 3 面，其餘算在 more
+  assert.deepEqual(lb.boards.all[0].medals, sortMedals(Object.keys(lb.me.medals)).slice(0, 3));
+  assert.equal(lb.boards.all[0].medals.length + lb.boards.all[0].more, Object.keys(lb.me.medals).length);
   assert.equal(lb.me.name, 'amy.lin');
 
   const mine = await bob<{ stats: { games: number; medals: Record<string, { game: string }>; opponentCount: number } }>('stats');
@@ -375,6 +378,22 @@ test('leaderboard: Google players, games against people only, medals', async () 
   const g = await guest<Board>('leaderboard');
   assert.equal(g.me.google, false);
   assert.ok(g.boards.all.every((r) => !r.me));
+
+  // 自己挑展示的獎牌：要登入 Google、最多 4 面、只能挑拿到的
+  type Show = { stats: { showcase: string[] | null } };
+  await assert.rejects(guest('showcase', { medals: [] }), { code: 'BAD_REQUEST' });
+  await assert.rejects(amy('showcase', { medals: ['ship_general'] }), /只能展示已經拿到的獎牌/);
+  await assert.rejects(amy('showcase', { medals: ['nope'] }), /沒有這面獎牌/);
+  await assert.rejects(amy('showcase', { medals: ['first_win', 'first_win', 'a', 'b', 'c'] }), /最多只能展示 4 面/);
+  assert.deepEqual((await amy<Show>('showcase', { medals: ['first_win'] })).stats.showcase, ['first_win']);
+  const custom = (await amy<Board>('leaderboard')).boards.all.find((r) => r.me)!;
+  assert.deepEqual([custom.medals, custom.more], [['first_win'], 0]);
+  await amy('showcase', { medals: [] });
+  assert.deepEqual((await amy<Board>('leaderboard')).boards.all.find((r) => r.me)!.medals, []);
+  // 恢復自動：最稀有的排前面
+  assert.equal((await amy<Show>('showcase', { medals: null })).stats.showcase, null);
+  const back = await amy<Board>('leaderboard');
+  assert.deepEqual(back.boards.all.find((r) => r.me)!.medals, sortMedals(Object.keys(back.me.medals)).slice(0, 3));
 });
 
 test('invite links expire after 24 idle hours', async () => {
@@ -426,4 +445,38 @@ test('phone invite link skips virtual network adapters', () => {
     ['140.124.94.50'],
   );
   assert.deepEqual(lanAddresses({ '乙太網路': nic('10.0.0.5'), 'Wi-Fi': nic('192.168.1.23') }), ['192.168.1.23', '10.0.0.5']);
+});
+
+test('invite link preview: /i/<code> shows who invites you to which game (for LINE cards)', async () => {
+  const site = base.replace(/\/api$/, '');
+  const host = client('token-host-host-host-hos');
+  const { game } = await host<{ game: GameView }>('create', {
+    name: '阿明<b>',
+    settings: { mode: 'ship', size: 10, fleet: [5, 4, 3, 3, 2] },
+  });
+  const page = async (path: string) => {
+    const res = await fetch(`${site}${path}`, { headers: { 'X-Forwarded-Host': 'top-secret.example', 'X-Forwarded-Proto': 'https' } });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type') ?? '', /text\/html/);
+    return res.text();
+  };
+  const meta = (html: string, prop: string) => new RegExp(`property="${prop}" content="([^"]*)"`).exec(html)?.[1];
+
+  const html = await page(`/i/${game.id}?openExternalBrowser=1`);
+  assert.equal(meta(html, 'og:title'), '阿明&lt;b&gt; 邀請你玩「海戰棋」｜絕對機密 Top Secret');
+  assert.match(meta(html, 'og:description') ?? '', new RegExp(`房號 ${game.id}：10×10 海域，每人 5 艘船`));
+  assert.equal(meta(html, 'og:image'), 'https://top-secret.example/og/ship.png');
+  assert.ok(html.includes(`url=https://top-secret.example/?openExternalBrowser=1#/r/${game.id}`), '要轉進房間');
+  assert.ok(!html.includes('<b>'), '暱稱要跳脫，不能變成 HTML');
+  // 小寫、帶連字號也認得
+  assert.match(meta(await page(`/i/${game.id.toLowerCase().slice(0, 3)}-${game.id.slice(3).toLowerCase()}`), 'og:title') ?? '', /海戰棋/);
+
+  // 兩個人都進來了：說明房間已滿
+  await client('token-gues-gues-gues-gue')('join', { gameId: game.id, name: '小華' });
+  assert.match(meta(await page(`/i/${game.id}`), 'og:description') ?? '', /已經有兩位玩家/);
+
+  // 不存在的房號：通用卡片
+  const gone = await page('/i/ZZZZZZ');
+  assert.match(meta(gone, 'og:title') ?? '', /邀請已經失效/);
+  assert.equal(meta(gone, 'og:image'), 'https://top-secret.example/og/home.png');
 });

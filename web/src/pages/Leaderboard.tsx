@@ -1,10 +1,21 @@
 /**
  * 排行榜與獎牌：#/leaderboard
  * - 只計算跟真人的對戰；用 Google 登入、打滿 MIN_RANKED_GAMES 場才會上榜
- * - 名字是 Gmail 的 @ 前面那段，後面接著拿到的獎牌（越稀有越前面）
+ * - 名字是 Gmail 的 @ 前面那段，後面接著獎牌：
+ *   登入的人可以自己挑最多 4 面展示；沒挑過就自動顯示最稀有的 3 面
  */
 import { useEffect, useMemo, useState } from 'react';
-import { MEDALS, MIN_RANKED_GAMES, medalById, TIER_NAME, type BoardScope, type MedalId } from '@planehunt/shared';
+import {
+  DEFAULT_SHOWN,
+  MEDALS,
+  MIN_RANKED_GAMES,
+  medalById,
+  shownMedals,
+  SHOWCASE_MAX,
+  TIER_NAME,
+  type BoardScope,
+  type MedalId,
+} from '@planehunt/shared';
 import type { Account, Backend } from '../net/backend';
 import { GoogleButton } from '../components/Account';
 import { Medal } from '../components/Medal';
@@ -24,16 +35,14 @@ interface Data {
 }
 
 const SCOPES: BoardScope[] = ['all', 'plane', 'ship', 'ab'];
-/** 名字後面最多顯示幾面（最稀有的排前面），其餘顯示 +N */
-const SHOW_MEDALS = 3;
 
-function MedalStrip({ ids }: { ids: MedalId[] }) {
+/** 名字後面的獎牌（伺服器已經決定好要顯示哪幾面），點一下看名稱和條件 */
+function MedalStrip({ ids, more = 0 }: { ids: MedalId[]; more?: number }) {
   const toast = useToast();
-  if (!ids.length) return null;
-  const shown = ids.slice(0, SHOW_MEDALS);
+  if (!ids.length && !more) return null;
   return (
     <span className="lb-medals">
-      {shown.map((id) => {
+      {ids.map((id) => {
         const m = medalById(id)!;
         return (
           <button key={id} type="button" className="medal-btn" onClick={() => toast(`${m.name}（${TIER_NAME[m.tier]}）：${m.desc}`, 'info')}>
@@ -41,7 +50,7 @@ function MedalStrip({ ids }: { ids: MedalId[] }) {
           </button>
         );
       })}
-      {ids.length > SHOW_MEDALS && <span className="lb-more">+{ids.length - SHOW_MEDALS}</span>}
+      {more > 0 && <span className="lb-more">+{more}</span>}
     </span>
   );
 }
@@ -66,6 +75,7 @@ export function LeaderboardPage({ backend, account, onSignIn }: Props) {
   };
   useEffect(() => {
     setData(null);
+    setPicking(false);
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [account?.uid, account?.guest]);
@@ -75,6 +85,36 @@ export function LeaderboardPage({ backend, account, onSignIn }: Props) {
   const myRank = data?.boards.all.find((r) => r.me)?.rank;
   const earned = useMemo(() => new Set(Object.keys(me?.medals ?? {})), [me]);
   const guest = !account || account.guest;
+
+  // ---- 挑選展示的獎牌 ----
+  const toast = useToast();
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<MedalId[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  const startPicking = () => {
+    if (!me) return;
+    setPicked(me.showcase ?? shownMedals(me).medals);
+    setPicking(true);
+  };
+  const togglePick = (id: MedalId) => {
+    if (picked.includes(id)) setPicked(picked.filter((p) => p !== id));
+    else if (picked.length >= SHOWCASE_MAX) toast(`最多展示 ${SHOWCASE_MAX} 面，先點一面已選的取消`, 'info');
+    else setPicked([...picked, id]);
+  };
+  const saveShowcase = async (medals: MedalId[] | null) => {
+    setSaving(true);
+    try {
+      await backend.call('showcase', { medals });
+      setPicking(false);
+      toast(medals ? '展示的獎牌更新好了' : '改回自動顯示最稀有的獎牌', 'info');
+      await load();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <section className="leaderboard">
@@ -152,7 +192,7 @@ export function LeaderboardPage({ backend, account, onSignIn }: Props) {
                   {r.name}
                   {r.me && <span className="lb-you">你</span>}
                 </span>
-                <MedalStrip ids={r.medals} />
+                <MedalStrip ids={r.medals} more={r.more} />
               </span>
               <span className="lb-record">
                 {r.wins} 勝 {r.games - r.wins} 敗
@@ -173,21 +213,131 @@ export function LeaderboardPage({ backend, account, onSignIn }: Props) {
             已獲得 {earned.size} / {MEDALS.length}
           </span>
         </header>
+
+        {guest ? (
+          <p className="hint">登入 Google 後，可以自己挑最多 {SHOWCASE_MAX} 面獎牌，顯示在排行榜的名字後面。</p>
+        ) : (
+          me &&
+          (picking ? (
+            <ShowcaseEditor
+              name={me.name ?? '你'}
+              picked={picked}
+              busy={saving}
+              onRemove={(id) => setPicked(picked.filter((p) => p !== id))}
+              onSave={() => saveShowcase(picked)}
+              onAuto={() => saveShowcase(null)}
+              onCancel={() => setPicking(false)}
+            />
+          ) : (
+            <div className="showcase-now">
+              <span className="showcase-now-label">排行榜上顯示</span>
+              <span className="showcase-now-medals">
+                <span className="lb-name">{me.name}</span>
+                <MedalStrip ids={shownMedals(me).medals} more={shownMedals(me).more} />
+              </span>
+              <span className="muted">
+                {me.showcase ? `（自己挑的 ${me.showcase.length} 面）` : `（自動顯示最稀有的 ${DEFAULT_SHOWN} 面）`}
+              </span>
+              {earned.size > 0 && (
+                <button type="button" className="btn btn--outline btn--small" onClick={startPicking}>
+                  選擇展示的獎牌
+                </button>
+              )}
+            </div>
+          ))
+        )}
+
         <ul className="medal-grid">
           {MEDALS.map((m) => {
             const got = me?.medals[m.id];
-            return (
-              <li key={m.id} className={`medal-card medal-card--t${m.tier}${got ? ' is-earned' : ''}`}>
+            const order = picked.indexOf(m.id);
+            const body = (
+              <>
+                {picking && order >= 0 && <span className="medal-card-pick">{order + 1}</span>}
                 <Medal id={m.id} size={56} locked={!got} label={false} />
                 <span className="medal-card-name">{m.name}</span>
                 <span className="medal-card-tier">{TIER_NAME[m.tier]}</span>
                 <span className="medal-card-desc">{m.desc}</span>
                 {got && <span className="medal-card-date">{when(got.at)} 獲得</span>}
+              </>
+            );
+            const cls = `medal-card medal-card--t${m.tier}${got ? ' is-earned' : ''}${picking && order >= 0 ? ' is-picked' : ''}`;
+            return (
+              <li key={m.id}>
+                {picking && got ? (
+                  <button type="button" className={cls} aria-pressed={order >= 0} onClick={() => togglePick(m.id)}>
+                    {body}
+                  </button>
+                ) : (
+                  <div className={cls}>{body}</div>
+                )}
               </li>
             );
           })}
         </ul>
       </section>
     </section>
+  );
+}
+
+/** 挑選展示獎牌時，上方的預覽與按鈕 */
+function ShowcaseEditor({
+  name,
+  picked,
+  busy,
+  onRemove,
+  onSave,
+  onAuto,
+  onCancel,
+}: {
+  name: string;
+  picked: MedalId[];
+  busy: boolean;
+  onRemove(id: MedalId): void;
+  onSave(): void;
+  onAuto(): void;
+  onCancel(): void;
+}) {
+  return (
+    <div className="showcase-editor" role="group" aria-label="選擇展示的獎牌">
+      <p className="showcase-editor-help">
+        點下面拿到的獎牌來加入或取消，最多 {SHOWCASE_MAX} 面，會照你點的順序排在名字後面。也可以一面都不選。
+      </p>
+      <div className="showcase-preview">
+        <span className="lb-name">{name}</span>
+        <span className="showcase-slots">
+          {Array.from({ length: SHOWCASE_MAX }, (_, i) => {
+            const id = picked[i];
+            return id ? (
+              <button
+                key={i}
+                type="button"
+                className="showcase-slot is-filled"
+                aria-label={`取消展示「${medalById(id)!.name}」`}
+                onClick={() => onRemove(id)}
+              >
+                <Medal id={id} size={32} label={false} />
+              </button>
+            ) : (
+              <span key={i} className="showcase-slot" aria-hidden="true" />
+            );
+          })}
+        </span>
+        <span className="muted">
+          {picked.length} / {SHOWCASE_MAX}
+        </span>
+      </div>
+      <div className="showcase-actions">
+        <button type="button" className="btn btn--small" disabled={busy} onClick={onSave}>
+          儲存
+        </button>
+        <button type="button" className="btn btn--outline btn--small" disabled={busy} onClick={onCancel}>
+          取消
+        </button>
+        <button type="button" className="btn btn--quiet btn--small" disabled={busy} onClick={onAuto}>
+          改回自動（最稀有的 {DEFAULT_SHOWN} 面）
+        </button>
+      </div>
+    </div>
   );
 }

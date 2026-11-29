@@ -5,6 +5,7 @@ import {
   MODES,
   applyResult,
   nameFromEmail,
+  normalizeShowcase,
   normalizeStats,
   rankPlayers,
   createGameRecord,
@@ -79,6 +80,7 @@ export const ACTIONS = [
   'say',
   'profile',
   'leaderboard',
+  'showcase',
   'stats',
 ] as const;
 export type ActionName = (typeof ACTIONS)[number];
@@ -253,6 +255,16 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
         (['all', ...MODES] as const).map((scope) => [scope, rankPlayers(players, scope, uid)]),
       );
       return { boards, me: publicStats(mine) };
+    }
+
+    case 'showcase': {
+      // 自己挑排行榜上要展示的獎牌（最多 4 面）；要先用 Google 登入
+      if (!deps.me?.google) throw new GameError('BAD_REQUEST', '登入 Google 才能選擇展示的獎牌');
+      const s = await store.updateStats(uid, (cur) => {
+        const stats = normalizeStats(cur);
+        return { ...stats, showcase: normalizeShowcase(body.medals, stats) };
+      });
+      return { stats: publicStats(s) };
     }
 
     case 'say': {

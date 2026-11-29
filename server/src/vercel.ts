@@ -8,7 +8,7 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { FirebaseAuth } from './auth/index.js';
-import { createApi } from './core/http.js';
+import { createApi, siteUrlFrom } from './core/http.js';
 import { FirestoreStore } from './store/firestore.js';
 
 // 前端和 API 在同一個網域，瀏覽器不需要 CORS；只有明確設定時才開放其他網域
@@ -62,6 +62,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       authorization: req.headers.authorization,
       origin: req.headers.origin,
       rawBody,
+      query: new URL(req.url ?? '/', 'http://localhost').searchParams,
+      siteUrl: siteUrlFrom(req.headers),
     });
     res.writeHead(out.status, out.headers);
     res.end(out.body);

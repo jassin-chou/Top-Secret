@@ -4,6 +4,7 @@ import type { Authenticator } from '../auth/index.js';
 import { bearerToken } from '../auth/index.js';
 import type { GameStore } from '../store/types.js';
 import { isAction, runAction } from './actions.js';
+import { renderInvite } from './invite.js';
 
 export interface ApiRequest {
   method: string;
@@ -11,6 +12,18 @@ export interface ApiRequest {
   authorization: string | null | undefined;
   origin: string | null | undefined;
   rawBody: string;
+  /** 網址上的查詢參數（GET /i/<房號> 用） */
+  query?: URLSearchParams;
+  /** 這個網站對外的網址，例如 https://top-secret.vercel.app（產生預覽圖的完整網址用） */
+  siteUrl?: string;
+}
+
+/** 從請求標頭推出網站對外的網址（Vercel 前面有代理，要看 x-forwarded-*） */
+export function siteUrlFrom(headers: Record<string, string | string[] | undefined>, fallbackProto = 'https'): string {
+  const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.split(',')[0]?.trim();
+  const host = first(headers['x-forwarded-host']) || first(headers.host) || 'localhost';
+  const proto = first(headers['x-forwarded-proto']) || fallbackProto;
+  return `${proto}://${host}`;
 }
 
 export interface ApiResponse {
@@ -50,6 +63,11 @@ export function createApi(config: ApiConfig, deps: { store: GameStore; auth: Aut
 
     if (method === 'OPTIONS') return { status: 204, headers: cors, body: '' };
     if (method === 'GET' && req.action === 'health') return json(200, { ok: true, mode: config.mode }, cors);
+    if (method === 'GET' && req.action === 'invite') {
+      const html = await renderInvite(deps.store, req.query?.get('code') ?? '', req.siteUrl ?? '');
+      // 房間狀態會變（滿了、過期），預覽頁只短暫快取
+      return { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60' }, body: html };
+    }
 
     try {
       if (method !== 'POST') throw new GameError('BAD_REQUEST', '請使用 POST');

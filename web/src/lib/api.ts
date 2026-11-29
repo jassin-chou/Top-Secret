@@ -26,5 +26,7 @@ export interface LeaderRowView {
   rate: number;
   bestStreak: number;
   medals: MedalId[];
+  /** 沒顯示出來的獎牌還有幾面 */
+  more: number;
   me: boolean;
 }
