@@ -11,7 +11,7 @@ import { DIRS, TOUCH, cellKey, inBounds, planeCells, surroundingCells } from './
 import { shipShape } from './shapes.js';
 import { abScore, allCodes, randomCode } from './code.js';
 import type {
-  AbSettings,
+  CodeSettings,
   BoardSettings,
   Cell,
   Guess,
@@ -189,8 +189,8 @@ export function chooseBotShot(
 // 幾A幾B
 // ---------------------------------------------------------------------------
 
-/** 跟目前所有猜測結果都對得上的密碼 */
-export function consistentCodes(settings: AbSettings, guesses: Guess[]): string[] {
+/** 跟目前所有猜測結果都對得上的密碼（幾A幾B、珠璣妙算共用） */
+export function consistentCodes(settings: CodeSettings, guesses: Guess[]): string[] {
   return allCodes(settings).filter((c) =>
     guesses.every((g) => {
       const r = abScore(c, g.g);
@@ -200,13 +200,13 @@ export function consistentCodes(settings: AbSettings, guesses: Guess[]): string[
 }
 
 /**
- * 電腦要猜哪個數字。
+ * 電腦要猜哪組密碼（數字或顏色）。
  * - 簡單：大多亂猜（不一定符合已知線索）
  * - 普通：多半從符合所有線索的數字裡挑，偶爾亂猜
  * - 困難：挑「最壞情況下剩最少可能」的數字（候選太多時先隨機挑）
  */
 export function chooseBotGuess(
-  settings: AbSettings,
+  settings: CodeSettings,
   guesses: Guess[],
   level: 'easy' | 'normal' | 'hard',
   rng: () => number = Math.random,
@@ -254,4 +254,38 @@ export function chooseBotGuess(
     } else if (worst === bestWorst) best.push(g);
   }
   return best[Math.floor(rng() * best.length)];
+}
+
+// ---------------------------------------------------------------------------
+// 終極密碼
+// ---------------------------------------------------------------------------
+
+/**
+ * 電腦在終極密碼要喊哪個數字。
+ * 不管喊哪個，這一次踩到的機率都是 1／(剩下的數字數)；差別在於留給對手的範圍：
+ * 喊在正中間，平均留給對手的範圍最小，對手踩到的機會就最大。
+ * - 簡單：隨便喊
+ * - 普通：一半喊中間附近，一半隨便喊
+ * - 困難：喊正中間
+ */
+export function chooseRangeGuess(
+  range: { lo: number; hi: number },
+  level: BotLevel,
+  rng: () => number = Math.random,
+): number {
+  const { lo, hi } = range;
+  if (lo >= hi) return lo;
+  const any = () => lo + Math.floor(rng() * (hi - lo + 1));
+  const middle = () => {
+    const m = (lo + hi) / 2;
+    return Number.isInteger(m) ? m : rng() < 0.5 ? Math.floor(m) : Math.ceil(m);
+  };
+  if (level === 'easy') return any();
+  if (level === 'normal') {
+    if (rng() < 0.5) return any();
+    const spread = Math.max(1, Math.round((hi - lo) / 6));
+    const n = middle() + Math.round((rng() * 2 - 1) * spread);
+    return Math.min(hi, Math.max(lo, n));
+  }
+  return middle();
 }

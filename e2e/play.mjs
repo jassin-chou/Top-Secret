@@ -655,7 +655,7 @@ try {
   await A.getByRole('heading', { name: '排行榜' }).waitFor();
   await A.getByRole('heading', { name: '登入 Google 才會上榜' }).waitFor();
   await A.locator('.medal-card.is-earned', { hasText: '初登場勝利' }).waitFor();
-  await A.getByText(/已獲得 \d+ \/ 25/).waitFor();
+  await A.getByText(/已獲得 \d+ \/ 30/).waitFor();
 
   step('排行榜：幾位（模擬的）Google 玩家互相打幾A幾B，名字用 Gmail 前綴');
   const G = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
@@ -752,6 +752,167 @@ try {
   await shot(G, '24-leaderboard-mobile');
   const overflow = await G.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   if (overflow > 0) throw new Error(`手機版排行榜橫向溢出 ${overflow}px`);
+
+  // ---------- 終極密碼：線上對戰（桌機 × 手機）----------
+  step('選玩法頁有五種玩法；打開「終極密碼怎麼玩」');
+  const R1 = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  R1.on('pageerror', (e) => console.error('[R1 pageerror]', e.message));
+  await R1.goto(BASE);
+  await setNick(R1, '阿炸');
+  await R1.getByRole('button', { name: /開新房間/ }).click();
+  await R1.locator('.mode-big', { hasText: '珠璣妙算' }).waitFor();
+  if ((await R1.locator('.mode-big').count()) !== 5) throw new Error('要有五種玩法');
+  await shot(R1, '25-modes');
+  await R1.getByRole('button', { name: '終極密碼怎麼玩' }).click();
+  await R1.getByRole('heading', { name: '終極密碼怎麼玩' }).waitFor();
+  await R1.locator('.range-example').waitFor();
+  await R1.waitForTimeout(300);
+  await shot(R1, '25b-range-howto');
+  await R1.getByRole('button', { name: '知道了' }).click();
+
+  step('終極密碼設定 1～30 → 開房間；LINE 預覽卡片寫「終極密碼」');
+  await R1.locator('.mode-big', { hasText: '終極密碼' }).click();
+  await R1.getByRole('heading', { name: '終極密碼設定' }).waitFor();
+  await R1.getByRole('radio', { name: '1～30' }).check();
+  await R1.getByText('系統會在 1～30 之間藏一個數字').waitFor();
+  await R1.getByRole('button', { name: '開房間' }).click();
+  await R1.getByText('等朋友加入中').waitFor();
+  const rcode = R1.url().split('#/r/')[1];
+  const rcard = await (await fetch(`${BASE}i/${rcode}`)).text();
+  if (!/property="og:title" content="阿炸 邀請你玩「終極密碼」/.test(rcard)) throw new Error('終極密碼的預覽卡片標題不對');
+  if (!/og\/range\.png/.test(rcard) || (await fetch(`${BASE}og/range.png`)).status !== 200) throw new Error('終極密碼要有自己的預覽圖');
+
+  step('手機上的朋友打開邀請連結加入 → 直接開始（不用準備）');
+  const R2 = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  R2.on('pageerror', (e) => console.error('[R2 pageerror]', e.message));
+  await R2.goto(`${BASE}i/${rcode}?openExternalBrowser=1`);
+  await R2.getByText('阿炸找你來玩終極密碼').waitFor();
+  await R2.getByLabel('先取個暱稱').fill('小怕');
+  await R2.getByRole('button', { name: '加入房間' }).click();
+  for (const pg of [R1, R2]) await pg.locator('.range-battle').waitFor();
+  await R1.getByText('還剩 30 個數字').waitFor();
+
+  step('輪流喊數字，範圍一路縮小，直到有人踩到密碼');
+  const rangeOf = async (pg) => {
+    const nums = await pg.locator('.range-big .range-num').allInnerTexts();
+    return nums.map(Number);
+  };
+  let rturns = 0;
+  for (;;) {
+    const done1 = await R1.locator('.range-battle .range-label', { hasText: '密碼是' }).count();
+    if (done1) break;
+    let mover = null;
+    for (const pg of [R1, R2]) if (await pg.locator('.banner--mine').count()) mover = pg;
+    if (!mover) {
+      await R1.waitForTimeout(150);
+      continue;
+    }
+    const forced = mover.getByRole('button', { name: /^喊 \d+$/ });
+    if (await forced.count()) {
+      await forced.click();
+    } else {
+      const [lo, hi] = await rangeOf(mover);
+      if (rturns === 2) {
+        // 範圍外的數字會被擋下
+        await mover.getByLabel(/喊一個/).fill(String(hi + 1));
+        await mover.getByText(`要喊 ${lo} 到 ${hi} 之間的數字`).first().waitFor();
+      }
+      await mover.getByLabel(/喊一個/).fill(String(Math.floor((lo + hi) / 2)));
+      await mover.getByRole('button', { name: '喊', exact: true }).click();
+    }
+    rturns++;
+    if (rturns === 2) await shot(R2, '26-range-mobile');
+    if (rturns === 2) await shot(R1, '26b-range-desktop');
+    await R1.waitForTimeout(250);
+    if (rturns > 40) throw new Error('終極密碼喊太多次了');
+  }
+  for (const pg of [R1, R2]) await pg.getByRole('dialog').getByText('密碼是').waitFor();
+  const rwon = await R1.getByRole('dialog').getByText(/你贏了|這局輸了/).innerText();
+  step(`終極密碼結束（喊了 ${rturns} 次），阿炸：${rwon}`);
+  await R2.waitForTimeout(500);
+  await shot(R2, '27-range-result-mobile');
+  const roverflow = await R2.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  if (roverflow > 0) throw new Error(`手機版終極密碼橫向溢出 ${roverflow}px`);
+
+  step('再來一局：系統重新藏數字，直接開始');
+  for (const pg of [R1, R2]) await pg.getByRole('dialog').getByRole('button', { name: '再來一局' }).click();
+  for (const pg of [R1, R2]) await pg.getByText('還剩 30 個數字').waitFor();
+
+  step('對戰紀錄：點進終極密碼那局，看得到密碼和每一步');
+  await R1.getByRole('link', { name: '對戰紀錄' }).click();
+  await R1.getByRole('button', { name: '終極密碼', exact: true }).click();
+  await R1.locator('a.history-item', { hasText: '終極密碼' }).first().click();
+  await R1.getByRole('heading', { name: /終極密碼\s+對 小怕/ }).waitFor();
+  await R1.locator('.range-record .ab-codes', { hasText: '這局的密碼' }).waitFor();
+  await R1.locator('.range-record .log-item').first().click();
+  await R1.getByText('第 1 步之後').waitFor();
+  await shot(R1, '28-range-record');
+
+  // ---------- 珠璣妙算：跟電腦練習（手機）----------
+  step('珠璣妙算設定：4 顆、6 色、可重複；顏色不重複又太少色會提示');
+  const C2 = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  C2.on('pageerror', (e) => console.error('[C2 pageerror]', e.message));
+  await C2.goto(BASE);
+  await setNick(C2, '彩彩');
+  await C2.getByRole('button', { name: /開新房間/ }).click();
+  await C2.locator('.mode-big', { hasText: '珠璣妙算' }).click();
+  await C2.getByRole('heading', { name: '珠璣妙算設定' }).waitFor();
+  await C2.getByRole('radio', { name: /5 顆/ }).check();
+  await C2.getByRole('radio', { name: /4 色/ }).check();
+  await C2.getByRole('radio', { name: '不可以' }).check();
+  await C2.getByText('顏色不能重複時，5 顆珠子至少要有 5 種顏色').waitFor();
+  if (!(await C2.getByRole('button', { name: '開房間' }).isDisabled())) throw new Error('設定不合法時不能開房');
+  await C2.getByRole('radio', { name: /4 顆/ }).check();
+  await C2.getByRole('radio', { name: /6 色/ }).check();
+  await C2.getByRole('radio', { name: /可以（經典）/ }).check();
+  await C2.getByText('總共有 1,296 種可能的排法').waitFor();
+  await shot(C2, '29-color-setup');
+  await C2.getByRole('radio', { name: '困難' }).check();
+  await C2.getByRole('button', { name: '跟電腦練習' }).click();
+
+  step('藏珠子：點調色盤排一排，點珠子可以拿掉');
+  await C2.getByRole('heading', { name: '藏好你的珠子' }).waitFor();
+  for (const c of ['紅', '藍', '藍', '黃']) await C2.getByRole('button', { name: `放入${c}色` }).click();
+  await C2.getByRole('button', { name: /第 2 顆：藍色/ }).click(); // 拿掉第 2 顆
+  await C2.getByRole('button', { name: '放入綠色' }).click();
+  await C2.getByRole('button', { name: '就用這一排' }).click();
+  await C2.locator('.color-battle').waitFor();
+  await C2.locator('.code-side .peg-row[aria-label="顏色：紅、藍、黃、綠"]').waitFor();
+
+  step('輪流猜顏色，看黑白釘，直到分出勝負');
+  const palette = ['紅', '橙', '黃', '綠', '藍', '紫'];
+  let shotColor = false;
+  for (let t = 0; t < 30; t++) {
+    if (await C2.getByRole('dialog').getByText(/藏的是/).count()) break;
+    if (!(await C2.locator('.banner--mine').count())) {
+      await C2.waitForTimeout(300);
+      continue;
+    }
+    for (let i = 0; i < 4; i++) await C2.getByRole('button', { name: `放入${palette[(t + i * 2) % 6]}色` }).click();
+    if (await C2.getByText('這組顏色已經猜過了').count()) {
+      for (let i = 0; i < 4; i++) await C2.getByRole('button', { name: '退一格' }).click();
+      for (let i = 0; i < 4; i++) await C2.getByRole('button', { name: `放入${palette[(t + i) % 6]}色` }).click();
+    }
+    await C2.getByRole('button', { name: '猜', exact: true }).click();
+    if (!shotColor) {
+      await C2.locator('.code-main .color-guess-table .key-pegs').first().waitFor();
+      await shot(C2, '30-color-battle-mobile');
+      shotColor = true;
+    }
+  }
+  await C2.getByRole('dialog').getByText(/藏的是/).waitFor({ timeout: 20000 });
+  await C2.waitForTimeout(500);
+  await shot(C2, '31-color-result-mobile');
+  const coverflow = await C2.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  if (coverflow > 0) throw new Error(`手機版珠璣妙算橫向溢出 ${coverflow}px`);
+
+  step('珠璣妙算的紀錄：雙方的珠子和每一次的黑白釘');
+  await C2.getByRole('dialog').getByRole('button', { name: '看紀錄' }).click();
+  await C2.getByRole('link', { name: '對戰紀錄' }).click();
+  await C2.locator('a.history-item', { hasText: '珠璣妙算' }).first().click();
+  await C2.locator('.ab-codes .peg-row[aria-label="顏色：紅、藍、黃、綠"]').waitFor();
+  await C2.locator('.color-guess-table .key-pegs').first().waitFor();
+  await shot(C2, '32-color-record-mobile');
 
   step('提示訊息會自動消失');
   await A.waitForTimeout(4600);

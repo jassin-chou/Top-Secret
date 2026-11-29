@@ -17,6 +17,7 @@ import { HowToPlay } from '../components/HowToPlay';
 import { ShapePreview } from '../components/ShapePreview';
 import { ShipIcon } from '../components/Fleet';
 import { CreateRoom } from './CreateRoom';
+import { PegRow } from '../components/Pegs';
 
 interface LobbyProps {
   backend: Backend | null;
@@ -24,7 +25,7 @@ interface LobbyProps {
   navigate(path: string): void;
 }
 
-export const MODE_NAME: Record<GameMode, string> = { plane: '飛機版', ship: '海戰棋', ab: '幾A幾B' };
+export const MODE_NAME: Record<GameMode, string> = { plane: '飛機版', ship: '海戰棋', ab: '幾A幾B', range: '終極密碼', color: '珠璣妙算' };
 
 /** 步驟標題：返回、目前在第幾步 */
 function StepHeader({
@@ -106,7 +107,7 @@ export function StartStep({ navigate }: LobbyProps) {
               {APP_NAME_EN}
             </span>
           </h1>
-          <p className="lede">藏好你的機密：幾架飛機、一支艦隊，或一組數字密碼。跟朋友輪流猜，看誰先破解對方。</p>
+          <p className="lede">藏好你的機密：幾架飛機、一支艦隊、一組數字，或一排彩色珠子。跟朋友輪流猜，看誰先破解對方。</p>
         </div>
         <div className="start-board">
           <PlaneExample />
@@ -123,7 +124,7 @@ export function StartStep({ navigate }: LobbyProps) {
             </span>
           </span>
           <span className="choice-title">開新房間</span>
-          <span className="choice-desc">選飛機版、海戰棋或幾A幾B，邀朋友來玩，也可以先跟電腦練習</span>
+          <span className="choice-desc">選飛機版、海戰棋、幾A幾B、終極密碼或珠璣妙算，邀朋友來玩，也可以先跟電腦練習</span>
         </button>
         <button type="button" className="choice-card" onClick={() => go('/join')}>
           <span className="choice-art choice-art--code" aria-hidden="true">
@@ -176,6 +177,22 @@ export function ModeStep({ navigate }: LobbyProps) {
           </span>
         </span>
       ),
+    },
+    {
+      mode: 'range',
+      desc: '系統藏一個 1～100 的數字，輪流喊、範圍越縮越小，喊中密碼的人就輸了。',
+      art: (
+        <span className="mode-big-range">
+          <span className="code-tile">35</span>
+          <span className="mode-big-range-sep">～</span>
+          <span className="code-tile">72</span>
+        </span>
+      ),
+    },
+    {
+      mode: 'color',
+      desc: '各自藏一排彩色珠子，輪流猜顏色和位置，用黑白小釘當提示，先猜中的人獲勝。',
+      art: <PegRow code="0425" length={4} label="彩色珠子" />,
     },
   ];
 

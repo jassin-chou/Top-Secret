@@ -12,6 +12,7 @@ import {
   NO_DIAGONAL_TOUCH,
   cellKey,
   inBounds,
+  isBoardSettings,
   isFeasible,
   pieceAt,
   pieceCount,
@@ -21,9 +22,26 @@ import {
   validatePlacement,
 } from './plane.js';
 import { CLASSIC_FLEET, checkFleet, checkShape, shipName } from './shapes.js';
-import { DEFAULT_AB, MAX_DIGITS, MIN_DIGITS, abScore, checkCode } from './code.js';
+import {
+  DEFAULT_AB,
+  DEFAULT_COLOR,
+  DEFAULT_RANGE_MAX,
+  MAX_COLORS,
+  MAX_DIGITS,
+  MAX_PEGS,
+  MAX_RANGE_MAX,
+  MIN_COLORS,
+  MIN_DIGITS,
+  MIN_PEGS,
+  MIN_RANGE_MAX,
+  abScore,
+  checkCode,
+  codeLength,
+  isCodeSettings,
+} from './code.js';
 import { CHAT_GAP_MS, CHAT_KEEP, POKE_GAP_MS, POKE_LINE, cleanChatText, isQuickLine } from './chat.js';
-import type { ChatMessage, GameDoc, GameRecord, GameView, Plane, Settings, Shot, ShotResult } from './types.js';
+import { HOUSE_ID } from './types.js';
+import type { ChatMessage, GameDoc, GameRecord, GameView, Guess, Plane, Settings, Shot, ShotResult } from './types.js';
 
 export type Rng = () => number;
 
@@ -55,8 +73,31 @@ export function normalizeName(input: unknown): string {
 export function normalizeSettings(input: unknown): Settings {
   const s = (input ?? {}) as Record<string, unknown>;
   const mode = s.mode ?? 'plane';
-  if (mode !== 'plane' && mode !== 'ship' && mode !== 'ab') {
-    throw new GameError('BAD_REQUEST', '遊戲模式只能是飛機版、海戰棋或幾A幾B');
+  if (mode !== 'plane' && mode !== 'ship' && mode !== 'ab' && mode !== 'range' && mode !== 'color') {
+    throw new GameError('BAD_REQUEST', '遊戲模式只能是飛機版、海戰棋、幾A幾B、終極密碼或珠璣妙算');
+  }
+
+  if (mode === 'range') {
+    const max = (s.max as number | undefined) ?? DEFAULT_RANGE_MAX;
+    if (!Number.isInteger(max) || max < MIN_RANGE_MAX || max > MAX_RANGE_MAX) {
+      throw new GameError('BAD_REQUEST', `終極密碼的範圍要在 1～${MIN_RANGE_MAX} 到 1～${MAX_RANGE_MAX} 之間`);
+    }
+    return { mode: 'range', max };
+  }
+
+  if (mode === 'color') {
+    const pegs = (s.pegs as number | undefined) ?? DEFAULT_COLOR.pegs;
+    if (!Number.isInteger(pegs) || pegs < MIN_PEGS || pegs > MAX_PEGS) {
+      throw new GameError('BAD_REQUEST', `珠璣妙算的珠子要在 ${MIN_PEGS} 到 ${MAX_PEGS} 顆之間`);
+    }
+    const colors = (s.colors as number | undefined) ?? DEFAULT_COLOR.colors;
+    if (!Number.isInteger(colors) || colors < MIN_COLORS || colors > MAX_COLORS) {
+      throw new GameError('BAD_REQUEST', `珠璣妙算的顏色要在 ${MIN_COLORS} 到 ${MAX_COLORS} 種之間`);
+    }
+    const repeat = s.repeat === undefined ? DEFAULT_COLOR.repeat : s.repeat;
+    if (typeof repeat !== 'boolean') throw new GameError('BAD_REQUEST', '「顏色可否重複」設定不正確');
+    if (!repeat && colors < pegs) throw new GameError('BAD_REQUEST', `顏色不能重複時，至少要有 ${pegs} 種顏色`);
+    return { mode: 'color', pegs, colors, repeat };
   }
 
   if (mode === 'ab') {
@@ -142,6 +183,8 @@ export function createGameRecord(opts: { id: string; uid: string; name: string; 
       guesses: { [uid]: [] },
       lastGuess: null,
       codes: null,
+      range: null,
+      answer: null,
       winner: null,
       endReason: null,
       reveal: null,
@@ -198,7 +241,29 @@ export function reassignPlayer(input: GameRecord, from: string, to: string, now:
   return rec;
 }
 
-export function joinGame(input: GameRecord, uid: string, name: string, now: number): GameRecord {
+/**
+ * 終極密碼不用準備：兩個人到齊就由系統藏好數字、直接開始（再來一局時也一樣）。
+ * 數字放在只有後端讀得到的 HOUSE_ID 私密文件，雙方都看不到。
+ */
+function startRange(rec: GameRecord, rng: Rng) {
+  const g = rec.pub;
+  if (g.settings.mode !== 'range') return;
+  const answer = 1 + Math.floor(rng() * g.settings.max);
+  rec.priv[HOUSE_ID] = { planes: null, secret: String(answer) };
+  g.range = { lo: 1, hi: g.settings.max };
+  g.answer = null;
+  for (const id of g.playerIds) g.players[id].ready = true;
+  g.status = 'playing';
+  if (!g.firstTurn) g.firstTurn = g.playerIds[Math.floor(rng() * 2)];
+  g.turn = g.firstTurn;
+}
+
+/** 這間房間在私密文件裡有哪些人的資料（終極密碼多一份系統保管的數字） */
+export function privateIds(game: Pick<GameDoc, 'playerIds' | 'settings'>): string[] {
+  return game.settings.mode === 'range' ? [...game.playerIds, HOUSE_ID] : game.playerIds;
+}
+
+export function joinGame(input: GameRecord, uid: string, name: string, now: number, rng: Rng = Math.random): GameRecord {
   const rec = clone(input);
   const g = rec.pub;
   if (g.playerIds.includes(uid)) {
@@ -215,6 +280,7 @@ export function joinGame(input: GameRecord, uid: string, name: string, now: numb
   g.guesses[uid] = [];
   g.status = 'placing';
   rec.priv[uid] = { planes: null, secret: null };
+  startRange(rec, rng);
   touch(rec, now);
   return rec;
 }
@@ -236,7 +302,7 @@ export function placePlanes(input: GameRecord, uid: string, planes: Plane[], now
   const g = rec.pub;
   requirePlayer(g, uid);
   if (g.status !== 'placing') throw new GameError('WRONG_PHASE', '現在不是擺放的階段');
-  if (g.settings.mode === 'ab') throw new GameError('WRONG_PHASE', '幾A幾B 不用擺棋子，請設定密碼');
+  if (!isBoardSettings(g.settings)) throw new GameError('WRONG_PHASE', '這個玩法不用擺棋子');
   const err = validatePlacement(planes, g.settings);
   if (err) throw new GameError('INVALID_PLACEMENT', err);
   rec.priv[uid] = { ...rec.priv[uid], planes: planes.map((p) => ({ x: p.x, y: p.y, dir: p.dir })) };
@@ -245,13 +311,13 @@ export function placePlanes(input: GameRecord, uid: string, planes: Plane[], now
   return rec;
 }
 
-/** 幾A幾B：設定自己的密碼 */
+/** 幾A幾B、珠璣妙算：設定自己的密碼 */
 export function setSecret(input: GameRecord, uid: string, secret: string, now: number, rng: Rng = Math.random): GameRecord {
   const rec = clone(input);
   const g = rec.pub;
   requirePlayer(g, uid);
   if (g.status !== 'placing') throw new GameError('WRONG_PHASE', '現在不能設定密碼');
-  if (g.settings.mode !== 'ab') throw new GameError('WRONG_PHASE', '這個玩法不用設定密碼');
+  if (!isCodeSettings(g.settings)) throw new GameError('WRONG_PHASE', '這個玩法不用設定密碼');
   const [code, err] = checkCode(secret, g.settings);
   if (!code) throw new GameError('INVALID_PLACEMENT', err!);
   rec.priv[uid] = { ...rec.priv[uid], secret: code };
@@ -276,7 +342,7 @@ export function fire(input: GameRecord, uid: string, x: number, y: number, now: 
   requirePlayer(g, uid);
   if (g.status !== 'playing') throw new GameError('WRONG_PHASE', '現在不能開火');
   if (g.turn !== uid) throw new GameError('NOT_YOUR_TURN', '還沒輪到你');
-  if (g.settings.mode === 'ab') throw new GameError('WRONG_PHASE', '幾A幾B 請用猜數字');
+  if (!isBoardSettings(g.settings)) throw new GameError('WRONG_PHASE', '這個玩法不用開火，請用猜的');
   if (!inBounds({ x, y }, g.settings.size)) throw new GameError('BAD_REQUEST', '座標超出棋盤');
   const mine = g.shots[uid];
   if (mine.some((s) => s.x === x && s.y === y)) throw new GameError('ALREADY_SHOT', '這一格已經打過了');
@@ -317,18 +383,23 @@ export function fire(input: GameRecord, uid: string, x: number, y: number, now: 
   return rec;
 }
 
-/** 幾A幾B：猜對方的密碼 */
+/**
+ * 猜：幾A幾B、珠璣妙算猜對方的密碼；終極密碼猜系統藏的數字（猜中的人輸）。
+ */
 export function makeGuess(input: GameRecord, uid: string, guess: string, now: number): GameRecord {
   const rec = clone(input);
   const g = rec.pub;
   requirePlayer(g, uid);
   if (g.status !== 'playing') throw new GameError('WRONG_PHASE', '現在不能猜');
   if (g.turn !== uid) throw new GameError('NOT_YOUR_TURN', '還沒輪到你');
-  if (g.settings.mode !== 'ab') throw new GameError('WRONG_PHASE', '這個玩法請用開火');
+  if (g.settings.mode === 'range') return rangeGuess(rec, uid, guess, now);
+  if (!isCodeSettings(g.settings)) throw new GameError('WRONG_PHASE', '這個玩法請用開火');
   const [code, err] = checkCode(guess, g.settings);
   if (!code) throw new GameError('BAD_REQUEST', err!);
   const mine = g.guesses[uid] ?? (g.guesses[uid] = []);
-  if (mine.some((x) => x.g === code)) throw new GameError('ALREADY_SHOT', '這個數字已經猜過了');
+  if (mine.some((x) => x.g === code)) {
+    throw new GameError('ALREADY_SHOT', g.settings.mode === 'color' ? '這組顏色已經猜過了' : '這個數字已經猜過了');
+  }
 
   const opp = opponentOf(g, uid)!;
   const secret = rec.priv[opp]?.secret;
@@ -340,8 +411,39 @@ export function makeGuess(input: GameRecord, uid: string, guess: string, now: nu
   mine.push(entry);
   g.lastGuess = { ...entry, by: uid };
 
-  if (a === g.settings.digits) finish(rec, uid, 'cleared');
+  if (a === codeLength(g.settings)) finish(rec, uid, 'cleared');
   else g.turn = opp;
+  touch(rec, now);
+  return rec;
+}
+
+/** 終極密碼：猜一個還在範圍內的數字。沒踩到就縮小範圍換對方；踩到了就是對方贏 */
+function rangeGuess(rec: GameRecord, uid: string, raw: string, now: number): GameRecord {
+  const g = rec.pub;
+  const range = g.range;
+  const answer = Number(rec.priv[HOUSE_ID]?.secret);
+  if (!range || !Number.isInteger(answer)) throw new GameError('INTERNAL', '找不到這局的密碼');
+  const text = String(raw ?? '').trim();
+  if (!/^\d{1,4}$/.test(text)) throw new GameError('BAD_REQUEST', '請輸入一個數字');
+  const n = Number(text);
+  if (n < range.lo || n > range.hi) throw new GameError('BAD_REQUEST', `要猜 ${range.lo} 到 ${range.hi} 之間的數字`);
+
+  g.seq += 1;
+  const opp = opponentOf(g, uid)!;
+  const mine = g.guesses[uid] ?? (g.guesses[uid] = []);
+  if (n === answer) {
+    const entry: Guess = { g: String(n), a: 1, b: 0, n: g.seq, lo: range.lo, hi: range.hi };
+    mine.push(entry);
+    g.lastGuess = { ...entry, by: uid };
+    finish(rec, opp, 'cleared');
+  } else {
+    const next = n < answer ? { lo: n + 1, hi: range.hi } : { lo: range.lo, hi: n - 1 };
+    const entry: Guess = { g: String(n), a: 0, b: 0, n: g.seq, ...next };
+    mine.push(entry);
+    g.lastGuess = { ...entry, by: uid };
+    g.range = next;
+    g.turn = opp;
+  }
   touch(rec, now);
   return rec;
 }
@@ -354,7 +456,10 @@ function finish(rec: GameRecord, winner: string, reason: 'cleared' | 'forfeit') 
   g.endReason = reason;
   g.players[winner].wins += 1;
   g.rematch = [];
-  if (g.settings.mode === 'ab') {
+  if (g.settings.mode === 'range') {
+    const answer = Number(rec.priv[HOUSE_ID]?.secret);
+    g.answer = Number.isInteger(answer) ? answer : null;
+  } else if (isCodeSettings(g.settings)) {
     const codes: Record<string, string> = {};
     for (const id of g.playerIds) codes[id] = rec.priv[id]?.secret ?? '';
     g.codes = codes;
@@ -365,7 +470,7 @@ function finish(rec: GameRecord, winner: string, reason: 'cleared' | 'forfeit') 
   }
 }
 
-export function voteRematch(input: GameRecord, uid: string, now: number): GameRecord {
+export function voteRematch(input: GameRecord, uid: string, now: number, rng: Rng = Math.random): GameRecord {
   const rec = clone(input);
   const g = rec.pub;
   requirePlayer(g, uid);
@@ -384,6 +489,8 @@ export function voteRematch(input: GameRecord, uid: string, now: number): GameRe
     g.endReason = null;
     g.reveal = null;
     g.codes = null;
+    g.range = null;
+    g.answer = null;
     g.rematch = [];
     g.last = null;
     g.lastGuess = null;
@@ -394,6 +501,8 @@ export function voteRematch(input: GameRecord, uid: string, now: number): GameRe
       g.sunk[id] = [];
       g.guesses[id] = [];
     }
+    // 終極密碼：系統重新藏一個數字，直接開始（換另一個人先猜）
+    startRange(rec, rng);
   }
   touch(rec, now);
   return rec;

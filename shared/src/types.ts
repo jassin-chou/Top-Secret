@@ -50,7 +50,7 @@ export interface ShapeDef {
   cells: Cell[];
 }
 
-export type GameMode = 'plane' | 'ship' | 'ab';
+export type GameMode = 'plane' | 'ship' | 'ab' | 'range' | 'color';
 
 /** 飛機版：每人 planes 架一樣形狀的飛機，找齊所有機頭獲勝 */
 export interface PlaneSettings {
@@ -77,17 +77,50 @@ export interface AbSettings {
   repeat: boolean;
 }
 
+/**
+ * 珠璣妙算：各自藏一排 pegs 顆彩色珠子（從 colors 種顏色裡挑），先猜中對方的人獲勝。
+ * 程式裡把顏色當成數字 0～colors-1，跟幾A幾B 共用同一套計分（A = 黑釘、B = 白釘）。
+ */
+export interface ColorSettings {
+  mode: 'color';
+  /** 珠子幾顆 */
+  pegs: number;
+  /** 有幾種顏色可以選 */
+  colors: number;
+  /** 顏色可不可以重複 */
+  repeat: boolean;
+}
+
+/**
+ * 終極密碼：系統在 1～max 之間藏一個數字（雙方都不知道），輪流猜，
+ * 範圍越縮越小，猜中的人就輸了。
+ */
+export interface RangeSettings {
+  mode: 'range';
+  max: number;
+}
+
 /** 有棋盤的玩法（飛機版、海戰棋） */
 export type BoardSettings = PlaneSettings | ShipSettings;
 
-export type Settings = BoardSettings | AbSettings;
+/** 各自藏密碼、互猜的玩法（幾A幾B、珠璣妙算） */
+export type CodeSettings = AbSettings | ColorSettings;
 
-/** 幾A幾B 的一次猜測：g 猜的數字、a 位置和數字都對、b 數字對但位置不對 */
+export type Settings = BoardSettings | CodeSettings | RangeSettings;
+
+/**
+ * 一次猜測（幾A幾B、珠璣妙算、終極密碼共用）
+ * - 幾A幾B：g 猜的數字、a 位置和數字都對、b 數字對但位置不對
+ * - 珠璣妙算：g 是顏色編號，a 是黑釘（顏色和位置都對）、b 是白釘（顏色對位置不對）
+ * - 終極密碼：g 猜的數字；a = 1 代表踩到密碼（輸了）；lo、hi 是猜完之後剩下的範圍
+ */
 export interface Guess {
   g: string;
   a: number;
   b: number;
   n: number;
+  lo?: number;
+  hi?: number;
 }
 
 export interface PlayerInfo {
@@ -137,8 +170,12 @@ export interface GameDoc {
   /** 幾A幾B：guesses[uid] = uid 猜過的每一次 */
   guesses: Record<string, Guess[]>;
   lastGuess: (Guess & { by: string }) | null;
-  /** 幾A幾B：結束後公開雙方密碼 */
+  /** 幾A幾B、珠璣妙算：結束後公開雙方密碼 */
   codes: Record<string, string> | null;
+  /** 終極密碼：目前還可能的範圍（含兩端）；舊房間沒有這個欄位 */
+  range?: { lo: number; hi: number } | null;
+  /** 終極密碼：結束後公開的密碼 */
+  answer?: number | null;
   rematch: string[];
   round: number;
   seq: number;
@@ -162,9 +199,15 @@ export interface ChatMessage {
 /** 私密資料（Firestore: games/{id}/private/{uid}），只有本人與後端讀得到 */
 export interface PrivateDoc {
   planes: Plane[] | null;
-  /** 幾A幾B 的密碼 */
+  /** 幾A幾B、珠璣妙算的密碼；終極密碼由系統（HOUSE_ID）保管 */
   secret: string | null;
 }
+
+/**
+ * 不屬於任何玩家、只有後端讀得到的私密資料（終極密碼的數字）。
+ * Firestore 規則只讓 uid 跟文件名稱相同的人讀，這個名字不會是任何人的 uid。
+ */
+export const HOUSE_ID = '_house';
 
 /** 後端在一次交易中處理的完整資料 */
 export interface GameRecord {

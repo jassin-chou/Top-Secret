@@ -1,6 +1,8 @@
 import { CLASSIC_SHAPE, shipShape, surroundingCells, type GameMode } from '@planehunt/shared';
 import { Board } from './Board';
 import { EmptyHint, PencilMark, PlaneShape, ShipShape, ShotMark } from './marks';
+import { KeyPegs, PegRow } from './Pegs';
+import { RangeTrack } from '../pages/RangeGame';
 
 /** 飛機版示意：一架飛機，機頭已被找到 */
 export function PlaneExample() {
@@ -64,7 +66,71 @@ export function AbExample() {
   );
 }
 
+/** 終極密碼示意：密碼 61，喊了幾次之後範圍縮到 52～70 */
+export function RangeExample() {
+  const rows: Array<[string, string, string]> = [
+    ['甲', '40', '沒中，範圍變成 41～100'],
+    ['乙', '80', '沒中，範圍變成 41～79'],
+    ['甲', '52', '沒中，範圍變成 53～79'],
+    ['乙', '70', '沒中，範圍變成 53～69'],
+  ];
+  return (
+    <div className="ab-example range-example" role="img" aria-label="示意：範圍 1～100，輪流喊 40、80、52、70 都沒中，範圍縮到 53～69">
+      <p className="ab-example-secret">
+        現在的範圍 <span className="range-mini">53～69</span>
+      </p>
+      <RangeTrack
+        max={100}
+        lo={53}
+        hi={69}
+        calls={[
+          { n: 40, mine: true, hit: false },
+          { n: 80, mine: false, hit: false },
+          { n: 52, mine: true, hit: false },
+          { n: 70, mine: false, hit: false },
+        ]}
+      />
+      <ol>
+        {rows.map(([who, n, note]) => (
+          <li key={n}>
+            <span className="guess-code">{who}</span>
+            <span className="guess-ab">{n}</span>
+            <span className="ab-example-note">{note}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** 珠璣妙算示意：密碼 藍黃紅紫 被一步步猜中 */
+export function ColorExample() {
+  const rows: Array<[string, number, number, string]> = [
+    ['0123', 0, 2, '紅、黃有，但位置都不對'],
+    ['4025', 2, 2, '藍、紫位置對；紅、黃顏色對但位置不對'],
+    ['4205', 4, 0, '全對，猜中了！'],
+  ];
+  return (
+    <div className="ab-example color-example" role="img" aria-label="示意：對手藏的是藍黃紅紫；猜紅橙黃綠得到 0 黑 2 白，猜藍紅黃紫得到 2 黑 2 白，猜藍黃紅紫得到 4 黑">
+      <p className="ab-example-secret">
+        對手藏的 <PegRow code="4205" length={4} size="sm" />
+      </p>
+      <ol>
+        {rows.map(([g, b, w, note]) => (
+          <li key={g}>
+            <PegRow code={g} length={4} size="sm" />
+            <KeyPegs black={b} white={w} length={4} />
+            <span className="ab-example-note">{note}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 export function ModeExample({ mode }: { mode: GameMode }) {
+  if (mode === 'range') return <RangeExample />;
+  if (mode === 'color') return <ColorExample />;
   if (mode === 'ab') return <AbExample />;
   return mode === 'ship' ? <ShipExample /> : <PlaneExample />;
 }

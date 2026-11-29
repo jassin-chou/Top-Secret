@@ -9,6 +9,8 @@ import {
   GameError,
   chooseBotGuess,
   chooseBotShot,
+  chooseRangeGuess,
+  isCodeSettings,
   createGameRecord,
   fire,
   POKE_LINE,
@@ -145,7 +147,8 @@ function save(g: PracticeGame) {
 function botPrepare(rec: GameRecord): GameRecord {
   if (rec.pub.status !== 'placing' || rec.pub.players[BOT]?.ready) return rec;
   const { settings } = rec.pub;
-  if (settings.mode === 'ab') return setSecret(rec, BOT, randomCode(settings), Date.now());
+  if (settings.mode === 'range') return rec; // 終極密碼不用準備，系統已經藏好數字了
+  if (isCodeSettings(settings)) return setSecret(rec, BOT, randomCode(settings), Date.now());
   const planes = randomPlacement(settings)?.planes;
   if (!planes) throw new GameError('INTERNAL', '電腦找不到位置擺飛機');
   return placePlanes(rec, BOT, planes, Date.now());
@@ -165,7 +168,13 @@ function schedule(id: string) {
       const cur = games.get(id);
       if (!cur || cur.rec.pub.status !== 'playing' || cur.rec.pub.turn !== BOT) return;
       const { settings } = cur.rec.pub;
-      if (settings.mode === 'ab') {
+      if (settings.mode === 'range') {
+        const range = cur.rec.pub.range ?? { lo: 1, hi: settings.max };
+        const guess = chooseRangeGuess(range, cur.level);
+        save({ ...cur, rec: makeGuess(cur.rec, BOT, String(guess), Date.now()) });
+        return;
+      }
+      if (isCodeSettings(settings)) {
         const guess = chooseBotGuess(settings, cur.rec.pub.guesses?.[BOT] ?? [], cur.level);
         save({ ...cur, rec: makeGuess(cur.rec, BOT, guess, Date.now()) });
         return;

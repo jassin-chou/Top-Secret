@@ -615,3 +615,183 @@ test('plane auto-mark: deduce found planes from your own shots', async () => {
   ]);
   assert.equal(byBody.known?.plane.dir, 'up');
 });
+
+test('mastermind (colors): settings, codes, scoring as black/white pegs', async () => {
+  const { checkCode, randomCode, allCodes, codeCombos, abScore, colorNames } = await import('../src/index.js');
+  assert.deepEqual(normalizeSettings({ mode: 'color' }), { mode: 'color', pegs: 4, colors: 6, repeat: true });
+  assert.throws(() => normalizeSettings({ mode: 'color', pegs: 6 }), /3 到 5 顆/);
+  assert.throws(() => normalizeSettings({ mode: 'color', colors: 9 }), /4 到 8 種/);
+  assert.throws(() => normalizeSettings({ mode: 'color', pegs: 5, colors: 4, repeat: false }), /至少要有 5 種顏色/);
+  const st = { mode: 'color' as const, pegs: 4, colors: 6, repeat: true };
+  assert.deepEqual(checkCode('0055', st), ['0055', null]);
+  assert.match(checkCode('0056', st)[1] ?? '', /6 種顏色/);
+  assert.match(checkCode('005', st)[1] ?? '', /剛好 4 顆/);
+  assert.match(checkCode('0123', { ...st, repeat: false })[1] ?? 'ok', /ok/);
+  assert.match(checkCode('0012', { ...st, repeat: false })[1] ?? '', /顏色不能重複/);
+  assert.equal(allCodes(st).length, 6 ** 4);
+  assert.equal(allCodes({ ...st, repeat: false }).length, 6 * 5 * 4 * 3);
+  assert.equal(codeCombos({ ...st, colors: 8, pegs: 5 }), 8 ** 5);
+  for (let i = 0; i < 50; i++) assert.ok(checkCode(randomCode({ ...st, repeat: false }), { ...st, repeat: false })[0]);
+  // 黑釘 = 顏色和位置都對；白釘 = 顏色對位置不對
+  assert.deepEqual(abScore('0123', '0213'), { a: 2, b: 2 });
+  assert.deepEqual(abScore('0011', '1100'), { a: 0, b: 4 });
+  assert.equal(colorNames('0425'), '紅藍黃紫');
+});
+
+test('mastermind game: secrets, guesses, win, rematch', async () => {
+  const { setSecret, makeGuess } = await import('../src/index.js');
+  const st = { mode: 'color' as const, pegs: 4, colors: 6, repeat: true };
+  let rec = createGameRecord({ id: 'COLR23', uid: 'a', name: 'A', settings: st, now: 1 });
+  rec = joinGame(rec, 'b', 'B', 2);
+  assert.equal(rec.pub.status, 'placing');
+  expectCode(() => setSecret(rec, 'a', '0069', 3), 'INVALID_PLACEMENT', /6 種顏色/);
+  rec = setSecret(rec, 'a', '0055', 3);
+  rec = setSecret(rec, 'b', '1234', 4, () => 0);
+  assert.equal(rec.pub.turn, 'a');
+  rec = makeGuess(rec, 'a', '4321', 5);
+  assert.deepEqual(rec.pub.guesses.a[0], { g: '4321', a: 0, b: 4, n: 1 });
+  expectCode(() => fire(rec, 'b', 0, 0, 6), 'WRONG_PHASE');
+  rec = makeGuess(rec, 'b', '0000', 6);
+  expectCode(() => makeGuess(rec, 'a', '4321', 7), 'ALREADY_SHOT', /顏色已經猜過/);
+  rec = makeGuess(rec, 'a', '1234', 7);
+  assert.equal(rec.pub.winner, 'a');
+  assert.deepEqual(rec.pub.codes, { a: '0055', b: '1234' });
+  rec = voteRematch(voteRematch(rec, 'a', 8), 'b', 9);
+  assert.equal(rec.pub.status, 'placing');
+});
+
+test('mastermind computer always cracks the colors', async () => {
+  const { abScore, chooseBotGuess, randomCode } = await import('../src/index.js');
+  const configs = [
+    { mode: 'color' as const, pegs: 4, colors: 6, repeat: true },
+    { mode: 'color' as const, pegs: 3, colors: 4, repeat: false },
+    { mode: 'color' as const, pegs: 5, colors: 8, repeat: true },
+  ];
+  for (const st of configs) {
+    for (const level of ['easy', 'normal', 'hard'] as const) {
+      for (let g = 0; g < 3; g++) {
+        const secret = randomCode(st);
+        const guesses: Array<{ g: string; a: number; b: number; n: number }> = [];
+        for (;;) {
+          const guess = chooseBotGuess(st, guesses, level);
+          assert.ok([...guess].every((c) => Number(c) < st.colors), 'only colors of this game');
+          assert.ok(!guesses.some((x) => x.g === guess), 'repeated guess');
+          const r = abScore(secret, guess);
+          guesses.push({ g: guess, ...r, n: guesses.length });
+          if (r.a === st.pegs) break;
+          assert.ok(guesses.length < 80, `${level} took too long`);
+        }
+      }
+    }
+  }
+});
+
+test('ultimate code (range): hidden number, shrinking range, hitting it loses', async () => {
+  const { makeGuess, viewFor, privateIds, HOUSE_ID, setSecret } = await import('../src/index.js');
+  assert.deepEqual(normalizeSettings({ mode: 'range' }), { mode: 'range', max: 100 });
+  assert.throws(() => normalizeSettings({ mode: 'range', max: 5 }), /1～10/);
+  const st = { mode: 'range' as const, max: 100 };
+  let rec = createGameRecord({ id: 'RANG23', uid: 'a', name: 'A', settings: st, now: 1 });
+  assert.equal(rec.pub.range, null);
+  // rng：密碼 = 1 + floor(0.42 × 100) = 43；先猜的人 = playerIds[floor(0.42 × 2)] = a
+  rec = joinGame(rec, 'b', 'B', 2, () => 0.42);
+  assert.equal(rec.pub.status, 'playing', '兩個人到齊就直接開始');
+  assert.equal(rec.pub.turn, 'a');
+  assert.deepEqual(rec.pub.range, { lo: 1, hi: 100 });
+  assert.equal(rec.priv[HOUSE_ID].secret, '43');
+  assert.deepEqual(privateIds(rec.pub), ['a', 'b', HOUSE_ID]);
+  assert.ok(!JSON.stringify(rec.pub).includes('43'), '數字不在公開資料裡');
+  assert.ok(!JSON.stringify(viewFor(rec, 'a')).includes('"43"'), '玩家拿不到數字');
+  expectCode(() => setSecret(rec, 'a', '12', 3), 'WRONG_PHASE');
+  expectCode(() => fire(rec, 'a', 0, 0, 3), 'WRONG_PHASE');
+
+  rec = makeGuess(rec, 'a', '50', 3);
+  assert.deepEqual(rec.pub.range, { lo: 1, hi: 49 });
+  assert.deepEqual(rec.pub.guesses.a[0], { g: '50', a: 0, b: 0, n: 1, lo: 1, hi: 49 });
+  assert.equal(rec.pub.turn, 'b');
+  expectCode(() => makeGuess(rec, 'b', '50', 4), 'BAD_REQUEST', /1 到 49/);
+  expectCode(() => makeGuess(rec, 'b', 'abc', 4), 'BAD_REQUEST', /數字/);
+  rec = makeGuess(rec, 'b', '20', 4);
+  assert.deepEqual(rec.pub.range, { lo: 21, hi: 49 });
+  rec = makeGuess(rec, 'a', '42', 5);
+  rec = makeGuess(rec, 'b', '44', 6);
+  assert.deepEqual(rec.pub.range, { lo: 43, hi: 43 }, '只剩密碼本身：輪到的人沒得選');
+  rec = makeGuess(rec, 'a', '43', 7);
+  assert.equal(rec.pub.status, 'finished');
+  assert.equal(rec.pub.winner, 'b', '猜中的人輸');
+  assert.equal(rec.pub.answer, 43);
+  assert.deepEqual(rec.pub.lastGuess, { g: '43', a: 1, b: 0, n: 5, lo: 43, hi: 43, by: 'a' });
+
+  // 再來一局：重新藏數字、直接開始、換 b 先猜
+  rec = voteRematch(rec, 'a', 8);
+  rec = voteRematch(rec, 'b', 9, () => 0.9);
+  assert.equal(rec.pub.status, 'playing');
+  assert.equal(rec.pub.turn, 'b');
+  assert.deepEqual(rec.pub.range, { lo: 1, hi: 100 });
+  assert.equal(rec.pub.answer, null);
+  assert.equal(rec.priv[HOUSE_ID].secret, '91');
+  assert.deepEqual(rec.pub.guesses, { a: [], b: [] });
+
+  // 中途離開：對手贏
+  rec = leaveGame(rec, 'b', 10);
+  assert.equal(rec.pub.winner, 'a');
+  assert.equal(rec.pub.endReason, 'forfeit');
+});
+
+test('ultimate code computer stays inside the range; hard aims at the middle', async () => {
+  const { chooseRangeGuess } = await import('../src/index.js');
+  for (const level of ['easy', 'normal', 'hard'] as const) {
+    for (let i = 0; i < 200; i++) {
+      const lo = 1 + Math.floor(Math.random() * 50);
+      const hi = lo + Math.floor(Math.random() * 60);
+      const n = chooseRangeGuess({ lo, hi }, level);
+      assert.ok(Number.isInteger(n) && n >= lo && n <= hi, `${level}: ${n} 不在 ${lo}～${hi}`);
+    }
+  }
+  assert.equal(chooseRangeGuess({ lo: 1, hi: 99 }, 'hard'), 50);
+  assert.ok([50, 51].includes(chooseRangeGuess({ lo: 1, hi: 100 }, 'hard')));
+  assert.equal(chooseRangeGuess({ lo: 7, hi: 7 }, 'easy'), 7);
+});
+
+test('history entries and practice details for the new modes', async () => {
+  const { historyEntryFor, makeGuess, setSecret, normalizePracticeEntry } = await import('../src/index.js');
+  // 終極密碼：只剩 2 個數字時 b 喊中安全的那個 → 死裡逃生
+  let rec = createGameRecord({ id: 'RANG45', uid: 'a', name: 'A', settings: { mode: 'range', max: 10 }, now: 1 });
+  const seqRng = [0.55, 0.1];
+  rec = joinGame(rec, 'b', 'B', 2, () => seqRng.shift() ?? 0); // 密碼 6，a 先
+  rec = makeGuess(rec, 'a', '4', 3); // 5～10
+  rec = makeGuess(rec, 'b', '9', 4); // 5～8
+  rec = makeGuess(rec, 'a', '8', 5); // 5～7
+  rec = makeGuess(rec, 'b', '5', 6); // 6～7
+  rec = makeGuess(rec, 'a', '7', 7); // 剩 6，a 剛剛在只剩 2 個時活下來
+  rec = makeGuess(rec, 'b', '6', 8);
+  const ea = historyEntryFor(rec, 'a', { vs: 'friend' })!;
+  const eb = historyEntryFor(rec, 'b', { vs: 'friend' })!;
+  assert.equal(ea.result, 'win');
+  assert.equal(ea.closeCall, true);
+  assert.equal(eb.closeCall, undefined);
+  assert.equal(ea.summary, '1～10');
+  assert.equal(ea.moves, 3);
+  assert.equal(ea.detail?.answer, 6);
+  assert.equal(ea.detail?.me.guesses?.length, 3);
+  // 練習紀錄送回來時會被檢查
+  const ok = normalizePracticeEntry({ ...ea, gameId: 'RANG45', vs: 'bot' }, 9);
+  assert.equal(ok.detail?.answer, 6);
+  assert.equal(ok.closeCall, true);
+  const bad = normalizePracticeEntry({ ...ea, gameId: 'RANG45', detail: { ...ea.detail, answer: 99 } }, 9);
+  assert.equal(bad.detail, undefined);
+
+  // 珠璣妙算
+  let c = createGameRecord({ id: 'COLR45', uid: 'a', name: 'A', settings: { mode: 'color', pegs: 4, colors: 6, repeat: true }, now: 1 });
+  c = joinGame(c, 'b', 'B', 2);
+  c = setSecret(c, 'a', '0011', 3);
+  c = setSecret(c, 'b', '2345', 4, () => 0);
+  c = makeGuess(c, 'a', '2345', 5);
+  const ec = historyEntryFor(c, 'a', { vs: 'friend' })!;
+  assert.equal(ec.summary, '4 顆珠子、6 種顏色，顏色可重複');
+  assert.deepEqual([ec.detail?.me.code, ec.detail?.opp.code, ec.moves], ['0011', '2345', 1]);
+  const okc = normalizePracticeEntry({ ...ec, gameId: 'COLR45' }, 9);
+  assert.equal(okc.detail?.opp.code, '2345');
+  const badc = normalizePracticeEntry({ ...ec, gameId: 'COLR45', detail: { ...ec.detail, me: { code: '0099', guesses: [] } } }, 9);
+  assert.equal(badc.detail, undefined);
+});

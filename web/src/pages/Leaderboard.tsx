@@ -34,7 +34,7 @@ interface Data {
   me: MyStats;
 }
 
-const SCOPES: BoardScope[] = ['all', 'plane', 'ship', 'ab'];
+const SCOPES: BoardScope[] = ['all', 'plane', 'ship', 'ab', 'range', 'color'];
 
 /** 名字後面的獎牌（伺服器已經決定好要顯示哪幾面），點一下看名稱和條件 */
 function MedalStrip({ ids, more = 0 }: { ids: MedalId[]; more?: number }) {
@@ -120,7 +120,7 @@ export function LeaderboardPage({ backend, account, onSignIn }: Props) {
     <section className="leaderboard">
       <header className="history-head">
         <h1 className="room-title">排行榜</h1>
-        <p className="hint">只算跟真人的對戰，跟電腦練習不算。用 Google 登入、跟真人打滿 {MIN_RANKED_GAMES} 場（三種玩法合計）就會上榜，玩過的玩法也會出現在那個玩法的榜上。</p>
+        <p className="hint">只算跟真人的對戰，跟電腦練習不算。用 Google 登入、跟真人打滿 {MIN_RANKED_GAMES} 場（所有玩法合計）就會上榜，玩過的玩法也會出現在那個玩法的榜上。</p>
       </header>
 
       {guest ? (

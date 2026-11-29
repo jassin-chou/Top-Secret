@@ -19,7 +19,7 @@ interface Props {
 }
 
 type Filter = 'all' | GameMode;
-const FILTERS: Filter[] = ['all', 'plane', 'ship', 'ab'];
+const FILTERS: Filter[] = ['all', 'plane', 'ship', 'ab', 'range', 'color'];
 
 function when(ts: number) {
   const d = new Date(ts);
@@ -33,7 +33,8 @@ function when(ts: number) {
 }
 
 function statsText(e: HistoryEntry) {
-  if (e.mode === 'ab') return `猜了 ${e.moves} 次`;
+  if (e.mode === 'range') return `喊了 ${e.moves} 次${e.result === 'lose' && e.endReason !== 'forfeit' ? '，踩到密碼' : ''}`;
+  if (e.mode === 'ab' || e.mode === 'color') return `猜了 ${e.moves} 次`;
   return `開了 ${e.moves} 砲，打中 ${e.hits ?? 0} 砲`;
 }
 

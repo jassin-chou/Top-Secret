@@ -25,7 +25,7 @@ export function isBoardSettings(settings: Settings): settings is BoardSettings {
 
 /** 這個設定下，每個玩家要擺的棋子形狀（依序）；幾A幾B 沒有棋子 */
 export function pieceShapes(settings: Settings): ShapeDef[] {
-  if (settings.mode === 'ab') return [];
+  if (!isBoardSettings(settings)) return [];
   return settings.mode === 'ship' ? settings.fleet.map(shipShape) : Array(settings.planes).fill(settings.shape);
 }
 

@@ -162,7 +162,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
       await syncProfile().catch((e) => console.error('更新排行榜名字失敗', e));
       const id = normalizeRoomCode(body.gameId);
       const name = normalizeName(body.name);
-      const rec = await mutate(id, (r) => joinGame(r, uid, name, now()));
+      const rec = await mutate(id, (r) => joinGame(r, uid, name, now(), rng));
       return viewFor(rec, uid);
     }
 
@@ -213,7 +213,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
 
     case 'rematch': {
       const id = normalizeRoomCode(body.gameId);
-      const rec = await mutate(id, (r) => voteRematch(r, uid, now()));
+      const rec = await mutate(id, (r) => voteRematch(r, uid, now(), rng));
       return viewFor(rec, uid);
     }
 

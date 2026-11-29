@@ -145,10 +145,14 @@ test('leaderboard: Google players with enough games, best win rate first', () =>
     plane: { games: 1, wins: 1, streak: 1, bestStreak: 1 },
     ship: { games: 1, wins: 0, streak: 0, bestStreak: 0 },
     ab: { games: 1, wins: 1, streak: 1, bestStreak: 1 },
+    range: { games: 0, wins: 0, streak: 0, bestStreak: 0 },
+    color: { games: 0, wins: 0, streak: 0, bestStreak: 0 },
   };
   for (const scope of ['plane', 'ship', 'ab'] as const) {
     assert.deepEqual(rankPlayers([{ uid: 'm', stats: mixed }], scope, null).map((r) => [r.name, r.games]), [['max', 1]]);
   }
+  // 沒玩過的玩法（終極密碼、珠璣妙算）不會出現在那個玩法的榜上
+  assert.equal(rankPlayers([{ uid: 'm', stats: mixed }], 'range', null).length, 0);
   assert.equal(nameFromEmail('jassin.chou@gmail.com'), 'jassin.chou');
   assert.deepEqual(sortMedals(['first_win', 'nope', 'bot_master']), ['bot_master', 'first_win']);
 });
@@ -171,4 +175,24 @@ test('showcase: pick up to 4 medals to show, or fall back to the rarest 3', asyn
   assert.throws(() => normalizeShowcase(['ab_general'], { medals }), /已經拿到/);
   assert.throws(() => normalizeShowcase(Array(SHOWCASE_MAX + 1).fill('first_win'), { medals }), /最多/);
   assert.throws(() => normalizeShowcase('first_win', { medals }), /格式/);
+});
+
+test('medals for the new modes: 終極密碼 and 珠璣妙算', () => {
+  const r1 = play([entry({ mode: 'range', closeCall: true, result: 'lose', moves: 4 })]);
+  assert.ok(r1.earned.includes('close_call'), '死裡逃生不用贏也拿得到');
+  const r2 = play(Array.from({ length: 5 }, () => entry({ mode: 'range', moves: 3 })));
+  assert.ok(r2.earned.includes('range_general'));
+  const r3 = play([entry({ mode: 'color', moves: 5 })]);
+  assert.ok(r3.earned.includes('color_eye'));
+  assert.ok(!r3.earned.includes('quick_crack'), '速解密碼只算幾A幾B');
+  const r4 = play(Array.from({ length: 5 }, () => entry({ mode: 'color', moves: 9 })));
+  assert.ok(r4.earned.includes('color_general'));
+  // 三棲全能還是看原本三種；五項全能要五種都贏過
+  const three = play(['plane', 'ship', 'ab'].map((m) => entry({ mode: m as HistoryEntry['mode'] })));
+  assert.ok(three.earned.includes('all_rounder'));
+  assert.ok(!three.earned.includes('pentathlon'));
+  const five = play([entry({ mode: 'range' }), entry({ mode: 'color' })], three.stats);
+  assert.ok(five.earned.includes('pentathlon'));
+  // 練習不算
+  assert.ok(!play([entry({ mode: 'range', closeCall: true, vs: 'bot' })]).earned.includes('close_call'));
 });

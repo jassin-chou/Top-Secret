@@ -9,12 +9,20 @@
 import { isRoomExpired, normalizeRoomCode, type GameDoc, type GameMode } from '@planehunt/shared';
 import type { GameStore } from '../store/types.js';
 
-export const MODE_TITLE: Record<GameMode, string> = { plane: '尋機頭（飛機版）', ship: '海戰棋', ab: '幾A幾B' };
+export const MODE_TITLE: Record<GameMode, string> = {
+  plane: '尋機頭（飛機版）',
+  ship: '海戰棋',
+  ab: '幾A幾B',
+  range: '終極密碼',
+  color: '珠璣妙算',
+};
 
 const MODE_PITCH: Record<GameMode, string> = {
   plane: '藏好飛機、輪流開砲，先找到對方所有機頭的人獲勝',
   ship: '藏好艦隊、輪流開砲，先擊沉對方整支艦隊的人獲勝',
   ab: '設一組數字密碼、輪流猜幾A幾B，先猜中對方密碼的人獲勝',
+  range: '系統藏好一個數字，輪流猜、範圍越縮越小，猜中的人就輸了',
+  color: '藏一排彩色珠子、輪流猜顏色和位置，先猜中對方的人獲勝',
 };
 
 const SITE = '絕對機密 Top Secret';
@@ -22,6 +30,8 @@ const SITE = '絕對機密 Top Secret';
 /** 這局的設定，一句話說完 */
 export function inviteRules(g: GameDoc): string {
   const s = g.settings;
+  if (s.mode === 'range') return `密碼在 1～${s.max} 之間`;
+  if (s.mode === 'color') return `${s.pegs} 顆珠子、${s.colors} 種顏色${s.repeat ? '（顏色可以重複）' : ''}`;
   if (s.mode === 'ab') return `${s.digits} 位數密碼${s.repeat ? '（數字可以重複）' : ''}`;
   if (s.mode === 'ship') return `${s.size}×${s.size} 海域，每人 ${s.fleet.length} 艘船`;
   return `${s.size}×${s.size} 空域，每人 ${s.planes} 架「${s.shape.name}」`;

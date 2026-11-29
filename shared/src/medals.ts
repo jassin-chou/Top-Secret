@@ -51,7 +51,7 @@ export interface PlayerStats {
   updatedAt: number;
 }
 
-export const MODES: GameMode[] = ['plane', 'ship', 'ab'];
+export const MODES: GameMode[] = ['plane', 'ship', 'ab', 'range', 'color'];
 export const MIN_RANKED_GAMES = 3;
 /** 自己挑的展示獎牌最多幾面 */
 export const SHOWCASE_MAX = 4;
@@ -68,7 +68,7 @@ export function emptyStats(): PlayerStats {
     wins: 0,
     streak: 0,
     bestStreak: 0,
-    modes: { plane: emptyMode(), ship: emptyMode(), ab: emptyMode() },
+    modes: { plane: emptyMode(), ship: emptyMode(), ab: emptyMode(), range: emptyMode(), color: emptyMode() },
     opponents: [],
     botGames: 0,
     botWins: 0,
@@ -91,6 +91,8 @@ export function normalizeStats(raw: Partial<PlayerStats> | null | undefined): Pl
       plane: { ...emptyMode(), ...raw.modes?.plane },
       ship: { ...emptyMode(), ...raw.modes?.ship },
       ab: { ...emptyMode(), ...raw.modes?.ab },
+      range: { ...emptyMode(), ...raw.modes?.range },
+      color: { ...emptyMode(), ...raw.modes?.color },
     },
     opponents: raw.opponents ?? [],
     medals: raw.medals ?? {},
@@ -139,7 +141,10 @@ export type MedalIcon =
   | 'people'
   | 'repeat'
   | 'moon'
-  | 'chip';
+  | 'chip'
+  | 'bomb'
+  | 'palette'
+  | 'pentad';
 
 /** 1 普通、2 稀有、3 史詩、4 傳說：排行榜上越稀有的排越前面 */
 export type MedalTier = 1 | 2 | 3 | 4;
@@ -186,12 +191,16 @@ const DEFS = [
     check: (s) => s.modes.ship.wins >= 10 },
   { id: 'ab_genius', name: '數字神算', desc: '幾A幾B 贏真人 10 場', tier: 2, shape: 'hex', color: 'amethyst', icon: 'digits',
     check: (s) => s.modes.ab.wins >= 10 },
-  { id: 'all_rounder', name: '三棲全能', desc: '三種玩法都贏過真人', tier: 2, shape: 'diamond', color: 'emerald', icon: 'triad',
-    check: (s) => MODES.every((m) => s.modes[m].wins >= 1) },
+  { id: 'all_rounder', name: '三棲全能', desc: '尋機頭、海戰棋、幾A幾B 都贏過真人', tier: 2, shape: 'diamond', color: 'emerald', icon: 'triad',
+    check: (s) => (['plane', 'ship', 'ab'] as const).every((m) => s.modes[m].wins >= 1) },
   { id: 'sharpshooter', name: '神射手', desc: '尋機頭或海戰棋贏真人，命中率 60% 以上（至少開 8 砲）', tier: 2, shape: 'round', color: 'ruby', icon: 'target',
     check: (_s, e) => vsFriend(e) && boardMode(e) && cleanWin(e) && e.moves >= 8 && (e.hits ?? 0) / e.moves >= 0.6 },
   { id: 'quick_crack', name: '速解密碼', desc: '幾A幾B 跟真人對戰，5 次以內猜中', tier: 2, shape: 'star', color: 'amethyst', icon: 'bolt',
     check: (_s, e) => vsFriend(e) && e.mode === 'ab' && cleanWin(e) && e.moves <= 5 },
+  { id: 'close_call', name: '死裡逃生', desc: '終極密碼只剩 2 個數字時輪到你，還喊中安全的那個', tier: 2, shape: 'ribbon', color: 'rose', icon: 'bomb',
+    check: (_s, e) => vsFriend(e) && e.mode === 'range' && e.closeCall === true },
+  { id: 'color_eye', name: '火眼金睛', desc: '珠璣妙算跟真人對戰，5 次以內猜中', tier: 2, shape: 'star', color: 'emerald', icon: 'palette',
+    check: (_s, e) => vsFriend(e) && e.mode === 'color' && cleanWin(e) && e.moves <= 5 },
   { id: 'social', name: '好人緣', desc: '跟 5 位不同的人對戰過', tier: 2, shape: 'round', color: 'rose', icon: 'people',
     check: (s) => s.opponents.length >= 5 },
   { id: 'bot_slayer', name: '電腦剋星', desc: '打敗「困難」的電腦', tier: 2, shape: 'hex', color: 'obsidian', icon: 'chip',
@@ -204,6 +213,12 @@ const DEFS = [
     check: (s) => s.modes.ship.bestStreak >= 5 },
   { id: 'ab_general', name: '密碼破譯大師', desc: '幾A幾B 跟真人連贏 5 場', tier: 3, shape: 'shield', color: 'amethyst', icon: 'digits',
     check: (s) => s.modes.ab.bestStreak >= 5 },
+  { id: 'range_general', name: '拆彈專家', desc: '終極密碼跟真人連贏 5 場', tier: 3, shape: 'shield', color: 'ruby', icon: 'bomb',
+    check: (s) => s.modes.range.bestStreak >= 5 },
+  { id: 'color_general', name: '調色大師', desc: '珠璣妙算跟真人連贏 5 場', tier: 3, shape: 'shield', color: 'emerald', icon: 'palette',
+    check: (s) => s.modes.color.bestStreak >= 5 },
+  { id: 'pentathlon', name: '五項全能', desc: '五種玩法都贏過真人', tier: 3, shape: 'diamond', color: 'gold', icon: 'pentad',
+    check: (s) => MODES.every((m) => s.modes[m].wins >= 1) },
   { id: 'wins_25', name: '常勝軍', desc: '贏真人 25 場', tier: 3, shape: 'star', color: 'gold', icon: 'trophy',
     check: (s) => s.wins >= 25 },
   { id: 'games_50', name: '身經百戰', desc: '跟真人打滿 50 場', tier: 3, shape: 'shield', color: 'obsidian', icon: 'swords',

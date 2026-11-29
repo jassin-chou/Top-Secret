@@ -1,5 +1,5 @@
 import { getFirestore, Timestamp, type DocumentData, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
-import { GameError, normalizeStats, type GameDoc, type GameRecord, type HistoryEntry, type PlayerStats, type PrivateDoc } from '@planehunt/shared';
+import { GameError, HOUSE_ID, normalizeStats, privateIds, type GameDoc, type GameRecord, type HistoryEntry, type PlayerStats, type PrivateDoc } from '@planehunt/shared';
 import { adminApp } from '../firebase-admin.js';
 import type { GameStore } from './types.js';
 
@@ -105,9 +105,13 @@ export class FirestoreStore implements GameStore {
     if (!snap.exists) return null;
     const pub = this.fromDoc(snap.data()!);
     const priv: Record<string, PrivateDoc> = {};
-    const refs = pub.playerIds.map((uid) => this.privRef(ref, uid));
+    // 玩家各一份；終極密碼另有一份系統保管的數字（HOUSE_ID）
+    const ids = privateIds(pub);
+    const refs = ids.map((uid) => this.privRef(ref, uid));
     const snaps = refs.length ? await this.db.getAll(...refs) : [];
-    snaps.forEach((s, i) => (priv[pub.playerIds[i]] = (s.exists ? s.data() : { planes: null }) as PrivateDoc));
+    snaps.forEach((s, i) => {
+      if (s.exists || ids[i] !== HOUSE_ID) priv[ids[i]] = (s.exists ? s.data() : { planes: null }) as PrivateDoc;
+    });
     return { pub, priv };
   }
 
@@ -118,12 +122,15 @@ export class FirestoreStore implements GameStore {
       if (!snap.exists) throw new GameError('NOT_FOUND', '找不到這個房間');
       const pub = this.fromDoc(snap.data()!);
 
-      const refs = pub.playerIds.map((uid) => this.privRef(ref, uid));
+      const ids = privateIds(pub);
+      const refs = ids.map((uid) => this.privRef(ref, uid));
       const snaps = refs.length ? await tx.getAll(...refs) : [];
       const priv: Record<string, PrivateDoc> = {};
       const before: Record<string, string> = {};
       snaps.forEach((s, i) => {
-        const uid = pub.playerIds[i];
+        const uid = ids[i];
+        // 系統保管的數字還沒產生時（還在等人）不要放空的進去
+        if (!s.exists && uid === HOUSE_ID) return;
         priv[uid] = (s.exists ? s.data() : { planes: null }) as PrivateDoc;
         before[uid] = s.exists ? JSON.stringify(priv[uid]) : '';
       });

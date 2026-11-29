@@ -215,6 +215,37 @@ function iconPaths(icon: MedalIcon, c: string, bg: string): ReactNode {
           <rect x="6.2" y="6.2" width="3.6" height="3.6" rx=".5" fill={bg} />
         </>
       );
+    case 'bomb':
+      // 終極密碼：踩到就爆的炸彈
+      return (
+        <>
+          <circle cx="7" cy="9.4" r="5.4" fill={c} />
+          <path d="M10.4 5.2l1.8-1.8" {...stroke} strokeWidth={1.6} />
+          <path d="M12.6 1.2v1.4M14.6 3.4h-1.4M14.2 1.6l-1 1" {...stroke} strokeWidth={1.1} />
+          <circle cx="5.2" cy="7.6" r="1.3" fill={bg} opacity=".55" />
+        </>
+      );
+    case 'palette':
+      // 珠璣妙算：四顆珠子
+      return (
+        <>
+          <circle cx="4.4" cy="4.4" r="2.9" fill={c} />
+          <circle cx="11.6" cy="4.4" r="2.9" fill={c} opacity=".75" />
+          <circle cx="4.4" cy="11.6" r="2.9" fill={c} opacity=".75" />
+          <circle cx="11.6" cy="11.6" r="2.9" fill={c} />
+        </>
+      );
+    case 'pentad':
+      // 五項全能：五顆星點排成五邊形
+      return (
+        <>
+          {[0, 1, 2, 3, 4].map((i) => {
+            const a = (-90 + i * 72) * (Math.PI / 180);
+            return <circle key={i} cx={8 + 5.6 * Math.cos(a)} cy={8.4 + 5.6 * Math.sin(a)} r="2.1" fill={c} />;
+          })}
+          <circle cx="8" cy="8.4" r="1.4" fill={c} opacity=".7" />
+        </>
+      );
   }
 }
 

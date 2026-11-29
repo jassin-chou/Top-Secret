@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
-import { CLASSIC_SHAPE, planeCells, sortMedals, type GameView, type Plane } from '@planehunt/shared';
+import { CLASSIC_SHAPE, HOUSE_ID, planeCells, sortMedals, type GameView, type Plane } from '@planehunt/shared';
 import { lanAddresses, startServer } from '../src/server.js';
 import { MemoryStore } from '../src/store/memory.js';
 import { LocalAuth } from '../src/auth/index.js';
@@ -130,7 +130,7 @@ test('custom shapes and board sizes are validated on create', async () => {
   const a = client(TOKEN_A);
   const rocket = { name: '火箭', cells: [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 2 }, { x: 0, y: 2 }, { x: 1, y: 2 }, { x: 0, y: 3 }] };
   const ok = await a('create', { name: 'A', settings: { size: 7, planes: 2, shape: rocket } });
-  assert.ok(ok.game.settings.mode !== 'ab' && ok.game.settings.size === 7);
+  assert.ok(ok.game.settings.mode === 'plane' && ok.game.settings.size === 7);
   const st = ok.game.settings;
   assert.ok(st.mode === 'plane' && st.shape.name === '火箭' && st.shape.cells.length === 6);
 
@@ -179,7 +179,7 @@ test('1A2B rooms work end to end', async () => {
   await a('secret', { gameId, secret: '123' });
   const started = await b('secret', { gameId, secret: '987' });
   assert.equal(started.game.status, 'playing');
-  assert.ok(!JSON.stringify(started.game).includes('123'));
+  assert.ok(!JSON.stringify(started.game).includes('"123"')); // 密碼字串不在公開資料（時間戳記裡可能剛好有 123）
   assert.equal(started.me?.secret, '987');
   const [first, second, target] = started.game.turn === started.game.hostId ? [a, b, '987'] : [b, a, '123'];
   const r1 = await first<GameView & { result: { a: number; b: number } }>('guess', { gameId, guess: target.split('').reverse().join('') });
@@ -479,4 +479,79 @@ test('invite link preview: /i/<code> shows who invites you to which game (for LI
   const gone = await page('/i/ZZZZZZ');
   assert.match(meta(gone, 'og:title') ?? '', /邀請已經失效/);
   assert.equal(meta(gone, 'og:image'), 'https://top-secret.example/og/home.png');
+});
+
+test('終極密碼 over the API: starts on join, the number stays server-side, hitting it loses', async () => {
+  const a = client('token-rnga-rnga-rnga-rng');
+  const b = client('token-rngb-rngb-rngb-rng');
+  const { game } = await a('create', { name: '甲', settings: { mode: 'range', max: 30 } });
+  assert.equal(game.status, 'waiting');
+  const joined = await b('join', { gameId: game.id, name: '乙' });
+  assert.equal(joined.game.status, 'playing');
+  assert.deepEqual(joined.game.range, { lo: 1, hi: 30 });
+  const answer = Number((await store.get(game.id))!.priv[HOUSE_ID].secret);
+  assert.ok(answer >= 1 && answer <= 30);
+
+  const seen: string[] = [];
+  const players = { [joined.game.playerIds[0]]: a, [joined.game.playerIds[1]]: b };
+  let view = joined;
+  // 兩邊都避開密碼、從下面往上喊，直到有人只能喊密碼
+  for (let i = 0; i < 40 && view.game.status === 'playing'; i++) {
+    const who = players[view.game.turn!];
+    const { lo, hi } = view.game.range!;
+    const pick = lo === answer ? (hi > lo ? hi : lo) : lo;
+    view = await who('guess', { gameId: game.id, guess: String(pick) });
+    seen.push(JSON.stringify(view));
+  }
+  assert.equal(view.game.status, 'finished');
+  assert.equal(view.game.answer, answer);
+  // 結束前的每一個回應都不能帶著密碼
+  for (const v of seen.slice(0, -1)) {
+    assert.ok(!/"secret":"\d+"/.test(v) && !/"answer":\d/.test(v), '玩家不該看到系統藏的數字');
+  }
+  const loser = view.game.lastGuess!.by;
+  assert.equal(view.game.lastGuess!.g, String(answer));
+  assert.notEqual(view.game.winner, loser);
+
+  // 紀錄與排行榜分玩法
+  type Hist = { entries: Array<{ mode: string; result: string; summary: string }> };
+  const ha = (await a<Hist>('history')).entries[0];
+  assert.deepEqual([ha.mode, ha.summary], ['range', '1～30']);
+
+  // 再來一局：重新藏數字、直接開始
+  await a('rematch', { gameId: game.id });
+  const again = await b('rematch', { gameId: game.id });
+  assert.equal(again.game.status, 'playing');
+  assert.deepEqual(again.game.range, { lo: 1, hi: 30 });
+  assert.equal(again.game.answer, null);
+
+  // 邀請卡片
+  const { game: g2 } = await a('create', { name: '甲', settings: { mode: 'range', max: 100 } });
+  const html = await (await fetch(`${base.replace(/\/api$/, '')}/i/${g2.id}`)).text();
+  assert.match(html, /property="og:title" content="甲 邀請你玩「終極密碼」/);
+  assert.match(html, /property="og:description" content="房號 [A-Z0-9]+：密碼在 1～100 之間/);
+  assert.match(html, /og\/range\.png/);
+});
+
+test('珠璣妙算 over the API: colors as secrets, black/white pegs as results', async () => {
+  const a = client('token-cola-cola-cola-col');
+  const b = client('token-colb-colb-colb-col');
+  const { game } = await a('create', { name: '甲', settings: { mode: 'color', pegs: 4, colors: 6, repeat: true } });
+  await b('join', { gameId: game.id, name: '乙' });
+  await assert.rejects(a('secret', { gameId: game.id, secret: '0067' }), /6 種顏色/);
+  await a('secret', { gameId: game.id, secret: '0011' });
+  const started = await b('secret', { gameId: game.id, secret: '2345' });
+  assert.equal(started.game.status, 'playing');
+  const first = started.game.turn === started.game.playerIds[0] ? a : b;
+  const target = first === a ? '2345' : '0011';
+  const r = await first<{ result: { a: number; b: number } } & GameView>('guess', { gameId: game.id, guess: target.split('').reverse().join('') });
+  assert.equal(r.result.a + r.result.b, 4);
+  const second = first === a ? b : a;
+  await second('guess', { gameId: game.id, guess: '5555' });
+  const done = await first('guess', { gameId: game.id, guess: target });
+  assert.equal(done.game.status, 'finished');
+  assert.deepEqual(Object.values(done.game.codes ?? {}).sort(), ['0011', '2345']);
+  const html = await (await fetch(`${base.replace(/\/api$/, '')}/i/${game.id}`)).text();
+  assert.match(html, /邀請你玩「珠璣妙算」/);
+  assert.match(html, /og\/color\.png/);
 });

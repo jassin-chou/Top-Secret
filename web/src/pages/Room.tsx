@@ -11,6 +11,10 @@ import { ConfirmButton } from '../components/ConfirmButton';
 import { Placement } from './Placement';
 import { Battle } from './Battle';
 import { CodeBattle, CodeSetup } from './CodeGame';
+import { ColorBattle, ColorSetup } from './ColorGame';
+import { RangeBattle } from './RangeGame';
+import { PegRow } from '../components/Pegs';
+import { MODE_NAME } from './Lobby';
 
 export type Act = (action: string, body?: object) => Promise<boolean>;
 
@@ -120,7 +124,16 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
   return (
     <>
       {reconnecting}
-      {game.settings.mode === 'ab' ? (
+      {game.settings.mode === 'range' ? (
+        // 終極密碼沒有準備階段：兩個人到齊就開始
+        <RangeBattle game={game} me={me} uid={uid} act={act} onLeave={leave} roomLabel={roomLabel} />
+      ) : game.settings.mode === 'color' ? (
+        game.status === 'placing' ? (
+          <ColorSetup game={game} me={me} uid={uid} act={act} onLeave={leave} roomLabel={roomLabel} />
+        ) : (
+          <ColorBattle game={game} me={me} uid={uid} act={act} onLeave={leave} roomLabel={roomLabel} />
+        )
+      ) : game.settings.mode === 'ab' ? (
         game.status === 'placing' ? (
           <CodeSetup game={game} me={me} uid={uid} act={act} onLeave={leave} roomLabel={roomLabel} />
         ) : (
@@ -218,7 +231,7 @@ function JoinPrompt({ game, act }: { game: GameDoc; act: Act }) {
   return (
     <form className="join-prompt" onSubmit={submit}>
       <h1 className="notice-title">
-        {host}找你來玩{game.settings.mode === 'ship' ? '海戰棋' : game.settings.mode === 'ab' ? '幾A幾B' : '尋機頭'}
+        {host}找你來玩{game.settings.mode === 'plane' ? '尋機頭' : MODE_NAME[game.settings.mode]}
       </h1>
       <RuleSummary settings={game.settings} />
       {saved ? (
@@ -245,6 +258,34 @@ export function opponentName(game: GameDoc, uid: string): string {
 
 /** 這個房間的規則：飛機形狀圖或艦隊 + 棋盤大小 */
 export function RuleSummary({ settings }: { settings: Settings }) {
+  if (settings.mode === 'range') {
+    return (
+      <div className="rule-summary">
+        <span className="range-mini" aria-hidden="true">
+          1～{settings.max}
+        </span>
+        <p>
+          <span className="rule-line">終極密碼：系統在 1～{settings.max} 藏一個數字</span>
+          <span className="rule-line muted">輪流喊數字、範圍越縮越小，喊中密碼的人輸</span>
+        </p>
+      </div>
+    );
+  }
+  if (settings.mode === 'color') {
+    return (
+      <div className="rule-summary">
+        <PegRow code={null} length={settings.pegs} size="sm" hidden />
+        <p>
+          <span className="rule-line">
+            珠璣妙算：猜 {settings.pegs} 顆珠子的顏色
+          </span>
+          <span className="rule-line muted">
+            {settings.colors} 種顏色，{settings.repeat ? '顏色可以重複' : '顏色不重複'}
+          </span>
+        </p>
+      </div>
+    );
+  }
   if (settings.mode === 'ab') {
     return (
       <div className="rule-summary">

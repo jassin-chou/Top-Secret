@@ -6,7 +6,9 @@ import { BOT_LEVELS, type BotLevel } from './bot.js';
 import { GameError } from './errors.js';
 import { normalizeSettings, opponentOf } from './engine.js';
 import { isBoardSettings, pieceCount, validatePlacement } from './plane.js';
-import type { GameMode, GameRecord, Guess, Plane, Settings, Shot, ShotResult } from './types.js';
+import { codeLength, codeSymbols, isCodeSettings } from './code.js';
+import { HOUSE_ID } from './types.js';
+import type { GameDoc, GameMode, GameRecord, Guess, Plane, Settings, Shot, ShotResult } from './types.js';
 
 /** 一方在這局的完整資料（結束後才記，所以棋子位置、密碼都可以公開） */
 export interface SideDetail {
@@ -14,9 +16,9 @@ export interface SideDetail {
   pieces?: Plane[];
   /** 飛機版、海戰棋：自己打出去的每一發（n 是全局順序） */
   shots?: Shot[];
-  /** 幾A幾B：自己的密碼 */
+  /** 幾A幾B、珠璣妙算：自己的密碼 */
   code?: string;
-  /** 幾A幾B：自己猜的每一次 */
+  /** 幾A幾B、珠璣妙算、終極密碼：自己猜的每一次 */
   guesses?: Guess[];
 }
 
@@ -27,6 +29,8 @@ export interface GameDetail {
   meFirst: boolean;
   me: SideDetail;
   opp: SideDetail;
+  /** 終極密碼：系統藏的數字 */
+  answer?: number;
 }
 
 export interface HistoryEntry {
@@ -44,7 +48,7 @@ export interface HistoryEntry {
   round: number;
   /** 這局的設定，例如「10×10，3 架經典」 */
   summary: string;
-  /** 飛機版、海戰棋：開了幾砲；幾A幾B：猜了幾次 */
+  /** 飛機版、海戰棋：開了幾砲；其他玩法：猜了幾次 */
   moves: number;
   /** 飛機版、海戰棋：打中幾砲 */
   hits?: number;
@@ -54,6 +58,8 @@ export interface HistoryEntry {
   oppFound?: number;
   /** 飛機版：我的第一砲就打中機頭 */
   firstShotHead?: boolean;
+  /** 終極密碼：只剩 2 個數字時輪到我，還喊中安全的那個 */
+  closeCall?: boolean;
   finishedAt: number;
   /** 逐步紀錄（加入這個功能之前打的局沒有） */
   detail?: GameDetail;
@@ -62,6 +68,8 @@ export interface HistoryEntry {
 export const HISTORY_LIMIT = 100;
 
 export function settingsSummary(s: Settings): string {
+  if (s.mode === 'range') return `1～${s.max}`;
+  if (s.mode === 'color') return `${s.pegs} 顆珠子、${s.colors} 種顏色${s.repeat ? '，顏色可重複' : ''}`;
   if (s.mode === 'ab') return `${s.digits} 位數${s.repeat ? '，數字可重複' : ''}`;
   if (s.mode === 'ship') return `${s.size}×${s.size}，${s.fleet.length} 艘船`;
   return `${s.size}×${s.size}，${s.planes} 架「${s.shape.name}」`;
@@ -89,10 +97,11 @@ export function historyEntryFor(
     gameId: g.id,
     round: g.round,
     summary: settingsSummary(g.settings),
-    moves: g.settings.mode === 'ab' ? (g.guesses?.[uid]?.length ?? 0) : shots.length,
+    moves: isBoardSettings(g.settings) ? shots.length : (g.guesses?.[uid]?.length ?? 0),
     finishedAt: g.updatedAt,
   };
-  if (g.settings.mode !== 'ab') {
+  if (g.settings.mode === 'range' && survivedLastTwo(g, uid)) entry.closeCall = true;
+  if (isBoardSettings(g.settings)) {
     entry.hits = shots.filter((s) => s.r !== 'miss').length;
     entry.pieces = pieceCount(g.settings);
     entry.oppFound = g.found?.[opp] ?? 0;
@@ -103,11 +112,31 @@ export function historyEntryFor(
   return entry;
 }
 
+/** 終極密碼：有沒有在只剩 2 個數字時輪到自己、還喊中安全的那個 */
+function survivedLastTwo(g: GameDoc, uid: string): boolean {
+  if (g.settings.mode !== 'range') return false;
+  const all = g.playerIds.flatMap((id) => (g.guesses?.[id] ?? []).map((x) => ({ ...x, by: id }))).sort((a, b) => a.n - b.n);
+  let lo = 1;
+  let hi = g.settings.max;
+  for (const x of all) {
+    if (x.by === uid && hi - lo === 1 && x.a === 0) return true;
+    if (x.lo !== undefined && x.hi !== undefined) {
+      lo = x.lo;
+      hi = x.hi;
+    }
+  }
+  return false;
+}
+
 /** Firestore 不收 undefined：沒有的欄位就不要放 */
 function side(rec: GameRecord, id: string): SideDetail {
   const g = rec.pub;
   const out: SideDetail = {};
-  if (g.settings.mode === 'ab') {
+  if (g.settings.mode === 'range') {
+    out.guesses = (g.guesses?.[id] ?? []).map(({ g: guess, a, b, n, lo, hi }) =>
+      lo !== undefined && hi !== undefined ? { g: guess, a, b, n, lo, hi } : { g: guess, a, b, n },
+    );
+  } else if (isCodeSettings(g.settings)) {
     const code = rec.priv[id]?.secret ?? g.codes?.[id];
     if (code) out.code = code;
     out.guesses = (g.guesses?.[id] ?? []).map(({ g: guess, a, b, n }) => ({ g: guess, a, b, n }));
@@ -120,7 +149,12 @@ function side(rec: GameRecord, id: string): SideDetail {
 }
 
 export function gameDetail(rec: GameRecord, uid: string, opp: string): GameDetail {
-  return { settings: rec.pub.settings, meFirst: rec.pub.firstTurn === uid, me: side(rec, uid), opp: side(rec, opp) };
+  const detail: GameDetail = { settings: rec.pub.settings, meFirst: rec.pub.firstTurn === uid, me: side(rec, uid), opp: side(rec, opp) };
+  if (rec.pub.settings.mode === 'range') {
+    const answer = rec.pub.answer ?? Number(rec.priv[HOUSE_ID]?.secret);
+    if (Number.isInteger(answer)) detail.answer = answer;
+  }
+  return detail;
 }
 
 /** 列表只需要摘要；逐步紀錄等點進去再拿 */
@@ -141,7 +175,7 @@ export function historyEntries(rec: GameRecord): Array<{ uid: string; entry: His
 
 // ---- 練習紀錄由瀏覽器送來，後端要逐欄檢查 ----
 
-const MODES: GameMode[] = ['plane', 'ship', 'ab'];
+const MODES: GameMode[] = ['plane', 'ship', 'ab', 'range', 'color'];
 
 function str(v: unknown, max: number, field: string): string {
   if (typeof v !== 'string') throw new GameError('BAD_REQUEST', `${field} 格式不正確`);
@@ -178,7 +212,8 @@ export function normalizePracticeEntry(raw: unknown, now: number): HistoryEntry 
     moves: count(o.moves, '步數'),
     finishedAt: now,
   };
-  if (o.hits !== undefined && mode !== 'ab') entry.hits = count(o.hits, '命中數');
+  if (o.hits !== undefined && (mode === 'plane' || mode === 'ship')) entry.hits = count(o.hits, '命中數');
+  if (mode === 'range' && o.closeCall === true) entry.closeCall = true;
   if (BOT_LEVELS.includes(o.level as BotLevel)) entry.level = o.level as BotLevel;
   const detail = normalizeDetail(o.detail, mode);
   if (detail) entry.detail = detail;
@@ -194,17 +229,38 @@ const isInt = (v: unknown, min: number, max: number): v is number =>
 function normalizeSide(raw: unknown, settings: Settings): SideDetail | null {
   const o = (raw ?? {}) as Record<string, unknown>;
   const out: SideDetail = {};
-  if (settings.mode === 'ab') {
-    const digits = new RegExp(`^\\d{${settings.digits}}$`);
+  if (settings.mode === 'range') {
+    const { max } = settings;
+    if (!Array.isArray(o.guesses) || o.guesses.length > max) return null;
+    const guesses: Guess[] = [];
+    for (const raw of o.guesses as Array<Record<string, unknown>>) {
+      if (typeof raw?.g !== 'string' || !/^\d{1,4}$/.test(raw.g) || Number(raw.g) < 1 || Number(raw.g) > max) return null;
+      if (!isInt(raw.a, 0, 1) || !isInt(raw.n, 0, 100000)) return null;
+      const guess: Guess = { g: raw.g, a: raw.a, b: 0, n: raw.n };
+      if (raw.lo !== undefined || raw.hi !== undefined) {
+        if (!isInt(raw.lo, 1, max) || !isInt(raw.hi, 0, max)) return null;
+        guess.lo = raw.lo;
+        guess.hi = raw.hi;
+      }
+      guesses.push(guess);
+    }
+    out.guesses = guesses;
+    return out;
+  }
+  if (isCodeSettings(settings)) {
+    const len = codeLength(settings);
+    const symbols = codeSymbols(settings);
+    const valid = (v: unknown): v is string =>
+      typeof v === 'string' && v.length === len && [...v].every((c) => /\d/.test(c) && Number(c) < symbols);
     if (o.code !== undefined) {
-      if (typeof o.code !== 'string' || !digits.test(o.code)) return null;
+      if (!valid(o.code)) return null;
       out.code = o.code;
     }
     if (!Array.isArray(o.guesses) || o.guesses.length > 500) return null;
     const guesses: Guess[] = [];
     for (const raw of o.guesses as Array<Record<string, unknown>>) {
-      if (typeof raw?.g !== 'string' || !digits.test(raw.g)) return null;
-      if (!isInt(raw.a, 0, settings.digits) || !isInt(raw.b, 0, settings.digits) || !isInt(raw.n, 0, 100000)) return null;
+      if (!valid(raw?.g)) return null;
+      if (!isInt(raw.a, 0, len) || !isInt(raw.b, 0, len) || !isInt(raw.n, 0, 100000)) return null;
       guesses.push({ g: raw.g, a: raw.a, b: raw.b, n: raw.n });
     }
     out.guesses = guesses;
@@ -245,5 +301,10 @@ export function normalizeDetail(raw: unknown, mode: GameMode): GameDetail | null
   const me = normalizeSide(o.me, settings);
   const opp = normalizeSide(o.opp, settings);
   if (!me || !opp) return null;
-  return { settings, meFirst: o.meFirst === true, me, opp };
+  const detail: GameDetail = { settings, meFirst: o.meFirst === true, me, opp };
+  if (settings.mode === 'range' && o.answer !== undefined) {
+    if (!isInt(o.answer, 1, settings.max)) return null;
+    detail.answer = o.answer;
+  }
+  return detail;
 }

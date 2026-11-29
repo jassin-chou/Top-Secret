@@ -3,8 +3,16 @@ import {
   BOT_LEVELS,
   BOT_LEVEL_NAME,
   DEFAULT_AB,
+  DEFAULT_COLOR,
+  DEFAULT_RANGE_MAX,
+  MAX_COLORS,
   MAX_DIGITS,
+  MAX_PEGS,
+  MIN_COLORS,
   MIN_DIGITS,
+  MIN_PEGS,
+  RANGE_MAX_CHOICES,
+  codeCombos,
   FLEET_PRESETS,
   MAX_PLANES,
   MAX_SHIPS,
@@ -30,6 +38,7 @@ import {
 import { ShapePreview } from '../components/ShapePreview';
 import { ShapeEditor } from '../components/ShapeEditor';
 import { FleetPreview, ShipIcon } from '../components/Fleet';
+import { Peg } from '../components/Pegs';
 
 const SETTINGS_KEY = 'planehunt.lastSettings';
 
@@ -45,6 +54,12 @@ interface Saved {
   counts: number[];
   digits: number;
   repeat: boolean;
+  /** 終極密碼：範圍 1～max */
+  rangeMax: number;
+  /** 珠璣妙算 */
+  pegs: number;
+  colors: number;
+  colorRepeat: boolean;
 }
 
 const DEFAULT_COUNTS = [0, 0, 1, 2, 1, 1, 0]; // 經典艦隊：2、3、3、4、5
@@ -61,6 +76,10 @@ function loadSaved(): Saved {
     counts: DEFAULT_COUNTS,
     digits: DEFAULT_AB.digits,
     repeat: DEFAULT_AB.repeat,
+    rangeMax: DEFAULT_RANGE_MAX,
+    pegs: DEFAULT_COLOR.pegs,
+    colors: DEFAULT_COLOR.colors,
+    colorRepeat: DEFAULT_COLOR.repeat,
   };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -68,7 +87,7 @@ function loadSaved(): Saved {
     const s = JSON.parse(raw) as Partial<Saved>;
     const okInt = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
     return {
-      mode: s.mode === 'ship' || s.mode === 'ab' ? s.mode : 'plane',
+      mode: s.mode === 'ship' || s.mode === 'ab' || s.mode === 'range' || s.mode === 'color' ? s.mode : 'plane',
       choice: s.choice === 'custom' || SHAPE_PRESETS.some((p) => p.id === s.choice) ? s.choice! : 'classic',
       custom: s.custom ? checkShape(s.custom)[0] : null,
       size: okInt(s.size, MIN_SIZE, MAX_SIZE) ? s.size! : 10,
@@ -81,6 +100,10 @@ function loadSaved(): Saved {
           : DEFAULT_COUNTS,
       digits: okInt(s.digits, MIN_DIGITS, MAX_DIGITS) ? s.digits! : DEFAULT_AB.digits,
       repeat: typeof s.repeat === 'boolean' ? s.repeat : DEFAULT_AB.repeat,
+      rangeMax: RANGE_MAX_CHOICES.includes(s.rangeMax as number) ? s.rangeMax! : DEFAULT_RANGE_MAX,
+      pegs: okInt(s.pegs, MIN_PEGS, MAX_PEGS) ? s.pegs! : DEFAULT_COLOR.pegs,
+      colors: okInt(s.colors, MIN_COLORS, MAX_COLORS) ? s.colors! : DEFAULT_COLOR.colors,
+      colorRepeat: typeof s.colorRepeat === 'boolean' ? s.colorRepeat : DEFAULT_COLOR.repeat,
     };
   } catch {
     return fallback;
@@ -100,7 +123,10 @@ interface Props {
   onPractice(settings: Settings, level: BotLevel): void;
 }
 
-/** 開房設定細項：飛機形狀或艦隊、格子數量、飛機數量；幾A幾B 是位數與可否重複 */
+/**
+ * 開房設定細項：飛機形狀或艦隊、格子數量、飛機數量；幾A幾B 是位數與可否重複；
+ * 終極密碼是範圍；珠璣妙算是珠子數、顏色數與可否重複
+ */
 export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
   const saved = useMemo(loadSaved, []);
   const [size, setSize] = useState(saved.size);
@@ -116,6 +142,13 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
   // 幾A幾B
   const [digits, setDigits] = useState(saved.digits);
   const [repeat, setRepeat] = useState(saved.repeat);
+  // 終極密碼
+  const [rangeMax, setRangeMax] = useState(saved.rangeMax);
+  // 珠璣妙算
+  const [pegs, setPegs] = useState(saved.pegs);
+  const [colors, setColors] = useState(saved.colors);
+  const [colorRepeat, setColorRepeat] = useState(saved.colorRepeat);
+  const isBoard = mode === 'plane' || mode === 'ship';
 
   // ----- 飛機版的計算 -----
   const preset = SHAPE_PRESETS.find((p) => p.id === choice);
@@ -148,7 +181,21 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
   const apart = NO_DIAGONAL_TOUCH ? '完全分開：不能重疊、不能貼在一起，斜角也不能碰到' : '分開，不能貼在一起';
   let status: { text: string; error: boolean };
   let settings: Settings | null = null;
-  if (mode === 'ab') {
+  if (mode === 'range') {
+    status = { text: `系統會在 1～${rangeMax} 之間藏一個數字，雙方輪流喊，喊中的人輸。`, error: false };
+    settings = { mode: 'range', max: rangeMax };
+  } else if (mode === 'color') {
+    if (!colorRepeat && colors < pegs) {
+      status = { text: `顏色不能重複時，${pegs} 顆珠子至少要有 ${pegs} 種顏色`, error: true };
+    } else {
+      const combos = codeCombos({ mode: 'color', pegs, colors, repeat: colorRepeat });
+      status = {
+        text: `${pegs} 顆珠子、${colors} 種顏色，${colorRepeat ? '顏色可以重複' : '顏色不重複'}，總共有 ${combos.toLocaleString()} 種可能的排法。`,
+        error: false,
+      };
+      settings = { mode: 'color', pegs, colors, repeat: colorRepeat };
+    }
+  } else if (mode === 'ab') {
     let combos = 1;
     for (let i = 0; i < digits; i++) combos *= repeat ? 10 : 10 - i;
     status = {
@@ -180,7 +227,22 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
 
   const remember = () => {
     try {
-      const data: Saved = { mode, choice, custom, size, planes: effectivePlanes, level, fleetChoice, counts, digits, repeat };
+      const data: Saved = {
+        mode,
+        choice,
+        custom,
+        size,
+        planes: effectivePlanes,
+        level,
+        fleetChoice,
+        counts,
+        digits,
+        repeat,
+        rangeMax,
+        pegs,
+        colors,
+        colorRepeat,
+      };
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
     } catch {
       // ignore
@@ -216,6 +278,66 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
 
   return (
     <div className="create">
+      {mode === 'range' && (
+        <fieldset className="setting">
+          <legend>密碼的範圍</legend>
+          <div className="chips">
+            {RANGE_MAX_CHOICES.map((m) => (
+              <label key={m} className={`chip-option${rangeMax === m ? ' is-on' : ''}`}>
+                <input type="radio" name="range-max" value={m} checked={rangeMax === m} onChange={() => setRangeMax(m)} />
+                1～{m}
+                {m === DEFAULT_RANGE_MAX ? '（經典）' : ''}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      {mode === 'color' && (
+        <>
+          <fieldset className="setting">
+            <legend>幾顆珠子</legend>
+            <div className="chips">
+              {Array.from({ length: MAX_PEGS - MIN_PEGS + 1 }, (_, i) => MIN_PEGS + i).map((n) => (
+                <label key={n} className={`chip-option${pegs === n ? ' is-on' : ''}`}>
+                  <input type="radio" name="pegs" value={n} checked={pegs === n} onChange={() => setPegs(n)} />
+                  {n} 顆{n === DEFAULT_COLOR.pegs ? '（經典）' : ''}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="setting">
+            <legend>幾種顏色</legend>
+            <div className="chips">
+              {Array.from({ length: MAX_COLORS - MIN_COLORS + 1 }, (_, i) => MIN_COLORS + i).map((n) => (
+                <label key={n} className={`chip-option chip-option--colors${colors === n ? ' is-on' : ''}`}>
+                  <input type="radio" name="colors" value={n} checked={colors === n} onChange={() => setColors(n)} />
+                  <span className="chip-pegs" aria-hidden="true">
+                    {Array.from({ length: n }, (_, c) => (
+                      <Peg key={c} color={c} size="sm" />
+                    ))}
+                  </span>
+                  {n} 色{n === DEFAULT_COLOR.colors ? '（經典）' : ''}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="setting">
+            <legend>顏色可以重複嗎</legend>
+            <div className="chips">
+              <label className={`chip-option${colorRepeat ? ' is-on' : ''}`}>
+                <input type="radio" name="color-repeat" checked={colorRepeat} onChange={() => setColorRepeat(true)} />
+                可以（經典），例如紅紅藍藍
+              </label>
+              <label className={`chip-option${!colorRepeat ? ' is-on' : ''}`}>
+                <input type="radio" name="color-repeat" checked={!colorRepeat} onChange={() => setColorRepeat(false)} />
+                不可以
+              </label>
+            </div>
+          </fieldset>
+        </>
+      )}
+
       {mode === 'ab' && (
         <>
           <fieldset className="setting">
@@ -245,7 +367,7 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
         </>
       )}
 
-      {mode === 'ab' ? null : mode === 'plane' ? (
+      {!isBoard ? null : mode === 'plane' ? (
         <fieldset className="setting">
           <legend>飛機形狀</legend>
           <div className="shape-cards">
@@ -329,7 +451,7 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
         </fieldset>
       )}
 
-      {mode !== 'ab' && (
+      {isBoard && (
       <fieldset className="setting">
         <legend>格子數量</legend>
         <div className="chips">
@@ -367,7 +489,7 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
         </fieldset>
       )}
 
-      {mode !== 'ab' && (
+      {isBoard && (
         <p className="hint">
           {mode === 'plane' ? `兩架以上時，飛機之間要${apart}。` : `船只能橫放或直放，船之間要${apart}。`}
         </p>

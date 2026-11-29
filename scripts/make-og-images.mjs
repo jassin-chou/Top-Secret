@@ -83,15 +83,38 @@ function abArt() {
   </div>`;
 }
 
+function rangeArt() {
+  const bound = (n) => `<span style="display:inline-grid;place-items:center;min-width:150px;height:130px;padding:0 18px;border:4px solid ${INK};border-radius:20px;background:#fff;font-size:84px;font-weight:700;color:${INK}">${n}</span>`;
+  const call = (n, cls) =>
+    `<span style="padding:6px 18px;border-radius:999px;font-size:34px;${cls === 'safe' ? `background:${INK};color:#fff` : `border:3px dashed ${GRID};color:#7d89a8`}">${n}</span>`;
+  return `<div style="display:grid;gap:30px;justify-items:center">
+    <div style="display:flex;align-items:center;gap:22px">${bound(35)}<span style="font-size:72px;color:${INK_DEEP}">～</span>${bound(72)}</div>
+    <div style="display:flex;gap:14px">${call('20', 'safe')}${call('80', 'safe')}${call('34', 'safe')}${call('73', 'safe')}${call('?', 'next')}</div>
+    <div style="font-size:34px;color:${RED};font-weight:700">喊中密碼的人就輸了！</div>
+  </div>`;
+}
+
+const PEG = ['#e0303f', '#f28a1e', '#f5cc2a', '#2f9e5c', '#2f6fd6', '#8a4fd1'];
+function colorArt() {
+  const peg = (c, size = 64) => `<span style="width:${size}px;height:${size}px;border-radius:50%;background:${c};box-shadow:inset -6px -8px 0 rgba(0,0,0,.18),inset 6px 6px 0 rgba(255,255,255,.35)"></span>`;
+  const keys = (black, white) =>
+    `<span style="display:grid;grid-template-columns:repeat(2,22px);gap:6px">${[...Array(black)].map(() => `<span style="width:22px;height:22px;border-radius:50%;background:${INK_DEEP}"></span>`).join('')}${[...Array(white)].map(() => `<span style="width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid ${INK_DEEP};box-sizing:border-box"></span>`).join('')}${[...Array(4 - black - white)].map(() => `<span style="width:22px;height:22px;border-radius:50%;background:${GRID}"></span>`).join('')}</span>`;
+  const row = (codes, b, w) => `<div style="display:flex;align-items:center;gap:16px">${codes.map((i) => peg(PEG[i])).join('')}<span style="width:20px"></span>${keys(b, w)}</div>`;
+  const hidden = `<div style="display:flex;align-items:center;gap:16px">${[0, 1, 2, 3].map(() => `<span style="display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:${INK};color:#fff;font-size:36px;font-weight:700">?</span>`).join('')}</div>`;
+  return `<div style="display:grid;gap:18px">${hidden}<div style="height:2px;background:${GRID}"></div>${row([0, 1, 2, 3], 0, 2)}${row([4, 0, 2, 5], 2, 2)}${row([4, 2, 0, 5], 4, 0)}</div>`;
+}
+
 function homeArt() {
-  const chip = (t) => `<span style="padding:12px 28px;border:3px solid ${INK};border-radius:999px;font-size:38px;color:${INK};background:#fff">${t}</span>`;
-  return `<div style="display:grid;gap:22px;justify-items:start">${chip('尋機頭（飛機版）')}${chip('海戰棋')}${chip('幾A幾B')}</div>`;
+  const chip = (t) => `<span style="padding:10px 26px;border:3px solid ${INK};border-radius:999px;font-size:34px;color:${INK};background:#fff">${t}</span>`;
+  return `<div style="display:grid;gap:14px;justify-items:start">${chip('尋機頭（飛機版）')}${chip('海戰棋')}${chip('幾A幾B')}${chip('終極密碼')}${chip('珠璣妙算')}</div>`;
 }
 
 const PAGES = {
   plane: { kicker: '朋友邀請你來對戰', title: '尋機頭', sub: '藏好飛機，先找到對方所有機頭就贏', art: planeArt() },
   ship: { kicker: '朋友邀請你來對戰', title: '海戰棋', sub: '藏好艦隊，先擊沉對方整支艦隊就贏', art: shipArt() },
   ab: { kicker: '朋友邀請你來對戰', title: '幾A幾B', sub: '設一組密碼，先猜中對方的數字就贏', art: abArt() },
+  range: { kicker: '朋友邀請你來對戰', title: '終極密碼', sub: '範圍越縮越小，誰喊中密碼誰就輸', art: rangeArt() },
+  color: { kicker: '朋友邀請你來對戰', title: '珠璣妙算', sub: '藏好一排彩色珠子，先猜中就贏', art: colorArt() },
   home: { kicker: '跟朋友線上對戰', title: '絕對機密', sub: '藏好你的機密，看誰先破解對方', art: homeArt() },
 };
 

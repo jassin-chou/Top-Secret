@@ -4343,3 +4343,472 @@ button.medal-card:focus-visible {
     height: 38px;
   }
 }
+
+/* ---------- 珠璣妙算：珠子 ---------- */
+
+.peg {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  font-size: 0.75em;
+  line-height: 1;
+  box-shadow: inset -3px -4px 0 rgba(0, 0, 0, 0.16), inset 3px 3px 0 rgba(255, 255, 255, 0.32);
+  user-select: none;
+}
+
+.peg--sm {
+  width: 24px;
+  height: 24px;
+  font-size: 0.6875rem;
+}
+
+.peg--md {
+  width: 34px;
+  height: 34px;
+  font-size: 0.8125rem;
+}
+
+.peg--lg {
+  width: 46px;
+  height: 46px;
+  font-size: var(--step-0);
+}
+
+.peg.is-empty {
+  background: var(--paper-board);
+  border: 2px dashed var(--grid-strong);
+  box-shadow: none;
+}
+
+.peg.is-hidden {
+  background: var(--ink);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.peg-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.peg-row--sm {
+  gap: 4px;
+}
+
+.peg-row--lg {
+  gap: 10px;
+}
+
+/* 黑白小釘 */
+.key-pegs {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.key-pegs-dots {
+  display: inline-grid;
+  gap: 3px;
+}
+
+.key-peg {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--grid);
+}
+
+.key-peg.is-black {
+  background: var(--ink-deep);
+}
+
+.key-peg.is-white {
+  background: #ffffff;
+  border: 2px solid var(--ink-deep);
+}
+
+.key-pegs-text {
+  font-size: var(--step--1);
+  color: var(--green);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.key-pegs-text b {
+  font-weight: 400;
+  font-size: var(--step-1);
+  margin: 0 1px;
+}
+
+/* 選顏色 */
+.peg-picker {
+  display: grid;
+  gap: 12px;
+}
+
+.peg-slots {
+  display: flex;
+  gap: 10px;
+}
+
+.peg-slot {
+  display: inline-grid;
+  padding: 0;
+  border: none;
+  background: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.peg-slot.is-empty {
+  cursor: default;
+}
+
+.peg-slot:focus-visible,
+.peg-swatch:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.peg-palette {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.peg-swatch {
+  display: inline-grid;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.peg-swatch:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.peg-swatch:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.peg-picker.is-disabled .peg-slot {
+  cursor: default;
+}
+
+.color-guess-form {
+  align-items: flex-end;
+}
+
+.color-guess-table li,
+.color-example li {
+  grid-template-columns: 2em auto 1fr;
+  align-items: center;
+}
+
+.color-example li {
+  grid-template-columns: auto auto 1fr;
+}
+
+.color-note {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+}
+
+.color-note.digit-note--no .peg {
+  opacity: 0.35;
+  filter: grayscale(0.6);
+}
+
+.color-note.digit-note--yes {
+  background: var(--green);
+}
+
+.result-code .peg-row {
+  justify-content: center;
+}
+
+.chip-option--colors {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chip-pegs {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.chip-pegs .peg--sm {
+  width: 12px;
+  height: 12px;
+  font-size: 0;
+  box-shadow: none;
+}
+
+/* ---------- 終極密碼 ---------- */
+
+.mode-big-range {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mode-big-range .code-tile {
+  width: auto;
+  min-width: 52px;
+  padding: 0 6px;
+}
+
+.mode-big-range-sep {
+  font-size: var(--step-2);
+  color: var(--ink);
+}
+
+.range-mini {
+  display: inline-block;
+  padding: 2px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--paper-board);
+  color: var(--ink);
+  font-size: var(--step-1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.range-stage {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  max-width: 640px;
+  margin: 8px auto 0;
+  text-align: center;
+}
+
+.range-label {
+  margin: 0;
+  color: var(--muted);
+}
+
+.range-big {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 0;
+}
+
+.range-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.6em;
+  padding: 0.1em 0.3em;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  background: var(--paper-board);
+  color: var(--ink);
+  font-size: clamp(2.6rem, 8vw, 4.2rem);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.range-num.is-answer {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.range-sep {
+  font-size: var(--step-3);
+  color: var(--ink-deep);
+}
+
+.range-left {
+  margin: 0;
+  color: var(--muted);
+}
+
+.range-left b {
+  font-weight: 400;
+  font-size: var(--step-1);
+  color: var(--ink);
+}
+
+.range-track {
+  width: 100%;
+  max-width: 560px;
+}
+
+.range-track-bar {
+  position: relative;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--grid);
+  overflow: visible;
+}
+
+.range-track-live {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: var(--ink);
+}
+
+.range-track-call {
+  position: absolute;
+  top: -5px;
+  width: 4px;
+  height: 24px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--graphite);
+}
+
+.range-track-call.is-mine {
+  background: var(--green);
+}
+
+.range-track-call.is-hit {
+  background: var(--red);
+  width: 6px;
+  margin-left: -3px;
+}
+
+.range-track-answer {
+  position: absolute;
+  top: -8px;
+  width: 16px;
+  height: 30px;
+  margin-left: -8px;
+  border: 3px solid var(--red);
+  border-radius: 6px;
+}
+
+.range-track-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.range-form {
+  justify-content: center;
+}
+
+.range-field {
+  max-width: 200px;
+  text-align: center;
+  letter-spacing: 0.1em;
+  padding-left: 0;
+}
+
+.range-forced {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--red);
+}
+
+.range-forced p {
+  margin: 0;
+}
+
+.btn--danger {
+  background: var(--red);
+  border-color: var(--red);
+}
+
+.btn--danger:hover:not(:disabled) {
+  background: #a81a2c;
+  border-color: #a81a2c;
+}
+
+.range-hint {
+  max-width: 34rem;
+}
+
+.range-log {
+  max-width: 520px;
+  margin: 18px auto 0;
+}
+
+.range-log li {
+  grid-template-columns: 2em 4em 3.5em 1fr;
+}
+
+.range-log li.is-hit {
+  color: var(--red);
+}
+
+.range-log li.is-hit .guess-code {
+  color: var(--red);
+}
+
+.range-log-result {
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.range-log li.is-hit .range-log-result {
+  color: var(--red);
+}
+
+.range-answer {
+  font-size: var(--step-3);
+  color: var(--red);
+}
+
+.range-example .range-track {
+  margin: 4px 0 8px;
+}
+
+.range-record-now {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.range-record-step {
+  color: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .peg--lg {
+    width: 40px;
+    height: 40px;
+  }
+
+  .peg-slots {
+    gap: 8px;
+  }
+
+  .color-guess-table li {
+    gap: 8px;
+  }
+
+  .color-guess-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .key-pegs {
+    gap: 6px;
+  }
+
+  .range-big {
+    gap: 10px;
+  }
+
+  .range-log li {
+    grid-template-columns: 1.6em 3.6em 3em 1fr;
+    gap: 8px;
+  }
+}

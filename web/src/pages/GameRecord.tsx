@@ -23,6 +23,9 @@ import { shortName } from '../components/TurnBanner';
 import { MODE_NAME } from './Lobby';
 import { resultText } from './Battle';
 import { GuessTable } from './CodeGame';
+import { ColorGuessTable } from './ColorGame';
+import { RangeTrack } from './RangeGame';
+import { PegRow } from '../components/Pegs';
 
 interface Props {
   backend: Backend;
@@ -107,6 +110,10 @@ export function GameRecordPage({ backend, id, navigate }: Props) {
         <p className="record-missing">這局是在「詳細紀錄」功能上線之前打的，只留下勝負和摘要，沒有逐步紀錄。</p>
       ) : isBoardSettings(d.settings) ? (
         <BoardReplay detail={d} settings={d.settings} myName={entry.myName || '你'} oppName={opp} />
+      ) : d.settings.mode === 'range' ? (
+        <RangeRecord detail={d} max={d.settings.max} oppName={opp} />
+      ) : d.settings.mode === 'color' ? (
+        <ColorRecord detail={d} pegs={d.settings.pegs} oppName={opp} />
       ) : (
         <AbRecord detail={d} oppName={opp} />
       )}
@@ -297,6 +304,91 @@ function AbRecord({ detail, oppName }: { detail: GameDetail; oppName: string }) 
         <GuessTable guesses={mine} label={`你猜${oppName}的密碼`} empty="你還沒猜就結束了。" />
         <GuessTable guesses={theirs} label={`${oppName}猜你的密碼`} empty={`${oppName}還沒猜就結束了。`} />
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function ColorRecord({ detail, pegs, oppName }: { detail: GameDetail; pegs: number; oppName: string }) {
+  return (
+    <div className="ab-record">
+      <dl className="ab-codes">
+        <div>
+          <dt>你藏的珠子</dt>
+          <dd>{detail.me.code ? <PegRow code={detail.me.code} length={pegs} /> : '（還沒藏好）'}</dd>
+        </div>
+        <div>
+          <dt>{oppName}藏的珠子</dt>
+          <dd>{detail.opp.code ? <PegRow code={detail.opp.code} length={pegs} /> : '（還沒藏好）'}</dd>
+        </div>
+      </dl>
+      <p className="hint">{detail.meFirst ? '這局你先猜。' : `這局${oppName}先猜。`}黑釘：顏色和位置都對；白釘：顏色對但位置不對。</p>
+      <div className="ab-record-tables">
+        <ColorGuessTable guesses={detail.me.guesses ?? []} pegs={pegs} label={`你猜${oppName}的顏色`} empty="你還沒猜就結束了。" />
+        <ColorGuessTable guesses={detail.opp.guesses ?? []} pegs={pegs} label={`${oppName}猜你的顏色`} empty={`${oppName}還沒猜就結束了。`} />
+      </div>
+    </div>
+  );
+}
+
+/** 終極密碼：照順序列出雙方喊的數字，可以點任一步看當時的範圍 */
+function RangeRecord({ detail, max, oppName }: { detail: GameDetail; max: number; oppName: string }) {
+  const calls = [
+    ...(detail.me.guesses ?? []).map((g) => ({ ...g, by: 'me' })),
+    ...(detail.opp.guesses ?? []).map((g) => ({ ...g, by: 'opp' })),
+  ].sort((a, b) => a.n - b.n);
+  const [step, setStep] = useState(calls.length);
+  const shown = calls.slice(0, step);
+  const last = shown[shown.length - 1];
+  const lo = last?.lo ?? 1;
+  const hi = last?.hi ?? max;
+  return (
+    <div className="ab-record range-record">
+      <dl className="ab-codes">
+        <div>
+          <dt>這局的密碼</dt>
+          <dd>{detail.answer ?? '？'}</dd>
+        </div>
+        <div>
+          <dt>範圍</dt>
+          <dd>1～{max}</dd>
+        </div>
+      </dl>
+      <p className="hint">{detail.meFirst ? '這局你先喊。' : `這局${oppName}先喊。`}點下面任一步，看當時剩下的範圍。</p>
+      <div className="range-record-now">
+        <span className="range-record-step">{step ? `第 ${step} 步之後` : '開局'}</span>
+        <span className="range-mini">{last?.a ? `踩到 ${last.g}` : `${lo}～${hi}`}</span>
+      </div>
+      <RangeTrack
+        max={max}
+        lo={lo}
+        hi={hi}
+        calls={shown.map((c) => ({ n: Number(c.g), mine: c.by === 'me', hit: !!c.a }))}
+        answer={step === calls.length ? detail.answer : null}
+      />
+      {calls.length > 0 && (
+        <div className="log replay-log">
+          <h3>喊過的數字（點一下跳到那一步）</h3>
+          <ol>
+            {calls.map((c, i) => (
+              <li key={c.n}>
+                <button
+                  type="button"
+                  className={`log-item log-item--${c.a ? 'head' : 'miss'}${i + 1 === step ? ' is-current' : ''}`}
+                  aria-current={i + 1 === step ? 'step' : undefined}
+                  onClick={() => setStep(i + 1)}
+                >
+                  <span className="log-no">{i + 1}</span>
+                  <span className="log-who">{c.by === 'me' ? '你' : oppName}</span>
+                  <span className="log-at">{c.g}</span>
+                  <span className="log-res">{c.a ? '踩到密碼！' : c.lo !== undefined ? `剩 ${c.lo}～${c.hi}` : '沒中'}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
     </div>
   );
 }
