@@ -1318,26 +1318,81 @@ input {
   flex: none;
 }
 
-.howto {
-  display: grid;
-  grid-template-columns: minmax(200px, auto) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
+.modal--howto {
+  width: min(680px, calc(100vw - 24px));
 }
 
-.howto--stack {
-  grid-template-columns: minmax(0, 1fr);
+.modal--howto .modal-body {
+  gap: 22px;
+  padding: 28px 32px 28px;
 }
 
 .howto-steps {
   margin: 0;
-  padding-left: 1.4em;
+  padding-left: 1.6em;
   display: grid;
-  gap: 8px;
+  gap: 14px;
+  max-width: 38em;
+  line-height: 1.8;
+  text-wrap: pretty;
+}
+
+.howto-steps li {
+  padding-left: 0.3em;
 }
 
 .howto-steps li::marker {
   color: var(--red);
+}
+
+.howto-figure {
+  margin: 0;
+  width: 100%;
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px 20px;
+  border: 1.5px solid var(--grid);
+  border-radius: 16px;
+  background: var(--paper-board);
+}
+
+.howto-figure figcaption {
+  font-size: var(--step--1);
+  color: var(--ink);
+}
+
+.howto-figure-art {
+  min-width: 0;
+}
+
+.howto-figure--plane .howto-figure-art,
+.howto-figure--ship .howto-figure-art {
+  width: min(100%, 260px);
+  justify-self: center;
+}
+
+.howto-figure .ab-example {
+  font-size: var(--step-0);
+  gap: 12px;
+}
+
+.howto-figure .ab-example li {
+  padding: 10px 4px;
+  column-gap: 16px;
+  row-gap: 4px;
+}
+
+.howto-figure .ab-example li:last-child {
+  border-bottom: none;
+}
+
+.howto-figure .ab-example-note {
+  line-height: 1.6;
+}
+
+.howto-hint {
+  max-width: none;
+  line-height: 1.7;
 }
 
 /* ---------- 等待、加入、提示頁 ---------- */
@@ -3513,12 +3568,21 @@ html.is-poked .content {
     height: 52px;
   }
 
-  .howto {
-    grid-template-columns: 1fr;
+  .modal--howto .modal-body {
+    padding: 22px 18px;
   }
 
   .howto-figure {
-    width: min(70%, 220px);
+    padding: 14px;
+  }
+
+  /* 窄螢幕：說明文字換到下一行，不要擠成一個字寬 */
+  .howto-figure .ab-example li {
+    grid-template-columns: auto 1fr;
+  }
+
+  .howto-figure .ab-example-note {
+    grid-column: 1 / -1;
   }
 }
 

@@ -53,6 +53,15 @@ const RULES: Record<GameMode, { title: string; steps: string[] }> = {
   },
 };
 
+const BOARD_HINT = '對戰時可以在對手的棋盤按右鍵（手機用「標記模式」）點上鉛筆小點，幫自己記住推理。';
+const HINTS: Record<GameMode, string | null> = {
+  plane: BOARD_HINT,
+  ship: BOARD_HINT,
+  ab: '對戰時可以用「數字筆記」把確定沒有、確定有的數字標起來，幫自己推理。',
+  color: '對戰時可以用「顏色筆記」把確定沒有、確定有的顏色標起來，幫自己推理。',
+  range: '數線上深色那段是密碼還可能在的範圍；範圍越短，下一個喊的人就越危險。',
+};
+
 /** 「怎麼玩」說明彈窗（原生 dialog：按 Esc 或點外面都能關） */
 export function HowToPlay({ mode, onClose }: { mode: GameMode | null; onClose(): void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -68,7 +77,7 @@ export function HowToPlay({ mode, onClose }: { mode: GameMode | null; onClose():
   return (
     <dialog
       ref={ref}
-      className="modal"
+      className="modal modal--howto"
       aria-labelledby="howto-title"
       onClose={onClose}
       onClick={(e) => {
@@ -84,24 +93,19 @@ export function HowToPlay({ mode, onClose }: { mode: GameMode | null; onClose():
               ×
             </button>
           </header>
-          <div className={`howto${mode === 'ab' ? ' howto--stack' : ''}`}>
-            <div className="howto-figure">
+          <ol className="howto-steps">
+            {rules.steps.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+          <figure className={`howto-figure howto-figure--${mode}`}>
+            <figcaption>示意</figcaption>
+            <div className="howto-figure-art">
               <ModeExample mode={mode} />
             </div>
-            <ol className="howto-steps">
-              {rules.steps.map((s) => (
-                <li key={s}>{s}</li>
-              ))}
-            </ol>
-          </div>
-          {mode === 'ab' ? (
-            <p className="hint">對戰時可以用「數字筆記」把確定沒有、確定有的數字標起來，幫自己推理。</p>
-          ) : (
-            <>
-              <Legend mode={mode} showPencil={false} />
-              <p className="hint">對戰時可以在對手的棋盤按右鍵（手機用「標記模式」）點上鉛筆小點，幫自己記住推理。</p>
-            </>
-          )}
+            {(mode === 'plane' || mode === 'ship') && <Legend mode={mode} showPencil={false} />}
+          </figure>
+          {HINTS[mode] && <p className="hint howto-hint">{HINTS[mode]}</p>}
           <button type="button" className="btn" onClick={onClose}>
             知道了
           </button>
