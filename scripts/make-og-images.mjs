@@ -94,13 +94,14 @@ function rangeArt() {
   </div>`;
 }
 
-const PEG = ['#e0303f', '#f28a1e', '#f5cc2a', '#2f9e5c', '#2f6fd6', '#8a4fd1'];
+// 跟網站的珠子同一組顏色（shared/src/code.ts 的 PEG_COLORS）
+const PEG = ['#cf2338', '#d8742c', '#ecc94b', '#1d8a4e', '#4a78cf', '#6f52a8'];
 function colorArt() {
-  const peg = (c, size = 64) => `<span style="width:${size}px;height:${size}px;border-radius:50%;background:${c};box-shadow:inset -6px -8px 0 rgba(0,0,0,.18),inset 6px 6px 0 rgba(255,255,255,.35)"></span>`;
+  const peg = (c, size = 64) => `<span style="width:${size}px;height:${size}px;border-radius:50%;background:${c};box-shadow:inset 0 0 0 3px rgba(24,46,112,.22)"></span>`;
   const keys = (black, white) =>
     `<span style="display:grid;grid-template-columns:repeat(2,22px);gap:6px">${[...Array(black)].map(() => `<span style="width:22px;height:22px;border-radius:50%;background:${INK_DEEP}"></span>`).join('')}${[...Array(white)].map(() => `<span style="width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid ${INK_DEEP};box-sizing:border-box"></span>`).join('')}${[...Array(4 - black - white)].map(() => `<span style="width:22px;height:22px;border-radius:50%;background:${GRID}"></span>`).join('')}</span>`;
   const row = (codes, b, w) => `<div style="display:flex;align-items:center;gap:16px">${codes.map((i) => peg(PEG[i])).join('')}<span style="width:20px"></span>${keys(b, w)}</div>`;
-  const hidden = `<div style="display:flex;align-items:center;gap:16px">${[0, 1, 2, 3].map(() => `<span style="display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:${INK};color:#fff;font-size:36px;font-weight:700">?</span>`).join('')}</div>`;
+  const hidden = `<div style="display:flex;align-items:center;gap:16px">${[0, 1, 2, 3].map(() => `<span style="display:inline-grid;place-items:center;width:64px;height:64px;box-sizing:border-box;border-radius:50%;background:${PAPER};border:4px solid ${INK};color:${INK};font-size:34px;font-weight:700">?</span>`).join('')}</div>`;
   return `<div style="display:grid;gap:18px">${hidden}<div style="height:2px;background:${GRID}"></div>${row([0, 1, 2, 3], 0, 2)}${row([4, 0, 2, 5], 2, 2)}${row([4, 2, 0, 5], 4, 0)}</div>`;
 }
 

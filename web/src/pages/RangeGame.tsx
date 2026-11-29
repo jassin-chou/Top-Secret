@@ -72,7 +72,7 @@ export function RangeLog({
         {calls.map((c, i) => (
           <li key={c.n} className={`${c.n === highlight ? 'is-fresh' : ''}${c.a ? ' is-hit' : ''}`}>
             <span className="guess-no">{i + 1}</span>
-            <span className="range-log-who">{c.by === uid ? '你' : oppName}</span>
+            <span className="range-log-who">{c.by === uid ? '你' : shortName(oppName)}</span>
             <span className="guess-code">{c.g}</span>
             <span className="range-log-result">{c.a ? '踩到密碼！' : c.lo !== undefined ? `剩 ${c.lo}～${c.hi}` : '沒中'}</span>
           </li>

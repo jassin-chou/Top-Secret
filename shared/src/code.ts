@@ -14,16 +14,19 @@ export const MIN_COLORS = 4;
 export const MAX_COLORS = 8;
 export const DEFAULT_COLOR: ColorSettings = { mode: 'color', pegs: 4, colors: 6, repeat: true };
 
-/** 珠璣妙算的顏色（依編號）；name 是畫面上和讀螢幕軟體用的名字 */
+/**
+ * 珠璣妙算的顏色（依編號）；name 是畫面上和讀螢幕軟體用的名字。
+ * 配色跟網站一致：像印在紙上的油墨，紅、綠直接用網站的主題色，其他顏色降低彩度配合深藍主色。
+ */
 export const PEG_COLORS: Array<{ name: string; hex: string; ink: string }> = [
-  { name: '紅', hex: '#e0303f', ink: '#ffffff' },
-  { name: '橙', hex: '#f28a1e', ink: '#ffffff' },
-  { name: '黃', hex: '#f5cc2a', ink: '#5a4300' },
-  { name: '綠', hex: '#2f9e5c', ink: '#ffffff' },
-  { name: '藍', hex: '#2f6fd6', ink: '#ffffff' },
-  { name: '紫', hex: '#8a4fd1', ink: '#ffffff' },
-  { name: '粉', hex: '#f27aae', ink: '#ffffff' },
-  { name: '棕', hex: '#8b5a3c', ink: '#ffffff' },
+  { name: '紅', hex: '#cf2338', ink: '#ffffff' },
+  { name: '橙', hex: '#d8742c', ink: '#ffffff' },
+  { name: '黃', hex: '#ecc94b', ink: '#5b4500' },
+  { name: '綠', hex: '#1d8a4e', ink: '#ffffff' },
+  { name: '藍', hex: '#4a78cf', ink: '#ffffff' },
+  { name: '紫', hex: '#6f52a8', ink: '#ffffff' },
+  { name: '粉', hex: '#e48aa9', ink: '#5a1630' },
+  { name: '棕', hex: '#8c6446', ink: '#ffffff' },
 ];
 
 export function isCodeSettings(settings: Settings): settings is CodeSettings {

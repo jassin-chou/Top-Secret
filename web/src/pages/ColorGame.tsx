@@ -330,7 +330,7 @@ export function ColorBattle({ game, me, uid, act, onLeave, roomLabel }: Props) {
           <div className="digit-notes">
             <h3>顏色筆記</h3>
             <p className="hint">點顏色做記號：點一下是「確定沒有」，再點一下是「確定有」，第三下取消。只有你看得到。</p>
-            <div className="digit-row color-note-row" style={{ gridTemplateColumns: `repeat(${settings.colors}, minmax(0, 1fr))` }}>
+            <div className="digit-row color-note-row" style={{ gridTemplateColumns: `repeat(${settings.colors}, minmax(0, 52px))` }}>
               {Array.from({ length: settings.colors }, (_, i) => {
                 const c = String(i);
                 const state = notes[c] ?? 'none';
