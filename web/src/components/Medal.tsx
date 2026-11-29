@@ -1,35 +1,47 @@
 /**
  * 獎牌圖示（SVG）：形狀 × 顏色 × 圖案 組合出每一面獎牌。
- * 稀有度越高越亮：史詩有陰影，傳說會發光。
+ * 跟網站一樣是平塗的原子筆風格：普通是描邊，稀有多一圈內框，
+ * 史詩整面蓋滿像印章，傳說再加一層螢光筆底色。
  */
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { medalById, type MedalColor, type MedalIcon, type MedalShape } from '@planehunt/shared';
 
-/** light/dark：漸層的亮面與暗面；edge：外框；icon：中間圖案的顏色 */
-const PALETTE: Record<MedalColor, { light: string; dark: string; edge: string; icon: string }> = {
-  bronze: { light: '#f2b884', dark: '#a85b26', edge: '#7a3d14', icon: '#fff7ee' },
-  silver: { light: '#f7f9fc', dark: '#9ba6b4', edge: '#6b7583', icon: '#3a4352' },
-  gold: { light: '#fff0a3', dark: '#e0a312', edge: '#a8730a', icon: '#7a4b00' },
-  ruby: { light: '#ff8a98', dark: '#c0172e', edge: '#86101f', icon: '#ffffff' },
-  sapphire: { light: '#8cb6ff', dark: '#2443a6', edge: '#162c75', icon: '#ffffff' },
-  teal: { light: '#7fe6df', dark: '#12898a', edge: '#0b5f60', icon: '#ffffff' },
-  amethyst: { light: '#d3b0ff', dark: '#7040b8', edge: '#4c2785', icon: '#ffffff' },
-  emerald: { light: '#86e6b4', dark: '#16824f', edge: '#0d5a36', icon: '#ffffff' },
-  rose: { light: '#ffc3d5', dark: '#d9517f', edge: '#a13058', icon: '#ffffff' },
-  obsidian: { light: '#69707f', dark: '#1d2028', edge: '#0c0e12', icon: '#ffd75e' },
-  midnight: { light: '#5865c9', dark: '#141a46', edge: '#0b0f2c', icon: '#ffe48a' },
+/**
+ * 每個顏色只有一個「墨水色」，跟網站的原子筆、紅印章同一套：
+ * 平塗、單色描邊，不用漸層和反光。
+ */
+const INK: Record<MedalColor, string> = {
+  bronze: '#a8612f',
+  silver: '#5d626a',
+  gold: '#b7860b',
+  ruby: '#cf2338',
+  sapphire: '#223f94',
+  teal: '#1c7a80',
+  amethyst: '#6f52a8',
+  emerald: '#1d8a4e',
+  rose: '#c2507a',
+  obsidian: '#1d2431',
+  midnight: '#182e70',
 };
 
+/** 把墨水色調淡成紙上的淡色（混白） */
+function tint(hex: string, amount = 0.88): string {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c: number) => Math.round(c + (255 - c) * amount);
+  return `rgb(${mix(n >> 16)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`;
+}
+
 /** 外形（40×40）；body 是主體，extra 是畫在主體後面的裝飾（例如緞帶尾巴） */
-function shapeParts(shape: MedalShape, fill: string, dark: string, edge: string): { body: ReactNode; back?: ReactNode } {
-  const common = { fill, stroke: edge, strokeWidth: 1.4, strokeLinejoin: 'round' as const };
+function shapeParts(shape: MedalShape, fill: string, dark: string, edge: string, ring: string | null): { body: ReactNode; back?: ReactNode } {
+  const common = { fill, stroke: edge, strokeWidth: 1.6, strokeLinejoin: 'round' as const };
+  const inner = ring ? { fill: 'none', stroke: ring, strokeWidth: 1, strokeOpacity: 0.7 } : null;
   switch (shape) {
     case 'round':
       return {
         body: (
           <>
             <circle cx="20" cy="20" r="17" {...common} />
-            <circle cx="20" cy="20" r="13.2" fill="none" stroke="#ffffff" strokeOpacity="0.55" strokeWidth="1.2" />
+            {inner && <circle cx="20" cy="20" r="13.2" {...inner} />}
           </>
         ),
       };
@@ -38,7 +50,7 @@ function shapeParts(shape: MedalShape, fill: string, dark: string, edge: string)
         body: (
           <>
             <path d="M20 2.5 34.5 8v11c0 9.5-6.2 15.6-14.5 18.5C11.7 34.6 5.5 28.5 5.5 19V8z" {...common} />
-            <path d="M20 6.5 31 10.6V19c0 7.3-4.7 12.1-11 14.6-6.3-2.5-11-7.3-11-14.6v-8.4z" fill="none" stroke="#ffffff" strokeOpacity="0.5" strokeWidth="1.1" />
+            {inner && <path d="M20 6.5 31 10.6V19c0 7.3-4.7 12.1-11 14.6-6.3-2.5-11-7.3-11-14.6v-8.4z" {...inner} />}
           </>
         ),
       };
@@ -56,7 +68,7 @@ function shapeParts(shape: MedalShape, fill: string, dark: string, edge: string)
         body: (
           <>
             <path d="M20 2.5 35.2 11.2v17.6L20 37.5 4.8 28.8V11.2z" {...common} />
-            <path d="M20 6.6 31.6 13.3v13.4L20 33.4 8.4 26.7V13.3z" fill="none" stroke="#ffffff" strokeOpacity="0.5" strokeWidth="1.1" />
+            {inner && <path d="M20 6.6 31.6 13.3v13.4L20 33.4 8.4 26.7V13.3z" {...inner} />}
           </>
         ),
       };
@@ -65,7 +77,7 @@ function shapeParts(shape: MedalShape, fill: string, dark: string, edge: string)
         body: (
           <>
             <path d="M20 1.8 38.2 20 20 38.2 1.8 20z" {...common} />
-            <path d="M20 6.5 33.5 20 20 33.5 6.5 20z" fill="none" stroke="#ffffff" strokeOpacity="0.5" strokeWidth="1.1" />
+            {inner && <path d="M20 6.5 33.5 20 20 33.5 6.5 20z" {...inner} />}
           </>
         ),
       };
@@ -87,7 +99,7 @@ function shapeParts(shape: MedalShape, fill: string, dark: string, edge: string)
         body: (
           <>
             <polygon points={pts.join(' ')} {...common} />
-            <circle cx="20" cy="16.5" r="10" fill="none" stroke="#ffffff" strokeOpacity="0.55" strokeWidth="1.1" />
+            {inner && <circle cx="20" cy="16.5" r="10" {...inner} />}
           </>
         ),
       };
@@ -259,12 +271,15 @@ interface Props {
 }
 
 export function Medal({ id, size = 22, locked = false, label = true }: Props) {
-  const gid = useId().replace(/:/g, '');
   const m = medalById(id);
   if (!m) return null;
-  const p = PALETTE[m.color];
-  const fill = `url(#mg${gid})`;
-  const { body, back } = shapeParts(m.shape, fill, p.dark, p.edge);
+  const ink = INK[m.color];
+  // 普通、稀有：淡色底＋墨水描邊（稀有多一圈內框）；史詩、傳說：整個蓋滿，像紅印章
+  const solid = m.tier >= 3;
+  const fill = solid ? ink : tint(ink);
+  const iconColor = solid ? '#ffffff' : ink;
+  const ring = m.tier === 1 ? null : solid ? '#ffffff' : ink;
+  const { body, back } = shapeParts(m.shape, fill, solid ? ink : tint(ink, 0.6), ink, ring);
   // 星形中間比較窄，圖案縮小一點、往下一點
   const iconBox = m.shape === 'star' ? 'translate(14 14.4) scale(.75)' : m.shape === 'crown' ? 'translate(13 18) scale(.875)' : m.shape === 'ribbon' ? 'translate(13 9.5) scale(.875)' : 'translate(12 12)';
   return (
@@ -279,17 +294,9 @@ export function Medal({ id, size = 22, locked = false, label = true }: Props) {
       focusable="false"
     >
       {label && <title>{`${m.name}：${m.desc}`}</title>}
-      <defs>
-        <linearGradient id={`mg${gid}`} x1="0" y1="0" x2="0.35" y2="1">
-          <stop offset="0" stopColor={p.light} />
-          <stop offset="1" stopColor={p.dark} />
-        </linearGradient>
-      </defs>
       {back}
       {body}
-      {/* 左上角的反光 */}
-      <ellipse cx="14" cy="11" rx="6" ry="3" fill="#ffffff" opacity="0.28" transform="rotate(-30 14 11)" />
-      <g transform={iconBox}>{iconPaths(m.icon, p.icon, p.dark)}</g>
+      <g transform={iconBox}>{iconPaths(m.icon, iconColor, fill)}</g>
     </svg>
   );
 }
