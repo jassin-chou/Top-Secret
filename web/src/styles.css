@@ -5153,3 +5153,10 @@ button.medal-card:focus-visible {
     animation: none;
   }
 }
+
+/* 「自己跳」：跳到一半時的按鈕 */
+.ck-chain-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

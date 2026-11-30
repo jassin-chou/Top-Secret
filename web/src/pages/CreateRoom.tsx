@@ -66,6 +66,7 @@ interface Saved {
   ckPlayers: number;
   ckPieces: number;
   ckSuper: boolean;
+  ckAssist: boolean;
 }
 
 const DEFAULT_COUNTS = [0, 0, 1, 2, 1, 1, 0]; // 經典艦隊：2、3、3、4、5
@@ -89,6 +90,7 @@ function loadSaved(): Saved {
     ckPlayers: DEFAULT_CHECKERS.players,
     ckPieces: DEFAULT_CHECKERS.pieces,
     ckSuper: DEFAULT_CHECKERS.superJump,
+    ckAssist: DEFAULT_CHECKERS.assist,
   };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -116,6 +118,7 @@ function loadSaved(): Saved {
       ckPlayers: s.ckPlayers === 3 ? 3 : 2,
       ckPieces: (CHECKERS_PIECES as readonly number[]).includes(s.ckPieces as number) ? s.ckPieces! : DEFAULT_CHECKERS.pieces,
       ckSuper: typeof s.ckSuper === 'boolean' ? s.ckSuper : DEFAULT_CHECKERS.superJump,
+      ckAssist: typeof s.ckAssist === 'boolean' ? s.ckAssist : DEFAULT_CHECKERS.assist,
     };
   } catch {
     return fallback;
@@ -159,6 +162,7 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
   const [ckPlayers, setCkPlayers] = useState(saved.ckPlayers);
   const [ckPieces, setCkPieces] = useState(saved.ckPieces);
   const [ckSuper, setCkSuper] = useState(saved.ckSuper);
+  const [ckAssist, setCkAssist] = useState(saved.ckAssist);
   // 珠璣妙算
   const [pegs, setPegs] = useState(saved.pegs);
   const [colors, setColors] = useState(saved.colors);
@@ -198,12 +202,12 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
   let settings: Settings | null = null;
   if (mode === 'checkers') {
     status = {
-      text: `${ckPlayers} 人對戰，每人 ${ckPieces} 顆棋子${ckSuper ? '，可以超級跳' : ''}。${
+      text: `${ckPlayers} 人對戰，每人 ${ckPieces} 顆棋子${ckSuper ? '，可以超級跳' : ''}${ckAssist ? '' : '，自己找跳法'}。${
         ckPlayers === 3 ? '開房後要等兩位朋友都進來才會開始；跟電腦練習會有兩台電腦。' : ''
       }`,
       error: false,
     };
-    settings = { mode: 'checkers', players: ckPlayers, pieces: ckPieces, superJump: ckSuper };
+    settings = { mode: 'checkers', players: ckPlayers, pieces: ckPieces, superJump: ckSuper, assist: ckAssist };
   } else if (mode === 'range') {
     status = { text: `系統會在 1～${rangeMax} 之間藏一個數字，雙方輪流喊，喊中的人輸。`, error: false };
     settings = { mode: 'range', max: rangeMax };
@@ -268,6 +272,7 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
         ckPlayers,
         ckPieces,
         ckSuper,
+        ckAssist,
       };
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
     } catch {
@@ -338,6 +343,19 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
               <label className={`chip-option${ckSuper ? ' is-on' : ''}`}>
                 <input type="radio" name="ck-super" checked={ckSuper} onChange={() => setCkSuper(true)} />
                 超級跳：隔著空位也能跳，前後距離一樣就行
+              </label>
+            </div>
+          </fieldset>
+          <fieldset className="setting">
+            <legend>落點提示</legend>
+            <div className="chips">
+              <label className={`chip-option${ckAssist ? ' is-on' : ''}`}>
+                <input type="radio" name="ck-assist" checked={ckAssist} onChange={() => setCkAssist(true)} />
+                顯示可以走的位置（輕鬆）
+              </label>
+              <label className={`chip-option${!ckAssist ? ' is-on' : ''}`}>
+                <input type="radio" name="ck-assist" checked={!ckAssist} onChange={() => setCkAssist(false)} />
+                自己找跳法（動腦）：一跳一跳自己點
               </label>
             </div>
           </fieldset>

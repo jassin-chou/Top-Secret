@@ -1,7 +1,7 @@
 /**
  * 產生分享預覽圖（LINE、Messenger 等 App 的連結卡片用）：web/public/og/*.png，1200×630。
  * 平常不用跑，圖已經放在專案裡；改設計時才需要：
- *   CHROME_PATH=/path/to/chrome node scripts/make-og-images.mjs
+ *   CHROME_PATH=/path/to/chrome node scripts/make-og-images.mjs [只產生某幾張，例如 checkers home]
  * 需要 playwright（npm i -D playwright 或用全域安裝的）。
  */
 import { mkdir } from 'node:fs/promises';
@@ -105,9 +105,43 @@ function colorArt() {
   return `<div style="display:grid;gap:18px">${hidden}<div style="height:2px;background:${GRID}"></div>${row([0, 1, 2, 3], 0, 2)}${row([4, 0, 2, 5], 2, 2)}${row([4, 2, 0, 5], 4, 0)}</div>`;
 }
 
+// 跳棋：六角星棋盤（121 個洞），三個人各從一個角落出發
+function checkersArt() {
+  const cells = [];
+  for (let r = -8; r <= 8; r++)
+    for (let q = -8; q <= 8; q++) {
+      const s = -q - r;
+      if ((q >= -4 && r >= -4 && s >= -4) || (q <= 4 && r <= 4 && s <= 4)) cells.push({ q, r, s });
+    }
+  const gap = 25;
+  const color = ({ q, r, s }) => {
+    // 下方（藍）往上跳、左上（紅）、右上（綠）各一組棋子
+    if (r >= 5) return INK;
+    if (s >= 5) return RED;
+    if (q >= 5) return '#1d8a4e';
+    return null;
+  };
+  // 藍色有一顆已經跳到中間
+  const moved = (c) => c.q === -1 && c.r === 2;
+  const dots = cells
+    .map((c) => {
+      const x = (c.q + c.r / 2) * gap;
+      const y = ((c.r * Math.sqrt(3)) / 2) * gap;
+      let fill = color(c);
+      if (c.q === -2 && c.r === 5) fill = null;
+      if (moved(c)) fill = INK;
+      return fill
+        ? `<circle cx="${x}" cy="${y}" r="10" fill="${fill}"/>`
+        : `<circle cx="${x}" cy="${y}" r="4.5" fill="${GRID}"/>`;
+    })
+    .join('');
+  const half = 9 * gap;
+  return `<svg width="460" height="460" viewBox="${-half} ${-half} ${half * 2} ${half * 2}">${dots}</svg>`;
+}
+
 function homeArt() {
-  const chip = (t) => `<span style="padding:10px 26px;border:3px solid ${INK};border-radius:999px;font-size:34px;color:${INK};background:#fff">${t}</span>`;
-  return `<div style="display:grid;gap:14px;justify-items:start">${chip('尋機頭（飛機版）')}${chip('海戰棋')}${chip('幾A幾B')}${chip('終極密碼')}${chip('珠璣妙算')}</div>`;
+  const chip = (t) => `<span style="padding:6px 24px;border:3px solid ${INK};border-radius:999px;font-size:30px;color:${INK};background:#fff">${t}</span>`;
+  return `<div style="display:grid;gap:10px;justify-items:start">${chip('尋機頭（飛機版）')}${chip('海戰棋')}${chip('幾A幾B')}${chip('終極密碼')}${chip('珠璣妙算')}${chip('跳棋')}</div>`;
 }
 
 const PAGES = {
@@ -116,6 +150,7 @@ const PAGES = {
   ab: { kicker: '朋友邀請你來對戰', title: '幾A幾B', sub: '設一組密碼，先猜中對方的數字就贏', art: abArt() },
   range: { kicker: '朋友邀請你來對戰', title: '終極密碼', sub: '範圍越縮越小，誰喊中密碼誰就輸', art: rangeArt() },
   color: { kicker: '朋友邀請你來對戰', title: '珠璣妙算', sub: '藏好一排彩色珠子，先猜中就贏', art: colorArt() },
+  checkers: { kicker: '朋友邀請你來下棋', title: '跳棋', sub: '2～3 人輪流跳，先把棋子全部<br>移到對面角落就贏', art: checkersArt() },
   home: { kicker: '跟朋友線上對戰', title: '絕對機密', sub: '藏好你的機密，看誰先破解對方', art: homeArt() },
 };
 
@@ -142,7 +177,10 @@ function html(p) {
 await mkdir(outDir, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+// 可以只產生指定的幾張：node scripts/make-og-images.mjs checkers home
+const only = process.argv.slice(2);
 for (const [name, p] of Object.entries(PAGES)) {
+  if (only.length && !only.includes(name)) continue;
   await page.setContent(html(p));
   await page.screenshot({ path: join(outDir, `${name}.png`) });
   console.log('✓', `web/public/og/${name}.png`);

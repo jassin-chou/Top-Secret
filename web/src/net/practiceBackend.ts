@@ -273,7 +273,8 @@ export function createPracticeBackend(): Backend {
 
         case 'move': {
           const g = requireGame(body.gameId);
-          return done({ ...g, rec: moveChecker(g.rec, PRACTICE_ME, Number(body.from), Number(body.to), now) });
+          const path = Array.isArray(body.path) ? (body.path as unknown[]).map(Number) : null;
+          return done({ ...g, rec: moveChecker(g.rec, PRACTICE_ME, Number(body.from), Number(body.to), now, path) });
         }
 
         case 'unready': {

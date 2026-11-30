@@ -317,7 +317,8 @@ export function RuleSummary({ settings }: { settings: Settings }) {
             跳棋：{settings.players} 人對戰，每人 {settings.pieces} 顆棋子
           </span>
           <span className="rule-line muted">
-            {settings.superJump ? '可以超級跳（隔著空位跳）' : '一般跳法'}，先把棋子全部移到對面角落的人贏
+            {settings.superJump ? '可以超級跳（隔著空位跳）' : '一般跳法'}
+            {settings.assist === false ? '、自己找跳法（不標落點）' : ''}，先把棋子全部移到對面角落的人贏
           </span>
         </p>
       </div>

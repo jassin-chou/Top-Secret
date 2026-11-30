@@ -4,8 +4,11 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import {
+  canStopAt,
   hopCount,
   legalMoves,
+  singleHops,
+  stepCells,
   pegOccupancy,
   targetCells,
   type CheckersSettings,
@@ -13,6 +16,7 @@ import {
   type PrivateDoc,
 } from '@planehunt/shared';
 import { ConfirmButton } from '../components/ConfirmButton';
+import { useToast } from '../components/Toasts';
 import { TurnBanner, shortName, type TurnEvent, type TurnKind } from '../components/TurnBanner';
 import { RematchActions, ResultModal, useResultModal } from '../components/ResultModal';
 import { PokeButton } from '../components/Chat';
@@ -50,36 +54,96 @@ export function CheckersBattle({ game, uid, act, onLeave, roomLabel }: Props) {
   const pegs = game.pegs ?? {};
   const nameOf = (id: string) => (id === uid ? '你' : shortName(game.players[id]?.name ?? '對手'));
 
-  const players: BoardPlayer[] = ids.map((id, i) => ({
-    seat: game.seats?.[id] ?? 0,
-    cells: pegs[id] ?? [],
-    color: i,
-    left: !!game.players[id]?.left,
-  }));
+  const toast = useToast();
   const occ = useMemo(() => pegOccupancy(ids.map((id) => pegs[id] ?? [])), [ids, pegs]);
+  const assist = settings.assist !== false; // 舊的房間沒有這個欄位：當作有提示
 
   // ---- 選棋子、走棋 ----
   const [selected, setSelected] = useState<number | null>(null);
+  /** 「自己跳」模式：正在點的路線（起點、每一跳的落點） */
+  const [chain, setChain] = useState<number[] | null>(null);
   const [busy, setBusy] = useState(false);
   const moveOpts = { superJump: settings.superJump, seat: mySeat };
   const mine = pegs[uid] ?? [];
-  const movable = myTurn ? mine.filter((c) => legalMoves(occ, c, moveOpts).size > 0) : [];
-  const targets = selected !== null && myTurn ? [...legalMoves(occ, selected, moveOpts).keys()] : [];
+  const movable = !myTurn ? [] : assist ? mine.filter((c) => legalMoves(occ, c, moveOpts).size > 0) : mine;
+  const targets = assist && selected !== null && myTurn ? [...legalMoves(occ, selected, moveOpts).keys()] : [];
   // 換人或局面變了就取消選取
-  useEffect(() => setSelected(null), [game.seq, game.turn]);
+  useEffect(() => {
+    setSelected(null);
+    setChain(null);
+  }, [game.seq, game.turn]);
+
+  const send = async (path: number[]) => {
+    setBusy(true);
+    const ok = await act('move', assist ? { from: path[0], to: path[path.length - 1] } : { from: path[0], to: path[path.length - 1], path });
+    setBusy(false);
+    if (ok) {
+      setSelected(null);
+      setChain(null);
+    }
+  };
+
+  /** 「自己跳」：照玩家點的一格一格檢查，不先告訴他哪裡能走 */
+  const onManual = (c: number) => {
+    if (!chain) {
+      if (mine.includes(c)) setChain([c]);
+      else toast('先點一顆你的棋子');
+      return;
+    }
+    const from = chain[0];
+    const end = chain[chain.length - 1];
+    if (chain.length === 1) {
+      if (c === from) return setChain(null);
+      if (mine.includes(c)) return setChain([c]);
+      if (stepCells(occ, from).includes(c)) {
+        if (!canStopAt(c, mySeat)) return toast('不能停在別人的角落');
+        return void send([from, c]);
+      }
+    } else if (c === end) {
+      return finishChain();
+    }
+    if (singleHops(occ, from, end, settings.superJump).includes(c)) {
+      if (chain.includes(c)) return toast('連跳不能回到走過的洞');
+      return setChain([...chain, c]);
+    }
+    toast(
+      chain.length > 1
+        ? '從這裡跳不到那個洞'
+        : settings.superJump
+          ? '走不到那裡：走一步只能到旁邊的空洞；跳要越過一顆棋子，前後空的格數要一樣'
+          : '走不到那裡：走一步只能到旁邊的空洞；跳要越過旁邊的一顆棋子',
+    );
+  };
+
+  const finishChain = () => {
+    if (!chain || chain.length < 2) return;
+    const end = chain[chain.length - 1];
+    if (!canStopAt(end, mySeat)) return toast('這裡是別人的角落，不能停，要再跳出去');
+    void send(chain);
+  };
 
   const onCell = async (c: number) => {
     if (!myTurn || busy) return;
+    if (!assist) return onManual(c);
     if (mine.includes(c)) {
       setSelected(selected === c ? null : c);
       return;
     }
     if (selected === null || !targets.includes(c)) return;
-    setBusy(true);
-    await act('move', { from: selected, to: c });
-    setBusy(false);
-    setSelected(null);
+    await send([selected, c]);
   };
+
+  // 自己跳到一半：棋子畫在目前跳到的位置
+  const jumping = chain && chain.length > 1 ? chain : null;
+  const players: BoardPlayer[] = ids.map((id, i) => ({
+    seat: game.seats?.[id] ?? 0,
+    cells:
+      id === uid && jumping
+        ? (pegs[id] ?? []).map((c) => (c === jumping[0] ? jumping[jumping.length - 1] : c))
+        : (pegs[id] ?? []),
+    color: i,
+    left: !!game.players[id]?.left,
+  }));
 
   // ---- 回合色帶 ----
   const last = game.moves?.[game.moves.length - 1] ?? null;
@@ -118,11 +182,17 @@ export function CheckersBattle({ game, uid, act, onLeave, roomLabel }: Props) {
   const lastColor = last ? Math.max(0, ids.indexOf(last.by)) : 0;
   const hint = !playing
     ? ''
-    : myTurn
-      ? selected === null
-        ? '點一顆你的棋子（有外框的那些），再點亮起來的洞。'
-        : '點亮起來的洞走過去；點別顆可以換棋子，再點一次取消。'
-      : '等其他人走。虛線是剛剛那一步的路線。';
+    : !myTurn
+      ? '等其他人走。虛線是剛剛那一步的路線。'
+      : assist
+        ? selected === null
+          ? '點一顆你的棋子（有外框的那些），再點亮起來的洞。'
+          : '點亮起來的洞走過去；點別顆可以換棋子，再點一次取消。'
+        : !chain
+          ? '點一顆你的棋子，再自己點要去的洞：旁邊的空洞就是走一步，越過一顆棋子就是跳。'
+          : chain.length === 1
+            ? '點旁邊的空洞走一步，或點要跳到的洞。再點一次這顆棋子可以取消。'
+            : `已經跳了 ${chain.length - 1} 次。可以繼續點下一個落點，或按「停在這裡」。`;
 
   return (
     <section className="battle ck-battle">
@@ -173,13 +243,14 @@ export function CheckersBattle({ game, uid, act, onLeave, roomLabel }: Props) {
           <CheckersBoard
             players={players}
             viewSeat={mySeat}
-            selectable={movable}
-            selected={selected}
+            selectable={jumping ? movable.map((c) => (c === jumping[0] ? jumping[jumping.length - 1] : c)) : movable}
             targets={targets}
-            lastPath={last?.path ?? null}
-            lastColor={lastColor}
+            selected={assist ? selected : jumping ? jumping[jumping.length - 1] : (chain?.[0] ?? null)}
+            lastPath={jumping ?? last?.path ?? null}
+            lastColor={jumping ? Math.max(0, ids.indexOf(uid)) : lastColor}
             onCell={onCell}
             pieces={settings.pieces}
+            openClick={!assist && myTurn && !!chain}
             label={`跳棋棋盤，你是${['藍', '紅', '綠'][ids.indexOf(uid)] ?? ''}色，從下方出發`}
           />
         </div>
@@ -201,10 +272,23 @@ export function CheckersBattle({ game, uid, act, onLeave, roomLabel }: Props) {
               );
             })}
           </ol>
+          {jumping && (
+            <div className="ck-chain-actions">
+              <button type="button" className="btn btn--small" disabled={busy} onClick={finishChain}>
+                停在這裡
+              </button>
+              <button type="button" className="btn btn--outline btn--small" disabled={busy} onClick={() => setChain(chain!.slice(0, -1))}>
+                退一跳
+              </button>
+              <button type="button" className="btn btn--quiet btn--small" disabled={busy} onClick={() => setChain(null)}>
+                重來
+              </button>
+            </div>
+          )}
           {hint && <p className="hint ck-hint">{hint}</p>}
           <p className="hint ck-rule">
             {settings.superJump ? '超級跳：隔著空位也能跳，跳過的那顆前後空的格數要一樣。' : '可以跳過旁邊任何一顆棋子，能跳就一路連跳。'}
-            不能停在別人的角落。
+            不能停在別人的角落。{assist ? '' : '這局不會標出能走的位置，要自己找。'}
           </p>
         </aside>
       </div>

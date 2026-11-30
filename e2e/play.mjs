@@ -374,7 +374,7 @@ try {
   const ctxC = await browser.newContext();
   const C = await ctxC.newPage();
   await C.goto(`${BASE}#/r/${code}`);
-  await C.getByText('這個房間已經有兩位玩家了').waitFor();
+  await C.getByText('這個房間已經滿了（2 位玩家）').waitFor();
   await C.goto(BASE);
   await setNick(C, '路人');
   await C.getByRole('button', { name: /加入朋友的房間/ }).click();
@@ -655,7 +655,7 @@ try {
   await A.getByRole('heading', { name: '排行榜' }).waitFor();
   await A.getByRole('heading', { name: '登入 Google 才會上榜' }).waitFor();
   await A.locator('.medal-card.is-earned', { hasText: '初登場勝利' }).waitFor();
-  await A.getByText(/已獲得 \d+ \/ 30/).waitFor();
+  await A.getByText(/已獲得 \d+ \/ 32/).waitFor();
 
   step('排行榜：幾位（模擬的）Google 玩家互相打幾A幾B，名字用 Gmail 前綴');
   const G = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
@@ -753,14 +753,14 @@ try {
   if (overflow > 0) throw new Error(`手機版排行榜橫向溢出 ${overflow}px`);
 
   // ---------- 終極密碼：線上對戰（桌機 × 手機）----------
-  step('選玩法頁有五種玩法；打開「終極密碼怎麼玩」');
+  step('選玩法頁有六種玩法；打開「終極密碼怎麼玩」');
   const R1 = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   R1.on('pageerror', (e) => console.error('[R1 pageerror]', e.message));
   await R1.goto(BASE);
   await setNick(R1, '阿炸');
   await R1.getByRole('button', { name: /開新房間/ }).click();
-  await R1.locator('.mode-big', { hasText: '珠璣妙算' }).waitFor();
-  if ((await R1.locator('.mode-big').count()) !== 5) throw new Error('要有五種玩法');
+  await R1.locator('.mode-big', { hasText: '跳棋' }).waitFor();
+  if ((await R1.locator('.mode-big').count()) !== 6) throw new Error('要有六種玩法');
   await shot(R1, '25-modes');
   await R1.getByRole('button', { name: '終極密碼怎麼玩' }).click();
   await R1.getByRole('heading', { name: '終極密碼怎麼玩' }).waitFor();
@@ -912,6 +912,133 @@ try {
   await C2.locator('.ab-codes .peg-row[aria-label="顏色：紅、藍、黃、綠"]').waitFor();
   await C2.locator('.color-guess-table .key-pegs').first().waitFor();
   await shot(C2, '32-color-record-mobile');
+
+  // ---------- 跳棋：三個人線上對戰（桌機 × 手機 × 桌機）----------
+  step('跳棋：打開「跳棋怎麼玩」，設定 3 人、6 顆 → 開房間；LINE 預覽寫「跳棋」、還差 2 位');
+  const newPage = async (mobile, label) => {
+    const ctx = await browser.newContext(
+      mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 900 } },
+    );
+    const pg = await ctx.newPage();
+    pg.on('pageerror', (e) => console.error(`[${label} pageerror]`, e.message));
+    return pg;
+  };
+  const K1 = await newPage(false, 'K1');
+  await K1.goto(BASE);
+  await setNick(K1, '跳跳');
+  await K1.getByRole('button', { name: /開新房間/ }).click();
+  await K1.getByRole('button', { name: '跳棋怎麼玩' }).click();
+  await K1.getByRole('heading', { name: '跳棋怎麼玩' }).waitFor();
+  await K1.locator('.ck-example .ck-trail').waitFor({ state: 'attached' });
+  await K1.getByRole('button', { name: '知道了' }).click();
+  await K1.locator('.mode-big', { hasText: '跳棋' }).click();
+  await K1.getByRole('heading', { name: '跳棋設定' }).waitFor();
+  await K1.getByRole('radio', { name: /3 人/ }).check();
+  await K1.getByRole('radio', { name: /6 顆/ }).check();
+  await K1.getByText('3 人對戰，每人 6 顆棋子').waitFor();
+  await shot(K1, '33-checkers-setup');
+  await K1.getByRole('button', { name: '開房間' }).click();
+  await K1.getByText('還差 2 位').waitFor();
+  const kcode = K1.url().split('#/r/')[1];
+  const kcard = await (await fetch(`${BASE}i/${kcode}`)).text();
+  if (!/property="og:title" content="跳跳 邀請你玩「跳棋」/.test(kcard)) throw new Error('跳棋的預覽卡片標題不對');
+  if (!/還差 2 位/.test(kcard)) throw new Error('三人房的預覽要寫還差幾位');
+  if (!/og\/checkers\.png/.test(kcard) || (await fetch(`${BASE}og/checkers.png`)).status !== 200) throw new Error('跳棋要有自己的預覽圖');
+
+  step('第二位（手機）加入 → 還在等；第三位加入 → 三個人同時開始');
+  const K2 = await newPage(true, 'K2');
+  await K2.goto(`${BASE}i/${kcode}?openExternalBrowser=1`);
+  await K2.getByText('跳跳找你來玩跳棋').waitFor();
+  await K2.getByLabel('先取個暱稱').fill('小跳');
+  await K2.getByRole('button', { name: '加入房間' }).click();
+  for (const pg of [K1, K2]) await pg.getByText('還差 1 位').waitFor();
+  await K1.locator('.seat-list li.is-filled', { hasText: '小跳' }).waitFor();
+  await shot(K2, '34-checkers-waiting-mobile');
+  const K3 = await newPage(false, 'K3');
+  await K3.goto(`${BASE}#/r/${kcode}`);
+  await K3.getByLabel('先取個暱稱').fill('蹦蹦');
+  await K3.getByRole('button', { name: '加入房間' }).click();
+  for (const pg of [K1, K2, K3]) await pg.locator('.ck-battle').waitFor();
+  const K4 = await newPage(false, 'K4');
+  await K4.goto(`${BASE}#/r/${kcode}`);
+  await K4.getByText('這個房間已經滿了（3 位玩家）').waitFor();
+  await K4.context().close();
+
+  step('輪流走：點自己的棋子 → 點亮起來的洞；不是自己的回合不能點');
+  for (let t = 0; t < 6; t++) {
+    let mover = null;
+    for (let w = 0; w < 50 && !mover; w++) {
+      for (const pg of [K1, K2, K3]) if (await pg.locator('.banner--mine').count()) mover = pg;
+      if (!mover) await K1.waitForTimeout(150);
+    }
+    if (!mover) throw new Error('等不到輪到誰');
+    for (const pg of [K1, K2, K3]) {
+      if (pg !== mover && (await pg.locator('.ck-cell.is-pickable').count())) throw new Error('不是自己的回合不能選棋子');
+    }
+    const before = await mover.evaluate(() => document.querySelector('.banner')?.textContent);
+    await mover.locator('.ck-cell.is-pickable').first().click();
+    await mover.locator('.ck-cell.is-target').first().waitFor();
+    if (t === 0) await shot(mover, '35-checkers-pick');
+    await mover.locator('.ck-cell.is-target').last().click();
+    await mover.waitForFunction((b) => document.querySelector('.banner')?.textContent !== b, before);
+  }
+  for (const pg of [K1, K2, K3]) await pg.locator('.ck-trail').waitFor({ state: 'attached' });
+  await shot(K2, '36-checkers-mobile');
+  await shot(K1, '36b-checkers-desktop');
+  const koverflow = await K2.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  if (koverflow > 0) throw new Error(`手機版跳棋橫向溢出 ${koverflow}px`);
+
+  step('三人聊天：泡泡上寫是誰說的');
+  await K2.locator('.chat-dock-open', { hasText: '跟大家聊天' }).click();
+  await K2.locator('.chat-quick button:not([disabled])').first().click();
+  await K1.locator('.chat-bubble', { hasText: '小跳' }).waitFor();
+  await K3.locator('.chat-bubble', { hasText: '小跳' }).waitFor();
+  await K2.getByRole('button', { name: '關閉聊天' }).click();
+
+  step('蹦蹦離開 → 剩兩個人繼續；小跳也離開 → 跳跳獲勝');
+  const leaveRoom = async (pg) => {
+    await pg.getByRole('button', { name: '離開房間' }).click();
+    await pg.getByRole('button', { name: /確定離開/ }).click();
+  };
+  await leaveRoom(K3);
+  await K1.locator('.ck-players li.is-left', { hasText: '蹦蹦' }).waitFor();
+  if (await K1.locator('.ck-battle .banner--win, .ck-battle .banner--lose').count()) throw new Error('還有兩個人，這局不該結束');
+  await leaveRoom(K2);
+  await K1.getByRole('dialog').getByText('其他人都離開了，這局算你贏。').waitFor();
+  await K1.getByRole('dialog').getByText('小跳、蹦蹦已經離開房間').first().waitFor();
+  await shot(K1, '37-checkers-result');
+
+  step('對戰紀錄：跳棋那局，對手兩個名字，可以一步一步重播');
+  await K1.getByRole('dialog').getByRole('button', { name: '看棋盤' }).click();
+  await K1.getByRole('link', { name: '對戰紀錄' }).click();
+  await K1.getByRole('button', { name: '跳棋', exact: true }).click();
+  await K1.locator('a.history-item', { hasText: '小跳、蹦蹦' }).first().click();
+  await K1.getByRole('heading', { name: /跳棋\s+對 小跳、蹦蹦/ }).waitFor();
+  await K1.getByText(/第 6 \/ 6 步/).waitFor();
+  await K1.getByRole('button', { name: '回到開局' }).click();
+  await K1.getByText('開局：大家都在自己的角落').waitFor();
+  await K1.getByRole('button', { name: '下一步' }).click();
+  await K1.locator('.replay-caption', { hasText: /走了一步|跳了一次|連跳/ }).waitFor();
+  await shot(K1, '38-checkers-record');
+
+  step('跳棋跟電腦練習（手機，2 人、超級跳）：走一步，電腦會接著走');
+  const K5 = await newPage(true, 'K5');
+  await K5.goto(BASE);
+  await setNick(K5, '練跳');
+  await K5.getByRole('button', { name: /開新房間/ }).click();
+  await K5.locator('.mode-big', { hasText: '跳棋' }).click();
+  await K5.getByRole('radio', { name: /2 人/ }).check();
+  await K5.getByRole('radio', { name: /超級跳/ }).check();
+  await K5.getByRole('button', { name: '跟電腦練習' }).click();
+  await K5.locator('.ck-battle').waitFor();
+  for (let t = 0; t < 2; t++) {
+    await K5.locator('.banner--mine').waitFor({ timeout: 10000 });
+    await K5.locator('.ck-cell.is-pickable').last().click();
+    await K5.locator('.ck-cell.is-target').last().click();
+    await K5.locator('.banner--theirs').waitFor();
+  }
+  await K5.locator('.banner--mine').waitFor({ timeout: 10000 });
+  await shot(K5, '39-checkers-practice-mobile');
 
   step('提示訊息會自動消失');
   await A.waitForTimeout(4600);

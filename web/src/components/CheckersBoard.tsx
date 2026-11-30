@@ -36,6 +36,8 @@ interface Props {
   small?: boolean;
   /** 每人幾顆棋子：決定起點、終點區畫多大 */
   pieces?: number;
+  /** 「自己跳」模式：每個洞都可以點（不標出能走的位置） */
+  openClick?: boolean;
 }
 
 const R_HOLE = 0.13;
@@ -53,6 +55,7 @@ export function CheckersBoard({
   label,
   small = false,
   pieces = 10,
+  openClick = false,
 }: Props) {
   const owner = useMemo(() => {
     const m = new Map<number, number>();
@@ -115,7 +118,7 @@ export function CheckersBoard({
           const who = owner.get(c);
           const pick = canPick.has(c);
           const go = canGo.has(c);
-          const interactive = !small && (pick || go);
+          const interactive = !small && (pick || go || (openClick && who === undefined));
           const name = `第 ${c + 1} 個洞`;
           return (
             <g
@@ -123,7 +126,7 @@ export function CheckersBoard({
               className={`ck-cell${pick ? ' is-pickable' : ''}${selected === c ? ' is-selected' : ''}${go ? ' is-target' : ''}`}
               role={interactive ? 'button' : undefined}
               tabIndex={interactive ? 0 : undefined}
-              aria-label={interactive ? (go ? `走到${name}` : `選這顆棋子（${name}）`) : undefined}
+              aria-label={interactive ? (who === undefined ? `走到${name}` : `選這顆棋子（${name}）`) : undefined}
               data-cell={c}
               onClick={interactive ? () => onCell?.(c) : undefined}
               onKeyDown={
