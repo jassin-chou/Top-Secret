@@ -147,6 +147,7 @@ test('leaderboard: Google players with enough games, best win rate first', () =>
     ab: { games: 1, wins: 1, streak: 1, bestStreak: 1 },
     range: { games: 0, wins: 0, streak: 0, bestStreak: 0 },
     color: { games: 0, wins: 0, streak: 0, bestStreak: 0 },
+    checkers: { games: 0, wins: 0, streak: 0, bestStreak: 0 },
   };
   for (const scope of ['plane', 'ship', 'ab'] as const) {
     assert.deepEqual(rankPlayers([{ uid: 'm', stats: mixed }], scope, null).map((r) => [r.name, r.games]), [['max', 1]]);

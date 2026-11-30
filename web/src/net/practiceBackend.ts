@@ -8,6 +8,9 @@ import {
   BOT_LEVEL_NAME,
   GameError,
   chooseBotGuess,
+  chooseCheckersMove,
+  moveChecker,
+  pegOccupancy,
   chooseBotShot,
   chooseRangeGuess,
   isCodeSettings,
@@ -39,6 +42,9 @@ import type { Backend, ViewPatch } from './backend';
 
 export const PRACTICE_ME = 'p_you';
 const BOT = 'p_bot';
+/** 三人跳棋的第二台電腦 */
+const BOT2 = 'p_bot2';
+const isBot = (id: string | null) => id === BOT || id === BOT2;
 const KEY = (id: string) => `planehunt.practice.${id}`;
 
 interface PracticeGame {
@@ -70,10 +76,15 @@ function botSay(id: string, msg: { line?: QuickLineId; text?: string }) {
   const cur = games.get(id);
   if (!cur) return;
   try {
-    save({ ...cur, rec: say(cur.rec, BOT, msg, Date.now()) });
+    save({ ...cur, rec: say(cur.rec, botFor(cur), msg, Date.now()) });
   } catch {
     // 房間關了或說太快：這句就不說了
   }
+}
+
+/** 要說話的是哪台電腦：三人跳棋時讓正在走的（或第一台）說 */
+function botFor(g: PracticeGame): string {
+  return isBot(g.rec.pub.turn) ? g.rec.pub.turn! : BOT;
 }
 
 function botReply(id: string, to: { line?: unknown; text?: unknown }) {
@@ -147,7 +158,7 @@ function save(g: PracticeGame) {
 function botPrepare(rec: GameRecord): GameRecord {
   if (rec.pub.status !== 'placing' || rec.pub.players[BOT]?.ready) return rec;
   const { settings } = rec.pub;
-  if (settings.mode === 'range') return rec; // 終極密碼不用準備，系統已經藏好數字了
+  if (settings.mode === 'range' || settings.mode === 'checkers') return rec; // 終極密碼、跳棋不用準備
   if (isCodeSettings(settings)) return setSecret(rec, BOT, randomCode(settings), Date.now());
   const planes = randomPlacement(settings)?.planes;
   if (!planes) throw new GameError('INTERNAL', '電腦找不到位置擺飛機');
@@ -159,15 +170,25 @@ function schedule(id: string) {
   const g = games.get(id);
   if (!g || timers.has(id)) return;
   const { pub } = g.rec;
-  if (pub.status !== 'playing' || pub.turn !== BOT) return;
+  if (pub.status !== 'playing' || !isBot(pub.turn)) return;
   const delay = 600 + Math.random() * 600;
   timers.set(
     id,
     setTimeout(() => {
       timers.delete(id);
       const cur = games.get(id);
-      if (!cur || cur.rec.pub.status !== 'playing' || cur.rec.pub.turn !== BOT) return;
+      if (!cur || cur.rec.pub.status !== 'playing' || !isBot(cur.rec.pub.turn)) return;
       const { settings } = cur.rec.pub;
+      if (settings.mode === 'checkers') {
+        const g = cur.rec.pub;
+        const bot = g.turn!;
+        const occ = pegOccupancy(g.playerIds.map((pid) => g.pegs?.[pid] ?? []));
+        const last = [...(g.moves ?? [])].reverse().find((m) => m.by === bot)?.path;
+        const seat = g.seats?.[bot] ?? 0;
+        const m = chooseCheckersMove(occ, g.pegs?.[bot] ?? [], { ...settings, seat, level: cur.level, last });
+        if (m) save({ ...cur, rec: moveChecker(cur.rec, bot, m.from, m.to, Date.now()) });
+        return;
+      }
       if (settings.mode === 'range') {
         const range = cur.rec.pub.range ?? { lo: 1, hi: settings.max };
         const guess = chooseRangeGuess(range, cur.level);
@@ -219,7 +240,13 @@ export function createPracticeBackend(): Backend {
           let id = generateRoomCode();
           while (load(id)) id = generateRoomCode();
           let rec = createGameRecord({ id, uid: PRACTICE_ME, name, settings, now });
-          rec = joinGame(rec, BOT, `電腦（${BOT_LEVEL_NAME[level]}）`, now);
+          if (settings.mode === 'checkers' && settings.players === 3) {
+            // 三人跳棋：兩台電腦
+            rec = joinGame(rec, BOT, `電腦 A（${BOT_LEVEL_NAME[level]}）`, now);
+            rec = joinGame(rec, BOT2, `電腦 B（${BOT_LEVEL_NAME[level]}）`, now);
+          } else {
+            rec = joinGame(rec, BOT, `電腦（${BOT_LEVEL_NAME[level]}）`, now);
+          }
           rec = botPrepare(rec);
           return done({ rec, level });
         }
@@ -244,6 +271,11 @@ export function createPracticeBackend(): Backend {
           return { ...done({ ...g, rec }), result: last ? { a: last.a, b: last.b } : null } as T;
         }
 
+        case 'move': {
+          const g = requireGame(body.gameId);
+          return done({ ...g, rec: moveChecker(g.rec, PRACTICE_ME, Number(body.from), Number(body.to), now) });
+        }
+
         case 'unready': {
           const g = requireGame(body.gameId);
           return done({ ...g, rec: unready(g.rec, PRACTICE_ME, now) });
@@ -259,7 +291,7 @@ export function createPracticeBackend(): Backend {
           // 電腦永遠願意再來一局
           const g = requireGame(body.gameId);
           let rec = voteRematch(g.rec, PRACTICE_ME, now);
-          rec = voteRematch(rec, BOT, now);
+          for (const id of rec.pub.playerIds) if (isBot(id)) rec = voteRematch(rec, id, now);
           rec = botPrepare(rec);
           return done({ ...g, rec });
         }

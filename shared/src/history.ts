@@ -4,7 +4,8 @@
  */
 import { BOT_LEVELS, type BotLevel } from './bot.js';
 import { GameError } from './errors.js';
-import { normalizeSettings, opponentOf } from './engine.js';
+import { normalizeSettings, opponentOf, othersOf } from './engine.js';
+import { CELLS, hopCount, seatsFor } from './checkers.js';
 import { isBoardSettings, pieceCount, validatePlacement } from './plane.js';
 import { codeLength, codeSymbols, isCodeSettings } from './code.js';
 import { HOUSE_ID } from './types.js';
@@ -31,6 +32,14 @@ export interface GameDetail {
   opp: SideDetail;
   /** 終極密碼：系統藏的數字 */
   answer?: number;
+  /** 跳棋：每位玩家（照輪流順序）和每一步 */
+  checkers?: CheckersDetail;
+}
+
+/** 跳棋的逐步紀錄：p 是第幾位玩家（players 的索引） */
+export interface CheckersDetail {
+  players: Array<{ name: string; seat: number; me: boolean }>;
+  moves: Array<{ p: number; path: number[] }>;
 }
 
 export interface HistoryEntry {
@@ -60,6 +69,10 @@ export interface HistoryEntry {
   firstShotHead?: boolean;
   /** 終極密碼：只剩 2 個數字時輪到我，還喊中安全的那個 */
   closeCall?: boolean;
+  /** 跳棋：我一步最多連跳幾次 */
+  longestHop?: number;
+  /** 跳棋：這局幾個人玩 */
+  players?: number;
   finishedAt: number;
   /** 逐步紀錄（加入這個功能之前打的局沒有） */
   detail?: GameDetail;
@@ -68,6 +81,7 @@ export interface HistoryEntry {
 export const HISTORY_LIMIT = 100;
 
 export function settingsSummary(s: Settings): string {
+  if (s.mode === 'checkers') return `${s.players} 人、每人 ${s.pieces} 顆${s.superJump ? '，超級跳' : ''}`;
   if (s.mode === 'range') return `1～${s.max}`;
   if (s.mode === 'color') return `${s.pegs} 顆珠子、${s.colors} 種顏色${s.repeat ? '，顏色可重複' : ''}`;
   if (s.mode === 'ab') return `${s.digits} 位數${s.repeat ? '，數字可重複' : ''}`;
@@ -93,14 +107,25 @@ export function historyEntryFor(
     endReason: g.endReason === 'forfeit' ? 'forfeit' : 'cleared',
     vs: opts.vs,
     myName: g.players[uid]?.name ?? '',
-    oppName: g.players[opp]?.name ?? '',
+    // 三人跳棋：兩位對手的名字一起列
+    oppName: othersOf(g, uid)
+      .map((id) => g.players[id]?.name ?? '')
+      .join('、'),
     gameId: g.id,
     round: g.round,
     summary: settingsSummary(g.settings),
-    moves: isBoardSettings(g.settings) ? shots.length : (g.guesses?.[uid]?.length ?? 0),
+    moves: isBoardSettings(g.settings)
+      ? shots.length
+      : g.settings.mode === 'checkers'
+        ? (g.moves ?? []).filter((m) => m.by === uid).length
+        : (g.guesses?.[uid]?.length ?? 0),
     finishedAt: g.updatedAt,
   };
   if (g.settings.mode === 'range' && survivedLastTwo(g, uid)) entry.closeCall = true;
+  if (g.settings.mode === 'checkers') {
+    entry.players = g.playerIds.length;
+    entry.longestHop = Math.max(0, ...(g.moves ?? []).filter((m) => m.by === uid).map((m) => hopCount(m.path)));
+  }
   if (isBoardSettings(g.settings)) {
     entry.hits = shots.filter((s) => s.r !== 'miss').length;
     entry.pieces = pieceCount(g.settings);
@@ -132,6 +157,7 @@ function survivedLastTwo(g: GameDoc, uid: string): boolean {
 function side(rec: GameRecord, id: string): SideDetail {
   const g = rec.pub;
   const out: SideDetail = {};
+  if (g.settings.mode === 'checkers') return out; // 跳棋的步驟記在 detail.checkers
   if (g.settings.mode === 'range') {
     out.guesses = (g.guesses?.[id] ?? []).map(({ g: guess, a, b, n, lo, hi }) =>
       lo !== undefined && hi !== undefined ? { g: guess, a, b, n, lo, hi } : { g: guess, a, b, n },
@@ -154,6 +180,14 @@ export function gameDetail(rec: GameRecord, uid: string, opp: string): GameDetai
     const answer = rec.pub.answer ?? Number(rec.priv[HOUSE_ID]?.secret);
     if (Number.isInteger(answer)) detail.answer = answer;
   }
+  if (rec.pub.settings.mode === 'checkers') {
+    const g = rec.pub;
+    const ids = g.playerIds;
+    detail.checkers = {
+      players: ids.map((id) => ({ name: g.players[id]?.name ?? '', seat: g.seats?.[id] ?? 0, me: id === uid })),
+      moves: (g.moves ?? []).map((m) => ({ p: ids.indexOf(m.by), path: [...m.path] })),
+    };
+  }
   return detail;
 }
 
@@ -175,7 +209,7 @@ export function historyEntries(rec: GameRecord): Array<{ uid: string; entry: His
 
 // ---- 練習紀錄由瀏覽器送來，後端要逐欄檢查 ----
 
-const MODES: GameMode[] = ['plane', 'ship', 'ab', 'range', 'color'];
+const MODES: GameMode[] = ['plane', 'ship', 'ab', 'range', 'color', 'checkers'];
 
 function str(v: unknown, max: number, field: string): string {
   if (typeof v !== 'string') throw new GameError('BAD_REQUEST', `${field} 格式不正確`);
@@ -214,6 +248,10 @@ export function normalizePracticeEntry(raw: unknown, now: number): HistoryEntry 
   };
   if (o.hits !== undefined && (mode === 'plane' || mode === 'ship')) entry.hits = count(o.hits, '命中數');
   if (mode === 'range' && o.closeCall === true) entry.closeCall = true;
+  if (mode === 'checkers') {
+    if (o.longestHop !== undefined) entry.longestHop = count(o.longestHop, '連跳次數');
+    if (o.players === 2 || o.players === 3) entry.players = o.players;
+  }
   if (BOT_LEVELS.includes(o.level as BotLevel)) entry.level = o.level as BotLevel;
   const detail = normalizeDetail(o.detail, mode);
   if (detail) entry.detail = detail;
@@ -298,6 +336,11 @@ export function normalizeDetail(raw: unknown, mode: GameMode): GameDetail | null
     return null;
   }
   if (settings.mode !== mode) return null;
+  if (settings.mode === 'checkers') {
+    const checkers = normalizeCheckers(o.checkers, settings.players);
+    if (!checkers) return null;
+    return { settings, meFirst: o.meFirst === true, me: {}, opp: {}, checkers };
+  }
   const me = normalizeSide(o.me, settings);
   const opp = normalizeSide(o.opp, settings);
   if (!me || !opp) return null;
@@ -307,4 +350,23 @@ export function normalizeDetail(raw: unknown, mode: GameMode): GameDetail | null
     detail.answer = o.answer;
   }
   return detail;
+}
+
+function normalizeCheckers(raw: unknown, count: number): CheckersDetail | null {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  if (!Array.isArray(o.players) || o.players.length !== count || !Array.isArray(o.moves) || o.moves.length > 3000) return null;
+  const seats = seatsFor(count);
+  const players: CheckersDetail['players'] = [];
+  for (const p of o.players as Array<Record<string, unknown>>) {
+    if (typeof p?.name !== 'string' || !seats.includes(p.seat as number)) return null;
+    players.push({ name: p.name.slice(0, 20), seat: p.seat as number, me: p.me === true });
+  }
+  if (players.filter((p) => p.me).length !== 1) return null;
+  const moves: CheckersDetail['moves'] = [];
+  for (const m of o.moves as Array<Record<string, unknown>>) {
+    if (!isInt(m?.p, 0, count - 1) || !Array.isArray(m.path) || m.path.length < 2 || m.path.length > 80) return null;
+    if (!m.path.every((c) => isInt(c, 0, CELLS.length - 1))) return null;
+    moves.push({ p: m.p, path: m.path as number[] });
+  }
+  return { players, moves };
 }

@@ -11,6 +11,7 @@ import {
   POKE_LINE,
   QUICK_LINES,
   opponentOf,
+  othersOf,
   quickLineText,
   type ChatMessage,
   type GameDoc,
@@ -22,11 +23,11 @@ const MUTE_KEY = 'planehunt.chatMute';
 
 /** 現在催對方合不合理：輪到對方、或我已經好了在等對方 */
 export function canPoke(game: GameDoc, uid: string): boolean {
-  const opp = opponentOf(game, uid);
-  if (!opp || game.players[opp]?.left) return false;
-  if (game.status === 'playing') return game.turn === opp;
-  if (game.status === 'placing') return !!game.players[uid]?.ready && !game.players[opp]?.ready;
-  if (game.status === 'finished') return game.rematch.includes(uid) && !game.rematch.includes(opp);
+  const others = othersOf(game, uid).filter((id) => !game.players[id]?.left);
+  if (!others.length) return false;
+  if (game.status === 'playing') return !!game.turn && others.includes(game.turn);
+  if (game.status === 'placing') return !!game.players[uid]?.ready && others.some((id) => !game.players[id]?.ready);
+  if (game.status === 'finished') return game.rematch.includes(uid) && others.some((id) => !game.rematch.includes(id));
   return false;
 }
 
@@ -84,6 +85,10 @@ export function ChatWidget({ game, uid, act }: { game: GameDoc; uid: string; act
   const lastN = chat[chat.length - 1]?.n ?? 0;
   const opp = opponentOf(game, uid);
   const oppName = shortName((opp && game.players[opp]?.name) || '對手');
+  const nameOf = (id: string) => shortName(game.players[id]?.name || oppName);
+  // 三人房：聊天標題寫「大家」
+  const crowd = game.playerIds.length > 2;
+  const chatWith = crowd ? '大家' : oppName;
 
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -111,7 +116,9 @@ export function ChatWidget({ game, uid, act }: { game: GameDoc; uid: string; act
     for (const m of fresh) {
       if (m.by === uid || hidden(m)) continue;
       const poke = m.line === POKE_LINE;
-      const bubble: Bubble = { key: m.n, name: oppName, text: messageText(m), poke };
+      // 三人房：泡泡上寫是誰說的
+      const who = nameOf(m.by);
+      const bubble: Bubble = { key: m.n, name: who, text: messageText(m), poke };
       setBubbles((list) => [...list.slice(-2), bubble]);
       setTimeout(() => setBubbles((list) => list.filter((b) => b.key !== bubble.key)), 4500);
       if (poke) {
@@ -151,8 +158,8 @@ export function ChatWidget({ game, uid, act }: { game: GameDoc; uid: string; act
   const dockPreview = open
     ? '收起聊天'
     : latest
-      ? `${latest.by === uid ? '你' : oppName}：${messageText(latest)}`
-      : `跟${oppName}聊天`;
+      ? `${latest.by === uid ? '你' : nameOf(latest.by)}：${messageText(latest)}`
+      : `跟${chatWith}聊天`;
   const send = async (body: { line?: string; text?: string }) => {
     setSending(true);
     const ok = await act('say', body);
@@ -192,7 +199,7 @@ export function ChatWidget({ game, uid, act }: { game: GameDoc; uid: string; act
       {open && (
         <section className="chat-panel" aria-label="聊天" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
           <header className="chat-head">
-            <h2>跟{oppName}聊天</h2>
+            <h2>跟{chatWith}聊天</h2>
             <button type="button" className="chat-close" aria-label="關閉聊天" onClick={() => setOpen(false)}>
               ×
             </button>
@@ -204,7 +211,7 @@ export function ChatWidget({ game, uid, act }: { game: GameDoc; uid: string; act
               const mine = m.by === uid;
               return (
                 <li key={m.n} className={`chat-msg${mine ? ' chat-msg--mine' : ''}${m.line === POKE_LINE ? ' chat-msg--poke' : ''}`}>
-                  {!mine && <span className="chat-msg-name">{oppName}</span>}
+                  {!mine && <span className="chat-msg-name">{nameOf(m.by)}</span>}
                   <span className="chat-msg-text">{hidden(m) ? '（已隱藏對方打的字）' : messageText(m)}</span>
                 </li>
               );

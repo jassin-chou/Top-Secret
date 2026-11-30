@@ -397,6 +397,47 @@ test('leaderboard: Google players, games against people only, medals', async () 
   assert.deepEqual(back.boards.all.find((r) => r.me)!.medals, sortMedals(Object.keys(back.me.medals)).slice(0, 4));
 });
 
+test('checkers: three players over the API, moves validated by the server', async () => {
+  const one = client('token-ck-one-one-one-one');
+  const two = client('token-ck-two-two-two-two');
+  const three = client('token-ck-three-three-three');
+  const created = await one('create', { name: '一號', settings: { mode: 'checkers', players: 3, pieces: 6 } });
+  const id = created.game.id;
+  const joined = await two('join', { gameId: id, name: '二號' });
+  assert.equal(joined.game.status, 'waiting');
+  const started = await three('join', { gameId: id, name: '三號' });
+  assert.equal(started.game.status, 'playing');
+  const g = started.game;
+  const callers: Record<string, ReturnType<typeof client>> = {
+    [g.playerIds[0]]: one,
+    [g.playerIds[1]]: two,
+    [g.playerIds[2]]: three,
+  };
+  const mover = g.turn!;
+  const mine = g.pegs![mover];
+  // 走到別人的棋子上、或不是自己的棋子：伺服器擋下
+  await assert.rejects(callers[mover]('move', { gameId: id, from: mine[0], to: g.pegs![g.playerIds.find((p) => p !== mover)!][0] }), {
+    code: 'BAD_REQUEST',
+  });
+  const other = g.playerIds.find((p) => p !== mover)!;
+  await assert.rejects(callers[other]('move', { gameId: id, from: g.pegs![other][0], to: 60 }), { code: 'NOT_YOUR_TURN' });
+  // 找一顆可以往前走一步的棋子
+  const { legalMoves, pegOccupancy } = await import('@planehunt/shared');
+  const occ = pegOccupancy(g.playerIds.map((p) => g.pegs![p]));
+  let move: { from: number; to: number } | null = null;
+  for (const from of mine) {
+    const to = [...legalMoves(occ, from, { superJump: false, seat: g.seats![mover] }).keys()][0];
+    if (to !== undefined) {
+      move = { from, to };
+      break;
+    }
+  }
+  const after = await callers[mover]('move', { gameId: id, ...move! });
+  assert.equal(after.game.moves?.length, 1);
+  assert.notEqual(after.game.turn, mover);
+  assert.ok(after.game.pegs![mover].includes(move!.to));
+});
+
 test('invite links expire after 24 idle hours', async () => {
   const host = client('token-host-host-host-host');
   const late = client('token-late-late-late-late');
@@ -474,7 +515,7 @@ test('invite link preview: /i/<code> shows who invites you to which game (for LI
 
   // 兩個人都進來了：說明房間已滿
   await client('token-gues-gues-gues-gue')('join', { gameId: game.id, name: '小華' });
-  assert.match(meta(await page(`/i/${game.id}`), 'og:description') ?? '', /已經有兩位玩家/);
+  assert.match(meta(await page(`/i/${game.id}`), 'og:description') ?? '', /已經滿了（2 位玩家）/);
 
   // 不存在的房號：通用卡片
   const gone = await page('/i/ZZZZZZ');

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { isRoomExpired, opponentOf, type GameDoc, type GameView, type PrivateDoc, type Settings } from '@planehunt/shared';
+import { isRoomExpired, maxPlayers, opponentOf, type GameDoc, type GameView, type PrivateDoc, type Settings } from '@planehunt/shared';
 import { ShapePreview } from '../components/ShapePreview';
 import { ChatWidget } from '../components/Chat';
 import { FleetPreview } from '../components/Fleet';
@@ -13,6 +13,8 @@ import { Battle } from './Battle';
 import { CodeBattle, CodeSetup } from './CodeGame';
 import { ColorBattle, ColorSetup } from './ColorGame';
 import { RangeBattle } from './RangeGame';
+import { CheckersBattle } from './CheckersGame';
+import { CHECKER_COLORS } from '../components/CheckersBoard';
 import { PegRow } from '../components/Pegs';
 import { MODE_NAME } from './Lobby';
 
@@ -90,7 +92,9 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
     if (game.status === 'waiting') return <JoinPrompt game={game} act={act} />;
     return (
       <section className="notice">
-        <h1 className="notice-title">{game.status === 'closed' ? '這個房間已經關閉了' : '這個房間已經有兩位玩家了'}</h1>
+        <h1 className="notice-title">
+          {game.status === 'closed' ? '這個房間已經關閉了' : `這個房間已經滿了（${maxPlayers(game.settings)} 位玩家）`}
+        </h1>
         <p>請朋友重新開一個房間，再把新的連結傳給你。</p>
         <button type="button" className="btn" onClick={() => navigate('/')}>
           回首頁
@@ -103,7 +107,7 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
     return (
       <section className="notice">
         <h1 className="notice-title">房間已經關閉</h1>
-        <p>雙方都離開了，開一個新房間再玩一局吧。</p>
+        <p>{game.playerIds.length > 2 ? '大家都離開了' : '雙方都離開了'}，開一個新房間再玩一局吧。</p>
         <button type="button" className="btn" onClick={() => navigate('/')}>
           回首頁
         </button>
@@ -115,16 +119,19 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
     return (
       <>
         {reconnecting}
-        <Waiting game={game} backend={backend} onLeave={leave} />
+        <Waiting game={game} uid={uid} backend={backend} onLeave={leave} />
       </>
     );
   }
 
-  const chatOn = game.playerIds.length === 2;
+  const chatOn = game.playerIds.length >= 2;
   return (
     <>
       {reconnecting}
-      {game.settings.mode === 'range' ? (
+      {game.settings.mode === 'checkers' ? (
+        // 跳棋也沒有準備階段：人到齊就開始
+        <CheckersBattle game={game} me={me} uid={uid} act={act} onLeave={leave} roomLabel={roomLabel} />
+      ) : game.settings.mode === 'range' ? (
         // 終極密碼沒有準備階段：兩個人到齊就開始
         <RangeBattle game={game} me={me} uid={uid} act={act} onLeave={leave} roomLabel={roomLabel} />
       ) : game.settings.mode === 'color' ? (
@@ -149,9 +156,10 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
   );
 }
 
-function Waiting({ game, backend, onLeave }: { game: GameDoc; backend: Backend; onLeave(): void }) {
+function Waiting({ game, uid, backend, onLeave }: { game: GameDoc; uid: string; backend: Backend; onLeave(): void }) {
   const toast = useToast();
   const link = inviteLink(game.id);
+  const cap = maxPlayers(game.settings);
   const [lanLink, setLanLink] = useState<string | null>(null);
 
   // 用 localhost 開的連結，手機點了會連到手機自己；改給一個用區網 IP 的連結
@@ -193,11 +201,38 @@ function Waiting({ game, backend, onLeave }: { game: GameDoc; backend: Backend; 
           </div>
         </div>
       )}
+      {cap > 2 && (
+        // 多人房：顯示誰已經進來了、還差幾位
+        <ol className="seat-list" aria-label="玩家">
+          {Array.from({ length: cap }, (_, i) => {
+            const id = game.playerIds[i];
+            return (
+              <li key={i} className={id ? 'is-filled' : ''}>
+                <span className="ck-dot" style={{ background: id ? CHECKER_COLORS[i] : undefined }} aria-hidden="true" />
+                {id ? (
+                  <>
+                    {game.players[id]?.name}
+                    {id === uid && <span className="lb-you">你</span>}
+                  </>
+                ) : (
+                  <span className="muted">等人加入…</span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
       <p className="waiting-status">
         <span className="pulse" aria-hidden="true" />
-        等朋友加入中。對方打開連結、輸入暱稱就會進來，你不用重新整理。
+        {cap > 2
+          ? `還差 ${cap - game.playerIds.length} 位。把連結傳給朋友，人到齊就會自動開始。`
+          : '等朋友加入中。對方打開連結、輸入暱稱就會進來，你不用重新整理。'}
       </p>
-      <ConfirmButton label="取消房間" confirmLabel="確定取消？" onConfirm={onLeave} />
+      <ConfirmButton
+        label={game.hostId === uid && game.playerIds.length === 1 ? '取消房間' : '離開房間'}
+        confirmLabel={game.hostId === uid && game.playerIds.length === 1 ? '確定取消？' : '確定離開？'}
+        onConfirm={onLeave}
+      />
     </section>
   );
 }
@@ -267,6 +302,23 @@ export function RuleSummary({ settings }: { settings: Settings }) {
         <p>
           <span className="rule-line">終極密碼：系統在 1～{settings.max} 藏一個數字</span>
           <span className="rule-line muted">輪流喊數字、範圍越縮越小，喊中密碼的人輸</span>
+        </p>
+      </div>
+    );
+  }
+  if (settings.mode === 'checkers') {
+    return (
+      <div className="rule-summary">
+        <span className="range-mini" aria-hidden="true">
+          {settings.players} 人
+        </span>
+        <p>
+          <span className="rule-line">
+            跳棋：{settings.players} 人對戰，每人 {settings.pieces} 顆棋子
+          </span>
+          <span className="rule-line muted">
+            {settings.superJump ? '可以超級跳（隔著空位跳）' : '一般跳法'}，先把棋子全部移到對面角落的人贏
+          </span>
         </p>
       </div>
     );

@@ -51,7 +51,7 @@ export interface PlayerStats {
   updatedAt: number;
 }
 
-export const MODES: GameMode[] = ['plane', 'ship', 'ab', 'range', 'color'];
+export const MODES: GameMode[] = ['plane', 'ship', 'ab', 'range', 'color', 'checkers'];
 export const MIN_RANKED_GAMES = 3;
 /** 自己挑的展示獎牌最多幾面 */
 export const SHOWCASE_MAX = 4;
@@ -68,7 +68,7 @@ export function emptyStats(): PlayerStats {
     wins: 0,
     streak: 0,
     bestStreak: 0,
-    modes: { plane: emptyMode(), ship: emptyMode(), ab: emptyMode(), range: emptyMode(), color: emptyMode() },
+    modes: { plane: emptyMode(), ship: emptyMode(), ab: emptyMode(), range: emptyMode(), color: emptyMode(), checkers: emptyMode() },
     opponents: [],
     botGames: 0,
     botWins: 0,
@@ -93,6 +93,7 @@ export function normalizeStats(raw: Partial<PlayerStats> | null | undefined): Pl
       ab: { ...emptyMode(), ...raw.modes?.ab },
       range: { ...emptyMode(), ...raw.modes?.range },
       color: { ...emptyMode(), ...raw.modes?.color },
+      checkers: { ...emptyMode(), ...raw.modes?.checkers },
     },
     opponents: raw.opponents ?? [],
     medals: raw.medals ?? {},
@@ -138,6 +139,8 @@ export type MedalIcon =
   | 'shield'
   | 'arrow'
   | 'eye'
+  | 'leap'
+  | 'hexstar'
   | 'people'
   | 'repeat'
   | 'moon'
@@ -201,6 +204,8 @@ const DEFS = [
     check: (_s, e) => vsFriend(e) && e.mode === 'range' && e.closeCall === true },
   { id: 'color_eye', name: '火眼金睛', desc: '珠璣妙算跟真人對戰，5 次以內猜中', tier: 2, shape: 'star', color: 'emerald', icon: 'palette',
     check: (_s, e) => vsFriend(e) && e.mode === 'color' && cleanWin(e) && e.moves <= 5 },
+  { id: 'leapfrog', name: '連環跳', desc: '跳棋跟真人對戰，一步連跳 5 次以上', tier: 2, shape: 'star', color: 'sapphire', icon: 'leap',
+    check: (_s, e) => vsFriend(e) && e.mode === 'checkers' && (e.longestHop ?? 0) >= 5 },
   { id: 'social', name: '好人緣', desc: '跟 5 位不同的人對戰過', tier: 2, shape: 'round', color: 'rose', icon: 'people',
     check: (s) => s.opponents.length >= 5 },
   { id: 'bot_slayer', name: '電腦剋星', desc: '打敗「困難」的電腦', tier: 2, shape: 'hex', color: 'obsidian', icon: 'chip',
@@ -217,8 +222,10 @@ const DEFS = [
     check: (s) => s.modes.range.bestStreak >= 5 },
   { id: 'color_general', name: '調色大師', desc: '珠璣妙算跟真人連贏 5 場', tier: 3, shape: 'shield', color: 'emerald', icon: 'palette',
     check: (s) => s.modes.color.bestStreak >= 5 },
-  { id: 'pentathlon', name: '五項全能', desc: '五種玩法都贏過真人', tier: 3, shape: 'diamond', color: 'gold', icon: 'pentad',
-    check: (s) => MODES.every((m) => s.modes[m].wins >= 1) },
+  { id: 'checkers_general', name: '跳棋國手', desc: '跳棋跟真人連贏 5 場', tier: 3, shape: 'shield', color: 'midnight', icon: 'hexstar',
+    check: (s) => s.modes.checkers.bestStreak >= 5 },
+  { id: 'pentathlon', name: '五項全能', desc: '尋機頭、海戰棋、幾A幾B、終極密碼、珠璣妙算都贏過真人', tier: 3, shape: 'diamond', color: 'gold', icon: 'pentad',
+    check: (s) => (['plane', 'ship', 'ab', 'range', 'color'] as const).every((m) => s.modes[m].wins >= 1) },
   { id: 'wins_25', name: '常勝軍', desc: '贏真人 25 場', tier: 3, shape: 'star', color: 'gold', icon: 'trophy',
     check: (s) => s.wins >= 25 },
   { id: 'games_50', name: '身經百戰', desc: '跟真人打滿 50 場', tier: 3, shape: 'shield', color: 'obsidian', icon: 'swords',
@@ -273,7 +280,7 @@ export function sortMedals(ids: string[]): MedalId[] {
 export function applyResult(
   input: PlayerStats | null,
   entry: HistoryEntry,
-  opts: { oppUid?: string; now: number },
+  opts: { oppUid?: string; oppUids?: string[]; now: number },
 ): { stats: PlayerStats; earned: MedalId[] } {
   const s = structuredClone(normalizeStats(input));
   if (s.recent.includes(entry.id)) return { stats: s, earned: [] };
@@ -289,7 +296,9 @@ export function applyResult(
     m.wins += win ? 1 : 0;
     m.streak = win ? m.streak + 1 : 0;
     m.bestStreak = Math.max(m.bestStreak, m.streak);
-    if (opts.oppUid && !s.opponents.includes(opts.oppUid)) s.opponents = [...s.opponents, opts.oppUid].slice(-50);
+    for (const opp of opts.oppUids ?? (opts.oppUid ? [opts.oppUid] : [])) {
+      if (!s.opponents.includes(opp)) s.opponents = [...s.opponents, opp].slice(-50);
+    }
   } else {
     s.botGames += 1;
     s.botWins += win ? 1 : 0;

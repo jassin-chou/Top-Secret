@@ -3,7 +3,7 @@
  * 每一局只自動跳一次；關掉之後，色帶下方有「看結果」可以再打開。
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { medalById, opponentOf, sortMedals, TIER_NAME, type GameDoc, type MedalId } from '@planehunt/shared';
+import { medalById, opponentOf, othersOf, sortMedals, TIER_NAME, type GameDoc, type MedalId } from '@planehunt/shared';
 import { useSessionState } from '../lib/util';
 import { useMainBackend, type MyStats } from '../lib/api';
 import { PRACTICE_ME } from '../net/practiceBackend';
@@ -32,18 +32,24 @@ export function RematchActions({
   onLeave,
   extra,
 }: Pick<Props, 'game' | 'uid' | 'act' | 'onLeave'> & { extra?: ReactNode }) {
-  const opp = opponentOf(game, uid)!;
-  const oppName = game.players[opp]?.name ?? '對手';
-  const oppLeft = game.players[opp]?.left;
+  // 三人跳棋：要等其他兩位都同意
+  const others = othersOf(game, uid);
+  const nameOf = (id: string) => game.players[id]?.name ?? '對手';
+  const gone = others.filter((id) => game.players[id]?.left);
   const iVoted = game.rematch.includes(uid);
-  const oppVoted = game.rematch.includes(opp);
+  const waiting = others.filter((id) => !game.rematch.includes(id));
+  const voted = others.filter((id) => game.rematch.includes(id));
   return (
     <div className="result-actions">
-      {oppLeft ? (
-        <span className="muted">{oppName}已經離開房間</span>
+      {gone.length ? (
+        <span className="muted">{gone.map(nameOf).join('、')}已經離開房間</span>
       ) : (
         <button type="button" className="btn" disabled={iVoted} onClick={() => act('rematch')}>
-          {iVoted ? `等${oppName}同意…` : oppVoted ? `${oppName}想再來一局，接受` : '再來一局'}
+          {iVoted
+            ? `等${waiting.map(nameOf).join('、')}同意…`
+            : voted.length
+              ? `${voted.map(nameOf).join('、')}想再來一局，接受`
+              : '再來一局'}
         </button>
       )}
       <PokeButton game={game} uid={uid} act={act} />
@@ -167,13 +173,25 @@ export function ResultModal({
             {won ? '你贏了！' : '這局輸了'}
           </h2>
           <p className="result-reason">{reason}</p>
-          <p className="result-score" aria-label={`比數 ${myName} ${game.players[uid]?.wins ?? 0} 比 ${oppName} ${game.players[opp]?.wins ?? 0}`}>
-            <span className="result-name">{myName}</span>
-            <span className="result-num">{game.players[uid]?.wins ?? 0}</span>
-            <span className="result-sep">:</span>
-            <span className="result-num">{game.players[opp]?.wins ?? 0}</span>
-            <span className="result-name">{oppName}</span>
-          </p>
+          {game.playerIds.length > 2 ? (
+            // 三個人：列出每個人贏了幾局
+            <p className="result-score result-score--many">
+              {game.playerIds.map((id) => (
+                <span key={id} className="result-many">
+                  <span className="result-name">{id === uid ? myName : (game.players[id]?.name ?? '')}</span>
+                  <span className="result-num">{game.players[id]?.wins ?? 0}</span>
+                </span>
+              ))}
+            </p>
+          ) : (
+            <p className="result-score" aria-label={`比數 ${myName} ${game.players[uid]?.wins ?? 0} 比 ${oppName} ${game.players[opp]?.wins ?? 0}`}>
+              <span className="result-name">{myName}</span>
+              <span className="result-num">{game.players[uid]?.wins ?? 0}</span>
+              <span className="result-sep">:</span>
+              <span className="result-num">{game.players[opp]?.wins ?? 0}</span>
+              <span className="result-name">{oppName}</span>
+            </p>
+          )}
           {children}
           <NewMedals ids={newMedals} />
           <RematchActions

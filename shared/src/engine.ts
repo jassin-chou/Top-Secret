@@ -39,9 +39,19 @@ import {
   codeLength,
   isCodeSettings,
 } from './code.js';
+import {
+  CHECKERS_PIECES,
+  DEFAULT_CHECKERS,
+  hasAnyMove,
+  homeCells,
+  legalMoves,
+  pegOccupancy,
+  reachedTarget,
+  seatsFor,
+} from './checkers.js';
 import { CHAT_GAP_MS, CHAT_KEEP, POKE_GAP_MS, POKE_LINE, cleanChatText, isQuickLine } from './chat.js';
 import { HOUSE_ID } from './types.js';
-import type { ChatMessage, GameDoc, GameRecord, GameView, Guess, Plane, Settings, Shot, ShotResult } from './types.js';
+import type { ChatMessage, CheckersSettings, GameDoc, GameRecord, GameView, Guess, Plane, Settings, Shot, ShotResult } from './types.js';
 
 export type Rng = () => number;
 
@@ -73,8 +83,18 @@ export function normalizeName(input: unknown): string {
 export function normalizeSettings(input: unknown): Settings {
   const s = (input ?? {}) as Record<string, unknown>;
   const mode = s.mode ?? 'plane';
-  if (mode !== 'plane' && mode !== 'ship' && mode !== 'ab' && mode !== 'range' && mode !== 'color') {
-    throw new GameError('BAD_REQUEST', '遊戲模式只能是飛機版、海戰棋、幾A幾B、終極密碼或珠璣妙算');
+  if (mode !== 'plane' && mode !== 'ship' && mode !== 'ab' && mode !== 'range' && mode !== 'color' && mode !== 'checkers') {
+    throw new GameError('BAD_REQUEST', '遊戲模式只能是飛機版、海戰棋、幾A幾B、終極密碼、珠璣妙算或跳棋');
+  }
+
+  if (mode === 'checkers') {
+    const players = (s.players as number | undefined) ?? DEFAULT_CHECKERS.players;
+    if (players !== 2 && players !== 3) throw new GameError('BAD_REQUEST', '跳棋可以 2 個人或 3 個人玩');
+    const pieces = (s.pieces as number | undefined) ?? DEFAULT_CHECKERS.pieces;
+    if (!(CHECKERS_PIECES as readonly number[]).includes(pieces)) throw new GameError('BAD_REQUEST', '跳棋每人可以用 6 顆或 10 顆棋子');
+    const superJump = s.superJump === undefined ? DEFAULT_CHECKERS.superJump : s.superJump;
+    if (typeof superJump !== 'boolean') throw new GameError('BAD_REQUEST', '「超級跳」設定不正確');
+    return { mode: 'checkers', players, pieces, superJump };
   }
 
   if (mode === 'range') {
@@ -149,8 +169,26 @@ export function normalizeSettings(input: unknown): Settings {
   return settings;
 }
 
+/**
+ * 對手：兩人對戰就是另一個人。
+ * 三人跳棋時回傳「現在最相關的那位」：輪到別人時是正在走的人，否則是下一位。
+ */
 export function opponentOf(game: GameDoc, uid: string): string | null {
-  return game.playerIds.find((id) => id !== uid) ?? null;
+  const others = game.playerIds.filter((id) => id !== uid);
+  if (others.length <= 1) return others[0] ?? null;
+  if (game.turn && game.turn !== uid && others.includes(game.turn)) return game.turn;
+  if (game.winner && game.winner !== uid) return game.winner;
+  return others.find((id) => !game.players[id]?.left) ?? others[0];
+}
+
+/** 房裡除了自己以外的玩家 */
+export function othersOf(game: Pick<GameDoc, 'playerIds'>, uid: string): string[] {
+  return game.playerIds.filter((id) => id !== uid);
+}
+
+/** 這個玩法最多幾個人 */
+export function maxPlayers(settings: Settings): number {
+  return settings.mode === 'checkers' ? settings.players : 2;
 }
 
 function clone(rec: GameRecord): GameRecord {
@@ -258,6 +296,81 @@ function startRange(rec: GameRecord, rng: Rng) {
   g.turn = g.firstTurn;
 }
 
+/**
+ * 跳棋不用準備：人到齊就擺好棋子開始。
+ * 照加入的順序坐：第一位在下方，其他人順時針（兩人對面、三人隔一個角落）。
+ */
+function startCheckers(rec: GameRecord, rng: Rng) {
+  const g = rec.pub;
+  if (g.settings.mode !== 'checkers' || g.playerIds.length < g.settings.players) return;
+  const seats = seatsFor(g.settings.players);
+  g.seats = {};
+  g.pegs = {};
+  g.playerIds.forEach((id, i) => {
+    g.seats![id] = seats[i];
+    g.pegs![id] = homeCells(seats[i], (g.settings as CheckersSettings).pieces);
+    g.players[id].ready = true;
+  });
+  g.moves = [];
+  g.status = 'playing';
+  if (!g.firstTurn) g.firstTurn = g.playerIds[Math.floor(rng() * g.playerIds.length)];
+  g.turn = g.firstTurn;
+}
+
+/** 輪流順序裡 uid 的下一位（跳過已經離開的人） */
+function nextPlayer(g: GameDoc, uid: string): string | null {
+  const ids = g.playerIds;
+  const at = ids.indexOf(uid);
+  for (let i = 1; i <= ids.length; i++) {
+    const id = ids[(at + i) % ids.length];
+    if (!g.players[id].left) return id;
+  }
+  return null;
+}
+
+/** 跳棋：走一顆棋子到 to（伺服器自己找出跳的路線） */
+export function moveChecker(input: GameRecord, uid: string, from: number, to: number, now: number): GameRecord {
+  const rec = clone(input);
+  const g = rec.pub;
+  requirePlayer(g, uid);
+  if (g.settings.mode !== 'checkers') throw new GameError('WRONG_PHASE', '這個玩法不是跳棋');
+  if (g.status !== 'playing') throw new GameError('WRONG_PHASE', '現在不能走棋');
+  if (g.turn !== uid) throw new GameError('NOT_YOUR_TURN', '還沒輪到你');
+  const settings = g.settings;
+  const pegs = g.pegs ?? {};
+  const mine = pegs[uid];
+  const seat = g.seats?.[uid];
+  if (!mine || seat === undefined) throw new GameError('INTERNAL', '找不到你的棋子');
+  if (!Number.isInteger(from) || !Number.isInteger(to)) throw new GameError('BAD_REQUEST', '走法格式不正確');
+  if (!mine.includes(from)) throw new GameError('BAD_REQUEST', '那不是你的棋子');
+
+  const ids = g.playerIds;
+  const occ = pegOccupancy(ids.map((id) => pegs[id] ?? []));
+  const path = legalMoves(occ, from, { superJump: settings.superJump, seat }).get(to);
+  if (!path) throw new GameError('BAD_REQUEST', '這顆棋子不能走到那裡');
+
+  pegs[uid] = mine.map((c) => (c === from ? to : c)).sort((a, b) => a - b);
+  g.pegs = pegs;
+  g.seq += 1;
+  g.moves = [...(g.moves ?? []), { by: uid, path, n: g.seq }];
+
+  const after = pegOccupancy(ids.map((id) => pegs[id] ?? []));
+  if (reachedTarget(after, pegs[uid], seat, settings.pieces)) {
+    finish(rec, uid, 'cleared');
+  } else {
+    // 換下一位；沒有棋可以走的人這回合跳過
+    let next = nextPlayer(g, uid);
+    for (let i = 0; next && i < ids.length; i++) {
+      const s = g.seats?.[next];
+      if (s !== undefined && hasAnyMove(after, pegs[next] ?? [], { superJump: settings.superJump, seat: s })) break;
+      next = nextPlayer(g, next);
+    }
+    g.turn = next;
+  }
+  touch(rec, now);
+  return rec;
+}
+
 /** 這間房間在私密文件裡有哪些人的資料（終極密碼多一份系統保管的數字） */
 export function privateIds(game: Pick<GameDoc, 'playerIds' | 'settings'>): string[] {
   return game.settings.mode === 'range' ? [...game.playerIds, HOUSE_ID] : game.playerIds;
@@ -271,16 +384,19 @@ export function joinGame(input: GameRecord, uid: string, name: string, now: numb
     return rec;
   }
   if (g.status === 'closed') throw new GameError('ROOM_CLOSED', '這個房間已經關閉了');
-  if (g.playerIds.length >= 2) throw new GameError('ROOM_FULL', '房間已經滿了');
+  if (g.playerIds.length >= maxPlayers(g.settings)) throw new GameError('ROOM_FULL', '房間已經滿了');
+  if (g.status !== 'waiting') throw new GameError('ROOM_FULL', '這個房間已經開始了');
   g.playerIds.push(uid);
   g.players[uid] = { name, ready: false, left: false, wins: 0 };
   g.shots[uid] = [];
   g.found[uid] = 0;
   g.sunk[uid] = [];
   g.guesses[uid] = [];
-  g.status = 'placing';
   rec.priv[uid] = { planes: null, secret: null };
+  // 跳棋三人房：人還沒到齊就繼續等
+  if (g.playerIds.length >= maxPlayers(g.settings)) g.status = 'placing';
   startRange(rec, rng);
+  startCheckers(rec, rng);
   touch(rec, now);
   return rec;
 }
@@ -456,7 +572,9 @@ function finish(rec: GameRecord, winner: string, reason: 'cleared' | 'forfeit') 
   g.endReason = reason;
   g.players[winner].wins += 1;
   g.rematch = [];
-  if (g.settings.mode === 'range') {
+  if (g.settings.mode === 'checkers') {
+    // 跳棋的棋子本來就是公開的，沒有要揭曉的東西
+  } else if (g.settings.mode === 'range') {
     const answer = Number(rec.priv[HOUSE_ID]?.secret);
     g.answer = Number.isInteger(answer) ? answer : null;
   } else if (isCodeSettings(g.settings)) {
@@ -475,15 +593,17 @@ export function voteRematch(input: GameRecord, uid: string, now: number, rng: Rn
   const g = rec.pub;
   requirePlayer(g, uid);
   if (g.status !== 'finished') throw new GameError('WRONG_PHASE', '這局還沒結束');
-  const opp = opponentOf(g, uid);
-  if (!opp || g.players[opp].left) throw new GameError('OPPONENT_LEFT', '對手已經離開房間');
+  const others = othersOf(g, uid);
+  if (!others.length || others.some((id) => g.players[id].left)) {
+    throw new GameError('OPPONENT_LEFT', others.length > 1 ? '有玩家已經離開房間了' : '對手已經離開房間');
+  }
   if (!g.rematch.includes(uid)) g.rematch.push(uid);
 
   if (g.playerIds.every((id) => g.rematch.includes(id))) {
     // 開新的一局：保留雙方上一局的擺法當作預設，換另一個人先攻
     g.status = 'placing';
     g.round += 1;
-    g.firstTurn = g.firstTurn ? opponentOf(g, g.firstTurn) : null;
+    g.firstTurn = g.firstTurn ? nextPlayer(g, g.firstTurn) : null;
     g.turn = null;
     g.winner = null;
     g.endReason = null;
@@ -501,8 +621,12 @@ export function voteRematch(input: GameRecord, uid: string, now: number, rng: Rn
       g.sunk[id] = [];
       g.guesses[id] = [];
     }
-    // 終極密碼：系統重新藏一個數字，直接開始（換另一個人先猜）
+    g.seats = null;
+    g.pegs = null;
+    g.moves = null;
+    // 終極密碼：系統重新藏一個數字，直接開始（換另一個人先猜）；跳棋：重新擺好直接開始
     startRange(rec, rng);
+    startCheckers(rec, rng);
   }
   touch(rec, now);
   return rec;
@@ -513,14 +637,58 @@ export function leaveGame(input: GameRecord, uid: string, now: number): GameReco
   const g = rec.pub;
   requirePlayer(g, uid);
   g.players[uid].left = true;
+  if (g.settings.mode === 'checkers' && g.playerIds.length > 2) return leaveCrowd(rec, uid, now);
   const opp = opponentOf(g, uid);
-  if (g.status === 'waiting' || !opp) {
+  if (g.status === 'waiting' && g.settings.mode === 'checkers' && opp) {
+    // 跳棋三人房還在等人：走的人讓出位子，房間留給其他人
+    removeWaiting(g, uid);
+    delete rec.priv[uid];
+  } else if (g.status === 'waiting' || !opp) {
     g.status = 'closed';
   } else if (g.status === 'placing' || g.status === 'playing') {
     finish(rec, opp, 'forfeit');
   } else if (g.status === 'finished') {
     g.rematch = g.rematch.filter((id) => id !== uid);
     if (g.players[opp].left) g.status = 'closed';
+  }
+  touch(rec, now);
+  return rec;
+}
+
+/** 等人的時候離開：直接從房間拿掉，位子空出來給別人 */
+function removeWaiting(g: GameDoc, uid: string) {
+  g.playerIds = g.playerIds.filter((id) => id !== uid);
+  delete g.players[uid];
+  delete g.shots[uid];
+  delete g.found[uid];
+  delete g.sunk[uid];
+  delete g.guesses[uid];
+  if (g.hostId === uid) g.hostId = g.playerIds[0];
+}
+
+/**
+ * 三人跳棋有人離開：
+ *   - 還在等人：讓出位子
+ *   - 對戰中：他的棋子收走，剩下的人繼續；只剩一個人就算他贏
+ *   - 結束後：大家都走了就關房
+ */
+function leaveCrowd(rec: GameRecord, uid: string, now: number): GameRecord {
+  const g = rec.pub;
+  const stay = g.playerIds.filter((id) => !g.players[id].left);
+  if (g.status === 'waiting') {
+    removeWaiting(g, uid);
+    delete rec.priv[uid];
+  } else if (g.status === 'placing' || g.status === 'playing') {
+    if (g.pegs) delete g.pegs[uid];
+    if (stay.length <= 1) {
+      if (stay[0]) finish(rec, stay[0], 'forfeit');
+      else g.status = 'closed';
+    } else if (g.turn === uid) {
+      g.turn = nextPlayer(g, uid);
+    }
+  } else if (g.status === 'finished') {
+    g.rematch = g.rematch.filter((id) => id !== uid);
+    if (!stay.length) g.status = 'closed';
   }
   touch(rec, now);
   return rec;

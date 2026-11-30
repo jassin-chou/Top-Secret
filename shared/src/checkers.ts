@@ -1,0 +1,319 @@
+/**
+ * 跳棋（中國跳棋，六角星棋盤）的棋盤與走法。
+ *
+ * 棋盤：121 個洞，用六角座標 (q, r)（s = -q - r）表示，中間是半徑 4 的六角形，
+ * 外面六個角各 10 個洞。每個洞有一個編號 0～120（依 r、q 排序），棋子位置只存編號。
+ *
+ * 走法（每回合走一顆）：
+ *   - 走一步：移到相鄰的空洞
+ *   - 跳：越過相鄰的一顆棋子（自己或別人的都可以）跳到正後方的空洞，可以一路連跳
+ *   - 超級跳（選項）：中間那顆不一定要相鄰，只要它前後空出來的距離一樣，就能跳過去
+ *   - 走一步跟跳不能混在同一回合；棋子不會被吃掉
+ *   - 可以路過別人的角落，但不能停在那裡（只能停在中間、自己的起點或自己的終點）
+ *
+ * 勝利：先把全部棋子移進正對面的角落。如果終點已經被塞滿（有對手的棋子賴著不走），
+ *       只要裡面至少有一顆是你的，也算你贏，避免有人故意佔位。
+ */
+import type { CheckersSettings } from './types.js';
+
+export interface Hex {
+  q: number;
+  r: number;
+}
+
+/** 六個方向（相鄰的六個洞） */
+export const HEX_DIRS: ReadonlyArray<readonly [number, number]> = [
+  [1, 0],
+  [1, -1],
+  [0, -1],
+  [-1, 0],
+  [-1, 1],
+  [0, 1],
+];
+
+const key = (q: number, r: number) => `${q},${r}`;
+
+function onStar(q: number, r: number): boolean {
+  const s = -q - r;
+  const up = q >= -4 && r >= -4 && s >= -4; // 朝一邊的大三角形
+  const down = q <= 4 && r <= 4 && s <= 4; // 朝另一邊的大三角形
+  return up || down;
+}
+
+/** 全部 121 個洞（依 r、q 排序） */
+export const CELLS: Hex[] = (() => {
+  const out: Hex[] = [];
+  for (let r = -8; r <= 8; r++) for (let q = -8; q <= 8; q++) if (onStar(q, r)) out.push({ q, r });
+  return out;
+})();
+
+const INDEX = new Map(CELLS.map((c, i) => [key(c.q, c.r), i]));
+
+export function cellIndex(q: number, r: number): number {
+  return INDEX.get(key(q, r)) ?? -1;
+}
+
+/** NEIGHBOR[cell][dir]：那個方向相鄰的洞，沒有就是 -1 */
+const NEIGHBOR: number[][] = CELLS.map((c) => HEX_DIRS.map(([dq, dr]) => cellIndex(c.q + dq, c.r + dr)));
+
+/**
+ * 六個角落，依順時針排列；對面的角落是 (k + 3) % 6。
+ * 每個角落用「哪個座標、正或負」表示：例如 q > 4 的那 10 個洞。
+ */
+const CORNER_AXIS: ReadonlyArray<readonly ['q' | 'r' | 's', 1 | -1]> = [
+  ['r', 1],
+  ['q', -1],
+  ['s', 1],
+  ['r', -1],
+  ['q', 1],
+  ['s', -1],
+];
+
+function coord(c: Hex, axis: 'q' | 'r' | 's'): number {
+  return axis === 'q' ? c.q : axis === 'r' ? c.r : -c.q - c.r;
+}
+
+/** 這個洞往角落 k 的「深度」：中間區域 ≤ 4，角落裡 5～8（8 是尖端） */
+function depth(c: Hex, k: number): number {
+  const [axis, sign] = CORNER_AXIS[k];
+  return sign * coord(c, axis);
+}
+
+/** 每個洞在哪個角落（中間區域是 -1） */
+const CORNER_OF: number[] = CELLS.map((c) => {
+  for (let k = 0; k < 6; k++) if (depth(c, k) > 4) return k;
+  return -1;
+});
+
+export function cornerOf(cell: number): number {
+  return CORNER_OF[cell] ?? -1;
+}
+
+/** 角落 k 的起點區：10 顆是整個角落（4 排）；6 顆只用靠尖端的 3 排 */
+export function homeCells(k: number, pieces: number): number[] {
+  const minDepth = pieces === 6 ? 6 : 5;
+  const out: number[] = [];
+  CELLS.forEach((c, i) => {
+    if (depth(c, k) >= minDepth) out.push(i);
+  });
+  return out;
+}
+
+/** 幾個人玩，坐哪些角落：兩人對面、三人隔一個 */
+export function seatsFor(players: number): number[] {
+  return players === 3 ? [0, 2, 4] : [0, 3];
+}
+
+export const targetCorner = (seat: number) => (seat + 3) % 6;
+
+/** 往終點前進了多少：越大越接近對面的尖端（給電腦和提示用） */
+export function progress(cell: number, seat: number): number {
+  return depth(CELLS[cell], targetCorner(seat));
+}
+
+/** 兩個洞之間的步數 */
+export function hexDistance(a: number, b: number): number {
+  const A = CELLS[a];
+  const B = CELLS[b];
+  const dq = A.q - B.q;
+  const dr = A.r - B.r;
+  return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2;
+}
+
+export const CHECKERS_PIECES = [6, 10] as const;
+export const DEFAULT_CHECKERS: CheckersSettings = { mode: 'checkers', players: 2, pieces: 10, superJump: false };
+
+/** 棋盤上目前的佔用情況：occ[cell] = 第幾位玩家 + 1，空的是 0 */
+export type Occupancy = Uint8Array;
+
+export function pegOccupancy(pegs: number[][]): Occupancy {
+  const occ = new Uint8Array(CELLS.length);
+  pegs.forEach((list, p) => list.forEach((c) => (occ[c] = p + 1)));
+  return occ;
+}
+
+/** 從 from 往方向 d 跳一次可以落在哪些洞（一般跳最多一個；超級跳可能更遠） */
+function hopsFrom(occ: Occupancy, from: number, d: number, superJump: boolean): number[] {
+  const out: number[] = [];
+  // 一路往前找第一顆棋子；一般跳只看緊鄰的那一格
+  let cur = from;
+  let gap = 0;
+  for (;;) {
+    cur = NEIGHBOR[cur][d];
+    if (cur < 0) return out;
+    if (occ[cur]) break;
+    gap += 1;
+    if (!superJump) return out;
+  }
+  // 越過它之後，要剛好再空 gap 格，落在第 gap + 1 格
+  let land = cur;
+  for (let i = 0; i <= gap; i++) {
+    land = NEIGHBOR[land][d];
+    if (land < 0 || occ[land]) return out;
+  }
+  out.push(land);
+  return out;
+}
+
+/**
+ * 某顆棋子這回合可以走到哪裡，以及怎麼走過去（路徑包含起點和終點）。
+ * 不能停在別人的角落；連跳時路過可以。
+ */
+export function legalMoves(
+  occ: Occupancy,
+  from: number,
+  opts: { superJump: boolean; seat: number },
+): Map<number, number[]> {
+  const res = new Map<number, number[]>();
+  const board = occ.slice();
+  board[from] = 0; // 正在走的這顆不擋自己的路
+  const canStop = (cell: number) => {
+    const k = CORNER_OF[cell];
+    return k === -1 || k === opts.seat || k === targetCorner(opts.seat);
+  };
+
+  for (let d = 0; d < 6; d++) {
+    const n = NEIGHBOR[from][d];
+    if (n >= 0 && !board[n] && canStop(n)) res.set(n, [from, n]);
+  }
+
+  // 連跳：用 BFS 找每個落點最短的跳法
+  const seen = new Map<number, number[]>([[from, [from]]]);
+  const queue = [from];
+  while (queue.length) {
+    const at = queue.shift()!;
+    for (let d = 0; d < 6; d++) {
+      for (const land of hopsFrom(board, at, d, opts.superJump)) {
+        if (seen.has(land)) continue;
+        const path = [...seen.get(at)!, land];
+        seen.set(land, path);
+        queue.push(land);
+        if (canStop(land) && !res.has(land)) res.set(land, path);
+      }
+    }
+  }
+  return res;
+}
+
+/** 這位玩家有沒有任何一步可以走 */
+export function hasAnyMove(occ: Occupancy, mine: number[], opts: { superJump: boolean; seat: number }): boolean {
+  return mine.some((c) => legalMoves(occ, c, opts).size > 0);
+}
+
+/** 終點的洞（棋子數不同，終點大小也不同） */
+export function targetCells(seat: number, pieces: number): number[] {
+  return homeCells(targetCorner(seat), pieces);
+}
+
+/** 到終點了嗎：全部進去；或終點塞滿了而且裡面至少有一顆自己的 */
+export function reachedTarget(occ: Occupancy, mine: number[], seat: number, pieces: number): boolean {
+  const target = targetCells(seat, pieces);
+  const set = new Set(target);
+  if (mine.every((c) => set.has(c))) return true;
+  return target.every((c) => occ[c] !== 0) && mine.some((c) => set.has(c));
+}
+
+/** 一條路徑跳了幾次（走一步是 0） */
+export function hopCount(path: number[]): number {
+  if (path.length < 2) return 0;
+  return path.length === 2 && hexDistance(path[0], path[1]) === 1 ? 0 : path.length - 1;
+}
+
+/** 畫圖用的座標：寬 1 格、列高 √3/2（尖朝上的三角形網格） */
+export function cellXY(cell: number): { x: number; y: number } {
+  const c = CELLS[cell];
+  return { x: c.q + c.r / 2, y: (c.r * Math.sqrt(3)) / 2 };
+}
+
+/** 要讓某個座位轉到畫面正下方，棋盤要轉幾度 */
+export function seatRotation(seat: number): number {
+  return -seat * 60;
+}
+
+// ---------------------------------------------------------------------------
+// 電腦
+// ---------------------------------------------------------------------------
+
+export interface CheckersChoice {
+  from: number;
+  to: number;
+  path: number[];
+}
+
+/**
+ * 電腦要走哪一步：
+ *   - 困難：看「這一步往前多少」加上「走完之後下一步還能跳多遠」，留在終點的棋子不亂動
+ *   - 普通：只看這一步，從最好的幾步裡隨便挑
+ *   - 簡單：一半的時候隨便挑一步有往前的
+ * 共同：優先帶動落後的棋子、不要把上一步原路走回去。
+ */
+export function chooseCheckersMove(
+  occ: Occupancy,
+  mine: number[],
+  opts: { superJump: boolean; seat: number; pieces: number; level: 'easy' | 'normal' | 'hard'; last?: number[] | null },
+  rng: () => number = Math.random,
+): CheckersChoice | null {
+  const target = new Set(targetCells(opts.seat, opts.pieces));
+  const all: CheckersChoice[] = [];
+  for (const from of mine) {
+    for (const [to, path] of legalMoves(occ, from, opts)) all.push({ from, to, path });
+  }
+  if (!all.length) return null;
+
+  const avg = mine.reduce((sum, c) => sum + progress(c, opts.seat), 0) / mine.length;
+  const lastFrom = opts.last?.[0];
+  const lastTo = opts.last?.[opts.last.length - 1];
+
+  const base = (m: CheckersChoice, pegs: number[] = mine) => {
+    let v = progress(m.to, opts.seat) - progress(m.from, opts.seat);
+    if (target.has(m.to)) v += 0.4;
+    if (target.has(m.from) && !target.has(m.to)) v -= 3;
+    const rear = pegs.reduce((sum, c) => sum + progress(c, opts.seat), 0) / pegs.length - progress(m.from, opts.seat);
+    v += 0.12 * rear;
+    return v;
+  };
+
+  const scored = all.map((m) => {
+    let v = base(m);
+    if (m.from === lastTo && m.to === lastFrom) v -= 5;
+    if (opts.level === 'hard') {
+      // 走完這步之後，自己下一步最多能再前進多少
+      const next = occ.slice();
+      const me = next[m.from];
+      next[m.from] = 0;
+      next[m.to] = me;
+      const pegs = mine.map((c) => (c === m.from ? m.to : c));
+      let best = 0;
+      for (const from of pegs) {
+        for (const [to] of legalMoves(next, from, opts)) best = Math.max(best, base({ from, to, path: [] }, pegs));
+      }
+      v += 0.5 * best;
+    }
+    return { m, v };
+  });
+  scored.sort((a, b) => b.v - a.v);
+
+  if (opts.level === 'easy' && rng() < 0.5) {
+    // 簡單：一半的時候隨便挑一步「有往前」的（看不出哪步最好）
+    const ok = scored.filter((s) => progress(s.m.to, opts.seat) > progress(s.m.from, opts.seat));
+    if (ok.length) return ok[Math.floor(rng() * ok.length)].m;
+  }
+  if (opts.level === 'normal') {
+    const top = scored.filter((s) => s.v >= scored[0].v - 0.6).slice(0, 3);
+    return top[Math.floor(rng() * top.length)].m;
+  }
+  // 一樣好的步隨便挑一個，免得每局都一模一樣
+  const ties = scored.filter((s) => s.v >= scored[0].v - 1e-9);
+  return ties[Math.floor(rng() * ties.length)].m;
+}
+
+/** 起點／終點區的三角形三個頂點（畫棋盤底色用）：尖端、底邊兩端 */
+export function cornerTriangle(k: number, pieces = 10): [number, number, number] {
+  const cells = homeCells(k, pieces);
+  const tip = cells.find((c) => depth(CELLS[c], k) === 8)!;
+  const baseDepth = pieces === 6 ? 6 : 5;
+  const base = cells.filter((c) => depth(CELLS[c], k) === baseDepth);
+  let best: [number, number] = [base[0], base[1]];
+  for (const a of base) for (const b of base) if (hexDistance(a, b) > hexDistance(best[0], best[1])) best = [a, b];
+  return [tip, best[0], best[1]];
+}

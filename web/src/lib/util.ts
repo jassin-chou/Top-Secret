@@ -48,7 +48,7 @@ export type Route =
 export function parseRoute(hash: string): Route {
   const room = /^#\/(r|p)\/([A-Za-z0-9]+)/.exec(hash);
   if (room) return { page: room[1] === 'p' ? 'practice' : 'room', code: room[2].toUpperCase() };
-  const setup = /^#\/new\/(plane|ship|ab|range|color)\b/.exec(hash);
+  const setup = /^#\/new\/(plane|ship|ab|range|color|checkers)\b/.exec(hash);
   if (setup) return { page: 'setup', mode: setup[1] as GameMode };
   if (/^#\/new\b/.test(hash)) return { page: 'new' };
   if (/^#\/join\b/.test(hash)) return { page: 'join' };

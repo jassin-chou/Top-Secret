@@ -50,7 +50,7 @@ export interface ShapeDef {
   cells: Cell[];
 }
 
-export type GameMode = 'plane' | 'ship' | 'ab' | 'range' | 'color';
+export type GameMode = 'plane' | 'ship' | 'ab' | 'range' | 'color' | 'checkers';
 
 /** 飛機版：每人 planes 架一樣形狀的飛機，找齊所有機頭獲勝 */
 export interface PlaneSettings {
@@ -100,13 +100,33 @@ export interface RangeSettings {
   max: number;
 }
 
+/**
+ * 跳棋：六角星棋盤，2 或 3 個人輪流走，先把棋子全部移到對面角落的人贏。
+ */
+export interface CheckersSettings {
+  mode: 'checkers';
+  /** 幾個人玩：2 或 3 */
+  players: number;
+  /** 每人幾顆棋子：10（標準）或 6（快速） */
+  pieces: number;
+  /** 超級跳：可以跳過不相鄰的棋子（前後空的距離要一樣） */
+  superJump: boolean;
+}
+
+/** 跳棋的一步：path 是走過的洞（起點、每次落點…終點） */
+export interface CheckersMove {
+  by: string;
+  path: number[];
+  n: number;
+}
+
 /** 有棋盤的玩法（飛機版、海戰棋） */
 export type BoardSettings = PlaneSettings | ShipSettings;
 
 /** 各自藏密碼、互猜的玩法（幾A幾B、珠璣妙算） */
 export type CodeSettings = AbSettings | ColorSettings;
 
-export type Settings = BoardSettings | CodeSettings | RangeSettings;
+export type Settings = BoardSettings | CodeSettings | RangeSettings | CheckersSettings;
 
 /**
  * 一次猜測（幾A幾B、珠璣妙算、終極密碼共用）
@@ -176,6 +196,12 @@ export interface GameDoc {
   range?: { lo: number; hi: number } | null;
   /** 終極密碼：結束後公開的密碼 */
   answer?: number | null;
+  /** 跳棋：每位玩家坐哪個角落（0～5，0 在畫面下方，順時針） */
+  seats?: Record<string, number> | null;
+  /** 跳棋：每位玩家的棋子在哪些洞 */
+  pegs?: Record<string, number[]> | null;
+  /** 跳棋：這局走過的每一步 */
+  moves?: CheckersMove[] | null;
   rematch: string[];
   round: number;
   seq: number;

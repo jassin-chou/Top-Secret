@@ -4866,3 +4866,290 @@ button.medal-card:focus-visible {
     max-width: 6em;
   }
 }
+
+/* =====================================================================
+   跳棋
+   ===================================================================== */
+
+.mode-big-ck {
+  width: 64px;
+  height: 54px;
+}
+
+.ck-board {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: manipulation;
+}
+
+.ck-hole {
+  fill: var(--grid-strong);
+}
+
+/* 每個人的起點淡淡塗上自己的顏色；終點用同色虛線框 */
+.ck-zone {
+  opacity: 0.08;
+}
+
+.ck-goal {
+  fill: none;
+  stroke-width: 0.06;
+  stroke-dasharray: 0.22 0.16;
+  opacity: 0.55;
+}
+
+.ck-peg {
+  stroke: rgba(24, 46, 112, 0.25);
+  stroke-width: 0.05;
+}
+
+.ck-peg.is-landed {
+  animation: ck-land 0.45s ease-out;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes ck-land {
+  0% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 剛剛那一步的路線：原子筆虛線 */
+.ck-trail {
+  fill: none;
+  stroke-width: 0.09;
+  stroke-dasharray: 0.2 0.16;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+
+.ck-from {
+  fill: none;
+  stroke-width: 0.07;
+  stroke-dasharray: 0.14 0.12;
+}
+
+.ck-hit {
+  fill: transparent;
+}
+
+.ck-cell[role='button'] {
+  cursor: pointer;
+  outline: none;
+}
+
+/* 可以動的棋子：外面一圈細框 */
+.ck-cell.is-pickable .ck-peg {
+  stroke: var(--paper);
+  stroke-width: 0.08;
+  filter: drop-shadow(0 0 0.06px var(--ink)) drop-shadow(0 0 0.06px var(--ink));
+}
+
+.ck-cell.is-pickable:hover .ck-peg,
+.ck-cell.is-pickable:focus-visible .ck-peg {
+  stroke: var(--hl);
+  stroke-width: 0.14;
+}
+
+.ck-cell.is-selected .ck-peg {
+  stroke: var(--hl);
+  stroke-width: 0.16;
+}
+
+/* 選了棋子之後，可以走到的洞 */
+.ck-dest {
+  fill: var(--hl);
+  stroke: var(--ink);
+  stroke-width: 0.05;
+}
+
+.ck-cell.is-target:hover .ck-dest,
+.ck-cell.is-target:focus-visible .ck-dest {
+  fill: var(--ink);
+}
+
+.ck-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+  gap: 28px;
+  align-items: start;
+}
+
+.ck-board-wrap {
+  max-width: 640px;
+  width: 100%;
+  justify-self: center;
+  padding: 8px;
+  border: 1.5px solid var(--grid);
+  border-radius: 20px;
+  background: var(--paper-board);
+}
+
+.ck-board-wrap.is-my-turn {
+  border-color: var(--ink);
+}
+
+.ck-side {
+  display: grid;
+  gap: 16px;
+}
+
+.ck-players {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.ck-players li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1.5px solid var(--grid);
+  border-radius: 14px;
+}
+
+.ck-players li.is-turn {
+  border-color: var(--ink);
+  background: var(--paper-board);
+}
+
+.ck-players li.is-left {
+  opacity: 0.5;
+}
+
+.ck-player-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ck-player-home {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+}
+
+.ck-dot {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--grid);
+  flex: none;
+}
+
+.ck-scoreline {
+  gap: 8px 22px;
+}
+
+.ck-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ck-score .ck-dot {
+  align-self: center;
+}
+
+.ck-score.is-left {
+  opacity: 0.5;
+}
+
+.ck-hint,
+.ck-rule {
+  max-width: none;
+}
+
+/* 等人加入：位子列表 */
+.seat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  width: min(360px, 100%);
+}
+
+.seat-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1.5px dashed var(--grid-strong);
+  border-radius: 14px;
+}
+
+.seat-list li.is-filled {
+  border-style: solid;
+  border-color: var(--grid);
+}
+
+/* 三個人的比數 */
+.result-score--many {
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.result-many {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+/* 說明視窗裡的示意棋盤 */
+.ck-example {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+
+.ck-example .ck-board {
+  width: min(100%, 300px);
+}
+
+.ck-example-note {
+  margin: 0;
+  font-size: var(--step--1);
+  line-height: 1.6;
+}
+
+.ck-replay {
+  display: grid;
+  grid-template-columns: minmax(0, 560px) minmax(200px, 260px);
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .ck-stage,
+  .ck-replay {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .ck-board-wrap {
+    padding: 4px;
+  }
+
+  .ck-players {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ck-peg.is-landed {
+    animation: none;
+  }
+}

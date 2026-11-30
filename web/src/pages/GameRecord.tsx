@@ -2,15 +2,19 @@
  * 一局的詳細紀錄：#/history/<紀錄編號>
  * - 飛機版、海戰棋：雙方棋盤 + 一步一步重播（可以拖、可以自動播放），點戰況紀錄跳到那一步
  * - 幾A幾B：雙方的密碼與每一次猜測
+ * - 跳棋：從開局一步一步重播
  * 加入這個功能之前打的局沒有逐步紀錄，只顯示摘要。
  */
 import { useEffect, useMemo, useState } from 'react';
 import {
   BOT_LEVEL_NAME,
   coordLabel,
+  homeCells,
   isBoardSettings,
   pieceShapes,
   type BoardSettings,
+  type CheckersDetail,
+  type CheckersSettings,
   type GameDetail,
   type HistoryEntry,
   type Shot,
@@ -26,6 +30,8 @@ import { GuessTable } from './CodeGame';
 import { ColorGuessTable } from './ColorGame';
 import { RangeTrack } from './RangeGame';
 import { PegRow } from '../components/Pegs';
+import { CHECKER_COLORS, CheckersBoard } from '../components/CheckersBoard';
+import { homeCount, moveWords } from './CheckersGame';
 
 interface Props {
   backend: Backend;
@@ -110,6 +116,12 @@ export function GameRecordPage({ backend, id, navigate }: Props) {
         <p className="record-missing">這局是在「詳細紀錄」功能上線之前打的，只留下勝負和摘要，沒有逐步紀錄。</p>
       ) : isBoardSettings(d.settings) ? (
         <BoardReplay detail={d} settings={d.settings} myName={entry.myName || '你'} oppName={opp} />
+      ) : d.settings.mode === 'checkers' ? (
+        d.checkers ? (
+          <CheckersReplay detail={d.checkers} settings={d.settings} />
+        ) : (
+          <p className="record-missing">這局沒有留下逐步紀錄。</p>
+        )
       ) : d.settings.mode === 'range' ? (
         <RangeRecord detail={d} max={d.settings.max} oppName={opp} />
       ) : d.settings.mode === 'color' ? (
@@ -118,6 +130,107 @@ export function GameRecordPage({ backend, id, navigate }: Props) {
         <AbRecord detail={d} oppName={opp} />
       )}
     </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+/** 跳棋：從開局一步一步重播，每一步的路線用虛線畫出來 */
+function CheckersReplay({ detail, settings }: { detail: CheckersDetail; settings: CheckersSettings }) {
+  const total = detail.moves.length;
+  const [step, setStep] = useState(total);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!playing) return;
+    if (step >= total) {
+      setPlaying(false);
+      return;
+    }
+    const t = setTimeout(() => setStep((s) => s + 1), 600);
+    return () => clearTimeout(t);
+  }, [playing, step, total]);
+
+  const go = (n: number) => {
+    setPlaying(false);
+    setStep(Math.max(0, Math.min(total, n)));
+  };
+  const nameOf = (p: number) => (detail.players[p]?.me ? '你' : shortName(detail.players[p]?.name ?? ''));
+
+  // 開局擺好，再照順序走到第 step 步
+  const cells = detail.players.map((p) => homeCells(p.seat, settings.pieces));
+  for (const m of detail.moves.slice(0, step)) {
+    const list = cells[m.p];
+    const at = list?.indexOf(m.path[0]) ?? -1;
+    if (at >= 0) list[at] = m.path[m.path.length - 1];
+  }
+  const current = step > 0 ? detail.moves[step - 1] : null;
+  const meSeat = detail.players.find((p) => p.me)?.seat ?? 0;
+  const caption = current ? `${nameOf(current.p)}${moveWords(current.path)}` : '開局：大家都在自己的角落';
+
+  return (
+    <div className="replay">
+      {total > 0 && (
+        <div className="replay-controls">
+          <div className="replay-buttons">
+            <button type="button" className="btn btn--outline btn--small" onClick={() => go(0)} disabled={step === 0} aria-label="回到開局">
+              ⏮
+            </button>
+            <button type="button" className="btn btn--outline btn--small" onClick={() => go(step - 1)} disabled={step === 0} aria-label="上一步">
+              ◀
+            </button>
+            <button
+              type="button"
+              className="btn btn--small replay-play"
+              onClick={() => {
+                if (step >= total) setStep(0);
+                setPlaying((p) => !p);
+              }}
+            >
+              {playing ? '暫停' : step >= total ? '從頭播放' : '播放'}
+            </button>
+            <button type="button" className="btn btn--outline btn--small" onClick={() => go(step + 1)} disabled={step === total} aria-label="下一步">
+              ▶
+            </button>
+            <button type="button" className="btn btn--outline btn--small" onClick={() => go(total)} disabled={step === total} aria-label="跳到最後">
+              ⏭
+            </button>
+          </div>
+          <label className="replay-slider">
+            <span className="replay-count">
+              第 <b>{step}</b> / {total} 步
+            </span>
+            <input type="range" min={0} max={total} value={step} onChange={(e) => go(Number(e.target.value))} aria-label="拖曳到第幾步" />
+          </label>
+        </div>
+      )}
+      <p className="replay-caption" aria-live="polite">
+        {caption}
+      </p>
+      <div className="ck-replay">
+        <CheckersBoard
+          players={detail.players.map((p, i) => ({ seat: p.seat, color: i, cells: cells[i] }))}
+          viewSeat={meSeat}
+          pieces={settings.pieces}
+          lastPath={current?.path ?? null}
+          lastColor={current?.p ?? 0}
+          label={`第 ${step} 步的棋盤`}
+        />
+        <ol className="ck-players">
+          {detail.players.map((p, i) => (
+            <li key={i}>
+              <span className="ck-dot" style={{ background: CHECKER_COLORS[i] }} aria-hidden="true" />
+              <span className="ck-player-name">
+                {p.name}
+                {p.me && <span className="lb-you">你</span>}
+              </span>
+              <span className="ck-player-home">
+                {homeCount(cells[i], p.seat, settings.pieces)} / {settings.pieces} 到終點
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
   );
 }
 

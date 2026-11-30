@@ -249,6 +249,30 @@ function iconPaths(icon: MedalIcon, c: string, bg: string): ReactNode {
           <circle cx="11.6" cy="11.6" r="2.9" fill={c} />
         </>
       );
+    case 'leap':
+      // 連環跳：三個落點，用虛線弧線連起來
+      return (
+        <>
+          <path d="M2.5 12.5Q5 5 8 9.5Q11 4 13.5 7" fill="none" stroke={c} strokeWidth="1.4" strokeDasharray="1.6 1.4" strokeLinecap="round" />
+          <circle cx="2.5" cy="12.5" r="1.9" fill={c} />
+          <circle cx="8" cy="9.5" r="1.6" fill={c} opacity=".75" />
+          <circle cx="13.5" cy="7" r="2.3" fill={c} />
+        </>
+      );
+    case 'hexstar':
+      // 跳棋國手：六角星棋盤的輪廓，中間一顆棋子
+      return (
+        <>
+          <path
+            d="M8 1.2L10 4.6H14L12 8.2L14 11.8H10L8 15.2L6 11.8H2L4 8.2L2 4.6H6Z"
+            fill="none"
+            stroke={c}
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+          <circle cx="8" cy="8.2" r="2.1" fill={c} />
+        </>
+      );
     case 'pentad':
       // 五項全能：五顆星點排成五邊形
       return (

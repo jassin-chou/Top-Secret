@@ -25,7 +25,14 @@ interface LobbyProps {
   navigate(path: string): void;
 }
 
-export const MODE_NAME: Record<GameMode, string> = { plane: '飛機版', ship: '海戰棋', ab: '幾A幾B', range: '終極密碼', color: '珠璣妙算' };
+export const MODE_NAME: Record<GameMode, string> = {
+  plane: '飛機版',
+  ship: '海戰棋',
+  ab: '幾A幾B',
+  range: '終極密碼',
+  color: '珠璣妙算',
+  checkers: '跳棋',
+};
 
 /** 步驟標題：返回、目前在第幾步 */
 function StepHeader({
@@ -140,6 +147,25 @@ export function StartStep({ navigate }: LobbyProps) {
   );
 }
 
+/** 首頁卡片上的小跳棋：一個三角形的棋子 */
+function CheckersMini() {
+  return (
+    <svg className="mode-big-ck" viewBox="5 0 42 37" aria-hidden="true">
+      {[
+        [26, 6],
+        [19, 18],
+        [33, 18],
+        [12, 30],
+        [26, 30],
+        [40, 30],
+      ].map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r="5.2" fill={i === 0 ? 'var(--red)' : 'var(--ink)'} />
+      ))}
+      <path d="M26 30 Q33 22 40 30" fill="none" stroke="var(--red)" strokeWidth="1.6" strokeDasharray="2.5 2.5" />
+    </svg>
+  );
+}
+
 // ---------------------------------------------------------------------------
 
 export function ModeStep({ navigate }: LobbyProps) {
@@ -193,6 +219,11 @@ export function ModeStep({ navigate }: LobbyProps) {
       mode: 'color',
       desc: '各自藏一排彩色珠子，輪流猜顏色和位置，用黑白小釘當提示，先猜中的人獲勝。',
       art: <PegRow code="0425" length={4} label="彩色珠子" />,
+    },
+    {
+      mode: 'checkers',
+      desc: '六角星棋盤，2 人或 3 人一起玩。輪流走一步或一路連跳，先把棋子全部移到對面角落的人獲勝。',
+      art: <CheckersMini />,
     },
   ];
 

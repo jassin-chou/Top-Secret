@@ -19,6 +19,7 @@ import {
   joinGame,
   leaveGame,
   makeGuess,
+  moveChecker,
   normalizeName,
   normalizeRoomCode,
   normalizeSettings,
@@ -71,6 +72,7 @@ export const ACTIONS = [
   'unready',
   'fire',
   'guess',
+  'move',
   'rematch',
   'leave',
   'history',
@@ -115,7 +117,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
         // 戰績與獎牌：雙方各更新一次（對手 uid 用來算「跟幾位不同的人打過」）
         await Promise.all(
           entries.map(({ uid: who, entry }) =>
-            countGame(who, entry, rec.pub.playerIds.find((p) => p !== who)),
+            countGame(who, entry, rec.pub.playerIds.filter((p) => p !== who)),
           ),
         );
       } catch (e) {
@@ -127,8 +129,8 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
   };
 
   /** 把一局加進某人的戰績（同一局重複送來不會算兩次） */
-  const countGame = (who: string, entry: HistoryEntry, oppUid?: string) =>
-    store.updateStats(who, (s) => applyResult(s, entry, { oppUid, now: now() }).stats);
+  const countGame = (who: string, entry: HistoryEntry, oppUids: string[] = []) =>
+    store.updateStats(who, (s) => applyResult(s, entry, { oppUids, now: now() }).stats);
 
   /** 用 Google 登入的人：記下排行榜名字（Gmail 的 @ 前面那段） */
   const syncProfile = async (): Promise<PlayerStats> => {
@@ -195,6 +197,15 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
       const rec = await mutate(id, (r) => makeGuess(r, uid, guess, now()));
       const last = rec.pub.lastGuess;
       return { ...viewFor(rec, uid), result: last ? { a: last.a, b: last.b } : null };
+    }
+
+    case 'move': {
+      // 跳棋：把 from 那顆棋子走到 to（路線由伺服器找）
+      const id = normalizeRoomCode(body.gameId);
+      const from = int(body.from, 'from');
+      const to = int(body.to, 'to');
+      const rec = await mutate(id, (r) => moveChecker(r, uid, from, to, now()));
+      return viewFor(rec, uid);
     }
 
     case 'unready': {

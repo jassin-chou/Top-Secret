@@ -4,6 +4,8 @@ import {
   BOT_LEVEL_NAME,
   DEFAULT_AB,
   DEFAULT_COLOR,
+  DEFAULT_CHECKERS,
+  CHECKERS_PIECES,
   DEFAULT_RANGE_MAX,
   MAX_COLORS,
   MAX_DIGITS,
@@ -60,6 +62,10 @@ interface Saved {
   pegs: number;
   colors: number;
   colorRepeat: boolean;
+  /** 跳棋 */
+  ckPlayers: number;
+  ckPieces: number;
+  ckSuper: boolean;
 }
 
 const DEFAULT_COUNTS = [0, 0, 1, 2, 1, 1, 0]; // 經典艦隊：2、3、3、4、5
@@ -80,6 +86,9 @@ function loadSaved(): Saved {
     pegs: DEFAULT_COLOR.pegs,
     colors: DEFAULT_COLOR.colors,
     colorRepeat: DEFAULT_COLOR.repeat,
+    ckPlayers: DEFAULT_CHECKERS.players,
+    ckPieces: DEFAULT_CHECKERS.pieces,
+    ckSuper: DEFAULT_CHECKERS.superJump,
   };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -87,7 +96,7 @@ function loadSaved(): Saved {
     const s = JSON.parse(raw) as Partial<Saved>;
     const okInt = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
     return {
-      mode: s.mode === 'ship' || s.mode === 'ab' || s.mode === 'range' || s.mode === 'color' ? s.mode : 'plane',
+      mode: s.mode === 'ship' || s.mode === 'ab' || s.mode === 'range' || s.mode === 'color' || s.mode === 'checkers' ? s.mode : 'plane',
       choice: s.choice === 'custom' || SHAPE_PRESETS.some((p) => p.id === s.choice) ? s.choice! : 'classic',
       custom: s.custom ? checkShape(s.custom)[0] : null,
       size: okInt(s.size, MIN_SIZE, MAX_SIZE) ? s.size! : 10,
@@ -104,6 +113,9 @@ function loadSaved(): Saved {
       pegs: okInt(s.pegs, MIN_PEGS, MAX_PEGS) ? s.pegs! : DEFAULT_COLOR.pegs,
       colors: okInt(s.colors, MIN_COLORS, MAX_COLORS) ? s.colors! : DEFAULT_COLOR.colors,
       colorRepeat: typeof s.colorRepeat === 'boolean' ? s.colorRepeat : DEFAULT_COLOR.repeat,
+      ckPlayers: s.ckPlayers === 3 ? 3 : 2,
+      ckPieces: (CHECKERS_PIECES as readonly number[]).includes(s.ckPieces as number) ? s.ckPieces! : DEFAULT_CHECKERS.pieces,
+      ckSuper: typeof s.ckSuper === 'boolean' ? s.ckSuper : DEFAULT_CHECKERS.superJump,
     };
   } catch {
     return fallback;
@@ -144,6 +156,9 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
   const [repeat, setRepeat] = useState(saved.repeat);
   // 終極密碼
   const [rangeMax, setRangeMax] = useState(saved.rangeMax);
+  const [ckPlayers, setCkPlayers] = useState(saved.ckPlayers);
+  const [ckPieces, setCkPieces] = useState(saved.ckPieces);
+  const [ckSuper, setCkSuper] = useState(saved.ckSuper);
   // 珠璣妙算
   const [pegs, setPegs] = useState(saved.pegs);
   const [colors, setColors] = useState(saved.colors);
@@ -181,7 +196,15 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
   const apart = NO_DIAGONAL_TOUCH ? '完全分開：不能重疊、不能貼在一起，斜角也不能碰到' : '分開，不能貼在一起';
   let status: { text: string; error: boolean };
   let settings: Settings | null = null;
-  if (mode === 'range') {
+  if (mode === 'checkers') {
+    status = {
+      text: `${ckPlayers} 人對戰，每人 ${ckPieces} 顆棋子${ckSuper ? '，可以超級跳' : ''}。${
+        ckPlayers === 3 ? '開房後要等兩位朋友都進來才會開始；跟電腦練習會有兩台電腦。' : ''
+      }`,
+      error: false,
+    };
+    settings = { mode: 'checkers', players: ckPlayers, pieces: ckPieces, superJump: ckSuper };
+  } else if (mode === 'range') {
     status = { text: `系統會在 1～${rangeMax} 之間藏一個數字，雙方輪流喊，喊中的人輸。`, error: false };
     settings = { mode: 'range', max: rangeMax };
   } else if (mode === 'color') {
@@ -242,6 +265,9 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
         pegs,
         colors,
         colorRepeat,
+        ckPlayers,
+        ckPieces,
+        ckSuper,
       };
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
     } catch {
@@ -278,6 +304,46 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
 
   return (
     <div className="create">
+      {mode === 'checkers' && (
+        <>
+          <fieldset className="setting">
+            <legend>幾個人玩</legend>
+            <div className="chips">
+              {[2, 3].map((n) => (
+                <label key={n} className={`chip-option${ckPlayers === n ? ' is-on' : ''}`}>
+                  <input type="radio" name="ck-players" value={n} checked={ckPlayers === n} onChange={() => setCkPlayers(n)} />
+                  {n} 人{n === 2 ? '（面對面）' : '（三個角落）'}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="setting">
+            <legend>每人幾顆棋子</legend>
+            <div className="chips">
+              {[...CHECKERS_PIECES].reverse().map((n) => (
+                <label key={n} className={`chip-option${ckPieces === n ? ' is-on' : ''}`}>
+                  <input type="radio" name="ck-pieces" value={n} checked={ckPieces === n} onChange={() => setCkPieces(n)} />
+                  {n} 顆{n === 10 ? '（經典）' : '（快速，約一半時間）'}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="setting">
+            <legend>跳法</legend>
+            <div className="chips">
+              <label className={`chip-option${!ckSuper ? ' is-on' : ''}`}>
+                <input type="radio" name="ck-super" checked={!ckSuper} onChange={() => setCkSuper(false)} />
+                一般跳（經典）：只能跳過旁邊那顆
+              </label>
+              <label className={`chip-option${ckSuper ? ' is-on' : ''}`}>
+                <input type="radio" name="ck-super" checked={ckSuper} onChange={() => setCkSuper(true)} />
+                超級跳：隔著空位也能跳，前後距離一樣就行
+              </label>
+            </div>
+          </fieldset>
+        </>
+      )}
+
       {mode === 'range' && (
         <fieldset className="setting">
           <legend>密碼的範圍</legend>

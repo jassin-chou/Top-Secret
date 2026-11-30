@@ -1,4 +1,5 @@
-import { CLASSIC_SHAPE, shipShape, surroundingCells, type GameMode } from '@planehunt/shared';
+import { CLASSIC_SHAPE, cellIndex, homeCells, shipShape, surroundingCells, type GameMode } from '@planehunt/shared';
+import { CheckersBoard } from './CheckersBoard';
 import { Board } from './Board';
 import { EmptyHint, PencilMark, PlaneShape, ShipShape, ShotMark } from './marks';
 import { KeyPegs, PegRow } from './Pegs';
@@ -128,7 +129,32 @@ export function ColorExample() {
   );
 }
 
+/** 跳棋：藍色一步連跳三次（虛線是路線），越過的棋子誰的都可以 */
+export function CheckersExample() {
+  const at = (q: number, r: number) => cellIndex(q, r);
+  const path = [at(0, 3), at(0, 1), at(2, -1), at(2, -3)];
+  const blueHome = homeCells(0, 10);
+  const redHome = homeCells(3, 10);
+  return (
+    <div className="ck-example">
+      <CheckersBoard
+        small
+        players={[
+          { seat: 0, color: 0, cells: [...blueHome.slice(2), at(1, 0), at(2, -3)] },
+          { seat: 3, color: 1, cells: [...redHome.slice(0, -2), at(0, 2), at(2, -2)] },
+        ]}
+        viewSeat={0}
+        lastPath={path}
+        lastColor={0}
+        label="跳棋示意：藍色棋子從下方連跳三次，越過一顆藍色和兩顆紅色棋子"
+      />
+      <p className="ck-example-note">藍色一步連跳 3 次：越過的可以是自己的，也可以是別人的棋子。</p>
+    </div>
+  );
+}
+
 export function ModeExample({ mode }: { mode: GameMode }) {
+  if (mode === 'checkers') return <CheckersExample />;
   if (mode === 'range') return <RangeExample />;
   if (mode === 'color') return <ColorExample />;
   if (mode === 'ab') return <AbExample />;
