@@ -12,6 +12,7 @@ import { practiceBackend } from '../net/practiceBackend';
 import { APP_NAME, APP_NAME_EN } from '../lib/util';
 import { NicknameChip, useNickname } from '../components/Nickname';
 import { useToast } from '../components/Toasts';
+import { editingRoom, stopEditRoom } from '../lib/editRoom';
 import { PlaneExample } from '../components/Examples';
 import { HowToPlay } from '../components/HowToPlay';
 import { ShapePreview } from '../components/ShapePreview';
@@ -94,6 +95,8 @@ function useRequireName() {
 // ---------------------------------------------------------------------------
 
 export function StartStep({ navigate }: LobbyProps) {
+  // 回到首頁就不算在改房間了
+  useEffect(() => stopEditRoom(), []);
   const { name, ask } = useNickname();
 
   // 第一次來：先跳出彈窗取暱稱
@@ -168,9 +171,31 @@ function CheckersMini() {
 
 // ---------------------------------------------------------------------------
 
+/** 正在幫房間換玩法時，選玩法／設定頁上方的提示 */
+function EditBanner({ code, navigate }: { code: string; navigate(p: string): void }) {
+  return (
+    <div className="edit-banner" role="status">
+      <p>
+        正在幫房間 <b>{code}</b> 換遊戲或玩法。選好之後按「套用到房間」，朋友打開連結看到的就是新的玩法。
+      </p>
+      <button
+        type="button"
+        className="btn btn--outline btn--small"
+        onClick={() => {
+          stopEditRoom();
+          navigate(`/r/${code}`);
+        }}
+      >
+        不改了，回房間
+      </button>
+    </div>
+  );
+}
+
 export function ModeStep({ navigate }: LobbyProps) {
   const { name } = useRequireName();
   const [help, setHelp] = useState<GameMode | null>(null);
+  const editing = editingRoom();
 
   const modes: Array<{ mode: GameMode; desc: string; art: ReactNode }> = [
     {
@@ -232,11 +257,12 @@ export function ModeStep({ navigate }: LobbyProps) {
       <StepHeader
         steps={['玩法', '設定']}
         current={0}
-        back="/"
-        title={name ? `${name}，想玩哪一種？` : '想玩哪一種？'}
+        back={editing ? `/r/${editing}` : '/'}
+        title={editing ? '要換成哪一種？' : name ? `${name}，想玩哪一種？` : '想玩哪一種？'}
         aside={<NicknameChip />}
         navigate={navigate}
       />
+      {editing && <EditBanner code={editing} navigate={navigate} />}
       <div className="mode-grid">
         {modes.map(({ mode, desc, art }) => (
           <div key={mode} className="mode-option">
@@ -266,6 +292,23 @@ export function SetupStep({ mode, backend, bootError, navigate }: LobbyProps & {
   const { withName } = useRequireName();
   const [busy, setBusy] = useState(false);
   const [help, setHelp] = useState<GameMode | null>(null);
+  const editing = editingRoom();
+
+  /** 幫已經開好的房間換玩法 */
+  const apply = async (settings: Settings) => {
+    if (!backend || !editing) return;
+    setBusy(true);
+    try {
+      await backend.call<GameView>('settings', { gameId: editing, settings });
+      stopEditRoom();
+      toast('房間的玩法已經更新了');
+      navigate(`/r/${editing}`);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const create = async (settings: Settings, name: string) => {
     if (!backend) {
@@ -308,12 +351,14 @@ export function SetupStep({ mode, backend, bootError, navigate }: LobbyProps & {
         }
         navigate={navigate}
       />
+      {editing && <EditBanner code={editing} navigate={navigate} />}
       {bootError && <p className="conn-warning">連不上遊戲伺服器，暫時只能跟電腦練習。</p>}
       <CreateRoom
         key={mode}
         mode={mode}
         busy={busy}
-        onCreate={(settings) => withName((n) => void create(settings, n))()}
+        applyTo={editing}
+        onCreate={(settings) => (editing ? void apply(settings) : withName((n) => void create(settings, n))())}
         onPractice={(settings, level) => withName((n) => void practice(settings, level, n))()}
       />
       <HowToPlay mode={help} onClose={() => setHelp(null)} />

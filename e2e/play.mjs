@@ -935,6 +935,13 @@ try {
   await K1.getByRole('heading', { name: '跳棋設定' }).waitFor();
   await K1.getByRole('radio', { name: /3 人/ }).check();
   await K1.getByRole('radio', { name: /6 顆/ }).check();
+  await K1.getByRole('button', { name: '超級跳是什麼？' }).click();
+  const sj = K1.getByRole('dialog', { name: '超級跳是什麼？' });
+  await sj.getByText('前面空 2 格、後面也空 2 格，可以跳').waitFor();
+  if (!(await sj.locator('animateMotion').count())) throw new Error('超級跳說明要有示意動畫');
+  await shot(K1, '33a-super-jump-help');
+  await sj.getByRole('button', { name: '知道了' }).click();
+  await sj.waitFor({ state: 'hidden' });
   await K1.getByText('3 人對戰，每人 6 顆棋子').waitFor();
   await shot(K1, '33-checkers-setup');
   await K1.getByRole('button', { name: '開房間' }).click();
@@ -1062,6 +1069,69 @@ try {
   await K6.getByRole('button', { name: '停在這裡' }).click();
   await K6.locator('.banner--theirs, .banner--mine').first().waitFor();
   if ((await K6.locator('.ck-cell[data-cell="106"] .ck-peg').count()) !== 1) throw new Error('棋子要跳到 (0,4)');
+
+  step('開好房間後回去改玩法：飛機版 → 三人跳棋，朋友打開連結看到的是新玩法');
+  const L1 = await newPage(false, 'L1');
+  await L1.goto(BASE);
+  await setNick(L1, '房主');
+  await L1.goto(`${BASE}#/new/plane`);
+  await L1.getByRole('button', { name: '開房間' }).click();
+  await L1.getByRole('button', { name: '複製邀請連結' }).waitFor();
+  const lcode = L1.url().split('#/r/')[1];
+  await L1.getByRole('button', { name: '調整遊戲和玩法' }).click();
+  await L1.locator('.edit-banner', { hasText: lcode }).waitFor();
+  if (await L1.getByRole('button', { name: '跟電腦練習' }).count()) throw new Error('改房間時不該出現跟電腦練習');
+  await L1.getByRole('button', { name: '返回' }).click();
+  await L1.getByRole('heading', { name: '要換成哪一種？' }).waitFor();
+  await L1.locator('.mode-big', { hasText: '跳棋' }).click();
+  await L1.getByRole('radio', { name: /3 人/ }).check();
+  await L1.getByRole('radio', { name: /6 顆/ }).check();
+  await shot(L1, '41-edit-room-settings');
+  await L1.getByRole('button', { name: '套用到房間' }).click();
+  await L1.waitForURL(new RegExp(`#/r/${lcode}$`));
+  await L1.getByText('跳棋：3 人對戰，每人 6 顆棋子').waitFor();
+  await L1.getByText('還差 2 位').waitFor();
+  const lcard = await (await fetch(`${BASE}i/${lcode}`)).text();
+  if (!/邀請你玩「跳棋」/.test(lcard)) throw new Error('改完玩法，邀請預覽也要跟著變');
+
+  step('三人跳棋只來兩個人：房主加一台電腦，2 真人 + 1 電腦開始，電腦會自己走');
+  const L2 = await newPage(true, 'L2');
+  await L2.goto(`${BASE}#/r/${lcode}`);
+  await L2.getByLabel('先取個暱稱').fill('朋友');
+  await L2.getByRole('button', { name: '加入房間' }).click();
+  await L2.getByText('開房的人也可以加一台電腦').waitFor();
+  if (await L2.getByRole('button', { name: '加電腦開始' }).count()) throw new Error('只有房主可以加電腦');
+  if (await L2.getByRole('button', { name: '調整遊戲和玩法' }).count()) throw new Error('只有房主可以改玩法');
+  await L1.locator('.add-bot').waitFor();
+  await shot(L1, '42-add-bot');
+  await L1.locator('.add-bot').getByText('簡單').click();
+  await L1.getByRole('button', { name: '加電腦開始' }).click();
+  for (const pg of [L1, L2]) {
+    await pg.locator('.ck-battle').waitFor();
+    await pg.locator('.ck-players li', { hasText: '電腦（簡單）' }).waitFor();
+  }
+  let botMoved = false;
+  for (let t = 0; t < 8 && !botMoved; t++) {
+    let mover = null;
+    for (let w = 0; w < 80 && !mover; w++) {
+      if ((await L1.locator('.banner', { hasText: '電腦' }).count()) && (await L1.locator('.banner', { hasText: /電腦.*(走了一步|跳了一次|連跳)/ }).count())) {
+        botMoved = true;
+        break;
+      }
+      for (const pg of [L1, L2]) if (await pg.locator('.banner--mine').count()) mover = pg;
+      if (!mover) await L1.waitForTimeout(150);
+    }
+    if (botMoved) break;
+    if (!mover) throw new Error('等不到輪到誰（電腦沒有走？）');
+    const before = await mover.evaluate(() => document.querySelector('.banner')?.textContent);
+    await mover.locator('.ck-cell.is-pickable').first().click();
+    await mover.locator('.ck-cell.is-target').last().click();
+    await mover.waitForFunction((b) => document.querySelector('.banner')?.textContent !== b, before);
+  }
+  if (!botMoved) throw new Error('電腦一直沒有走');
+  await shot(L2, '43-two-humans-and-bot-mobile');
+  await L1.context().close();
+  await L2.context().close();
 
   step('提示訊息會自動消失');
   await A.waitForTimeout(4600);

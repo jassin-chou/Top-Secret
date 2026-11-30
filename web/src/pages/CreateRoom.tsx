@@ -41,6 +41,7 @@ import { ShapePreview } from '../components/ShapePreview';
 import { ShapeEditor } from '../components/ShapeEditor';
 import { FleetPreview, ShipIcon } from '../components/Fleet';
 import { Peg } from '../components/Pegs';
+import { SuperJumpHelp } from '../components/SuperJumpHelp';
 
 const SETTINGS_KEY = 'planehunt.lastSettings';
 
@@ -136,13 +137,15 @@ interface Props {
   busy: boolean;
   onCreate(settings: Settings): void;
   onPractice(settings: Settings, level: BotLevel): void;
+  /** 正在幫已經開好的房間改玩法：按鈕改成「套用到房間」，不顯示跟電腦練習 */
+  applyTo?: string | null;
 }
 
 /**
  * 開房設定細項：飛機形狀或艦隊、格子數量、飛機數量；幾A幾B 是位數與可否重複；
  * 終極密碼是範圍；珠璣妙算是珠子數、顏色數與可否重複
  */
-export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
+export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }: Props) {
   const saved = useMemo(loadSaved, []);
   const [size, setSize] = useState(saved.size);
   const [level, setLevel] = useState<BotLevel>(saved.level);
@@ -163,6 +166,7 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
   const [ckPieces, setCkPieces] = useState(saved.ckPieces);
   const [ckSuper, setCkSuper] = useState(saved.ckSuper);
   const [ckAssist, setCkAssist] = useState(saved.ckAssist);
+  const [superHelp, setSuperHelp] = useState(false);
   // 珠璣妙算
   const [pegs, setPegs] = useState(saved.pegs);
   const [colors, setColors] = useState(saved.colors);
@@ -334,7 +338,13 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
             </div>
           </fieldset>
           <fieldset className="setting">
-            <legend>跳法</legend>
+            <legend className="setting-legend-row">
+              跳法
+              <button type="button" className="info-link" onClick={() => setSuperHelp(true)}>
+                超級跳是什麼？
+              </button>
+            </legend>
+            <SuperJumpHelp open={superHelp} onClose={() => setSuperHelp(false)} />
             <div className="chips">
               <label className={`chip-option${!ckSuper ? ' is-on' : ''}`}>
                 <input type="radio" name="ck-super" checked={!ckSuper} onChange={() => setCkSuper(false)} />
@@ -584,8 +594,9 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
       </p>
       <div className="create-actions">
         <button type="button" className="btn" onClick={create} disabled={!canCreate}>
-          {busy ? '開房間中…' : '開房間'}
+          {applyTo ? (busy ? '套用中…' : '套用到房間') : busy ? '開房間中…' : '開房間'}
         </button>
+        {!applyTo && (
         <div className="practice">
           <p className="practice-label">還沒有對手？用同樣的設定跟電腦練習</p>
           <div className="practice-row">
@@ -603,6 +614,7 @@ export function CreateRoom({ mode, busy, onCreate, onPractice }: Props) {
             </button>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

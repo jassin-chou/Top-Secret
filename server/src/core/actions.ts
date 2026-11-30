@@ -20,6 +20,9 @@ import {
   leaveGame,
   makeGuess,
   moveChecker,
+  addBot,
+  runBotTurn,
+  updateSettings,
   normalizeName,
   normalizeRoomCode,
   normalizeSettings,
@@ -73,6 +76,9 @@ export const ACTIONS = [
   'fire',
   'guess',
   'move',
+  'settings',
+  'addBot',
+  'botMove',
   'rematch',
   'leave',
   'history',
@@ -117,7 +123,11 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
         // 戰績與獎牌：雙方各更新一次（對手 uid 用來算「跟幾位不同的人打過」）
         await Promise.all(
           entries.map(({ uid: who, entry }) =>
-            countGame(who, entry, rec.pub.playerIds.filter((p) => p !== who)),
+            countGame(
+              who,
+              entry,
+              rec.pub.playerIds.filter((p) => p !== who && !rec.pub.players[p]?.bot),
+            ),
           ),
         );
       } catch (e) {
@@ -207,6 +217,28 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
       // 「自己跳」模式會送來一跳一跳的路線
       const path = Array.isArray(body.path) ? (body.path as unknown[]).slice(0, 80).map((c) => int(c, 'path')) : null;
       const rec = await mutate(id, (r) => moveChecker(r, uid, from, to, now(), path));
+      return viewFor(rec, uid);
+    }
+
+    case 'settings': {
+      // 開房的人在朋友進來前改玩法
+      const id = normalizeRoomCode(body.gameId);
+      const rec = await mutate(id, (r) => updateSettings(r, uid, body.settings, now(), rng));
+      return viewFor(rec, uid);
+    }
+
+    case 'addBot': {
+      // 三人跳棋只來兩個人：補一台電腦開始
+      const id = normalizeRoomCode(body.gameId);
+      const rec = await mutate(id, (r) => addBot(r, uid, body.level, now(), rng));
+      return viewFor(rec, uid);
+    }
+
+    case 'botMove': {
+      // 輪到線上的電腦：房裡的真人瀏覽器來提醒，seq 對不上就不動
+      const id = normalizeRoomCode(body.gameId);
+      const seq = int(body.seq, 'seq');
+      const rec = await mutate(id, (r) => runBotTurn(r, uid, seq, now(), rng));
       return viewFor(rec, uid);
     }
 

@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { isRoomExpired, maxPlayers, opponentOf, type GameDoc, type GameView, type PrivateDoc, type Settings } from '@planehunt/shared';
+import {
+  BOT_LEVELS,
+  BOT_LEVEL_NAME,
+  isRoomExpired,
+  maxPlayers,
+  opponentOf,
+  type BotLevel,
+  type GameDoc,
+  type GameView,
+  type PrivateDoc,
+  type Settings,
+} from '@planehunt/shared';
 import { ShapePreview } from '../components/ShapePreview';
 import { ChatWidget } from '../components/Chat';
 import { FleetPreview } from '../components/Fleet';
@@ -17,6 +28,7 @@ import { CheckersBattle } from './CheckersGame';
 import { CHECKER_COLORS } from '../components/CheckersBoard';
 import { PegRow } from '../components/Pegs';
 import { MODE_NAME } from './Lobby';
+import { startEditRoom } from '../lib/editRoom';
 
 export type Act = (action: string, body?: object) => Promise<boolean>;
 
@@ -63,6 +75,19 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
       }
     },
     [backend, code, applyGame, toast],
+  );
+
+  /** 安靜版的 act：失敗不跳提示（例如另一位玩家已經先提醒電腦走了） */
+  const quietAct = useCallback(
+    async (action: string, body: object = {}) => {
+      try {
+        const v = await backend.call<GameView>(action, { gameId: code, ...body });
+        if (v?.game) applyGame(v.game);
+      } catch {
+        // ignore
+      }
+    },
+    [backend, code, applyGame],
   );
 
   const leave = async () => {
@@ -119,7 +144,7 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
     return (
       <>
         {reconnecting}
-        <Waiting game={game} uid={uid} backend={backend} onLeave={leave} />
+        <Waiting game={game} uid={uid} backend={backend} act={act} navigate={navigate} onLeave={leave} />
       </>
     );
   }
@@ -130,7 +155,7 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
       {reconnecting}
       {game.settings.mode === 'checkers' ? (
         // 跳棋也沒有準備階段：人到齊就開始
-        <CheckersBattle game={game} me={me} uid={uid} act={act} onLeave={leave} roomLabel={roomLabel} />
+        <CheckersBattle game={game} me={me} uid={uid} act={act} botAct={quietAct} onLeave={leave} roomLabel={roomLabel} />
       ) : game.settings.mode === 'range' ? (
         // 終極密碼沒有準備階段：兩個人到齊就開始
         <RangeBattle game={game} me={me} uid={uid} act={act} onLeave={leave} roomLabel={roomLabel} />
@@ -156,10 +181,34 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
   );
 }
 
-function Waiting({ game, uid, backend, onLeave }: { game: GameDoc; uid: string; backend: Backend; onLeave(): void }) {
+function Waiting({
+  game,
+  uid,
+  backend,
+  act,
+  navigate,
+  onLeave,
+}: {
+  game: GameDoc;
+  uid: string;
+  backend: Backend;
+  act: Act;
+  navigate(p: string): void;
+  onLeave(): void;
+}) {
   const toast = useToast();
   const link = inviteLink(game.id);
   const cap = maxPlayers(game.settings);
+  const isHost = game.hostId === uid;
+  const [botLevel, setBotLevel] = useState<BotLevel>('normal');
+  const [adding, setAdding] = useState(false);
+  // 三人跳棋已經有兩個真人：可以補一台電腦直接開始
+  const canAddBot = isHost && game.settings.mode === 'checkers' && cap === 3 && game.playerIds.length === 2;
+
+  const editSettings = () => {
+    startEditRoom(game.id);
+    navigate(`/new/${game.settings.mode}`);
+  };
   const [lanLink, setLanLink] = useState<string | null>(null);
 
   // 用 localhost 開的連結，手機點了會連到手機自己；改給一個用區網 IP 的連結
@@ -182,6 +231,11 @@ function Waiting({ game, uid, backend, onLeave }: { game: GameDoc; uid: string; 
         {prettyCode(game.id)}
       </p>
       <RuleSummary settings={game.settings} />
+      {isHost && (
+        <button type="button" className="btn btn--outline btn--small edit-room-btn" onClick={editSettings}>
+          調整遊戲和玩法
+        </button>
+      )}
       <div className="invite">
         <input className="invite-link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="邀請連結" />
         <button type="button" className="btn" onClick={() => copy(link)}>
@@ -221,6 +275,37 @@ function Waiting({ game, uid, backend, onLeave }: { game: GameDoc; uid: string; 
             );
           })}
         </ol>
+      )}
+      {canAddBot && (
+        <div className="add-bot">
+          <p>不想等第三位朋友？加一台電腦，2 個真人 + 1 台電腦直接開始。</p>
+          <div className="practice-row">
+            <fieldset className="segmented segmented--small">
+              <legend className="sr-only">電腦難度</legend>
+              {BOT_LEVELS.map((l) => (
+                <label key={l} className={botLevel === l ? 'is-on' : ''}>
+                  <input type="radio" name="room-bot-level" checked={botLevel === l} onChange={() => setBotLevel(l)} />
+                  {BOT_LEVEL_NAME[l]}
+                </label>
+              ))}
+            </fieldset>
+            <button
+              type="button"
+              className="btn"
+              disabled={adding}
+              onClick={async () => {
+                setAdding(true);
+                await act('addBot', { level: botLevel });
+                setAdding(false);
+              }}
+            >
+              加電腦開始
+            </button>
+          </div>
+        </div>
+      )}
+      {!isHost && game.settings.mode === 'checkers' && cap === 3 && game.playerIds.length === 2 && (
+        <p className="hint">開房的人也可以加一台電腦，三個人（含電腦）直接開始。</p>
       )}
       <p className="waiting-status">
         <span className="pulse" aria-hidden="true" />

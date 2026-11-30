@@ -150,6 +150,8 @@ export interface PlayerInfo {
   ready: boolean;
   left: boolean;
   wins: number;
+  /** 線上房間裡的電腦玩家（目前只有三人跳棋會加）：電腦的難度 */
+  bot?: 'easy' | 'normal' | 'hard';
 }
 
 export interface LastShot extends Cell {

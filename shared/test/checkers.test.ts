@@ -184,3 +184,62 @@ test('manual mode: the server checks every hop of a path the player clicked', as
   // 送來的路線頭尾要跟 from、to 一致
   assert.throws(() => moveChecker(rec, 'b', 0, 1, 4, [5, 6]), /格式不正確|不是你的/);
 });
+
+test('host can change the game while waiting; full rooms start right away', async () => {
+  const { updateSettings } = await import('../src/index.js');
+  let rec = createGameRecord({ id: 'ROOM55', uid: 'a', name: 'A', settings: normalizeSettings({ mode: 'plane' }), now: 1 });
+  rec = updateSettings(rec, 'a', { mode: 'ab', digits: 3 }, 2);
+  assert.equal(rec.pub.settings.mode, 'ab');
+  assert.equal(rec.pub.status, 'waiting');
+  // 三人跳棋來了兩個人，改成兩人跳棋 → 直接開始
+  rec = updateSettings(rec, 'a', { mode: 'checkers', players: 3 }, 3);
+  rec = joinGame(rec, 'b', 'B', 4);
+  assert.equal(rec.pub.status, 'waiting');
+  assert.throws(() => updateSettings(rec, 'b', { mode: 'checkers' }, 5), /開房的人/);
+  rec = updateSettings(rec, 'a', { mode: 'checkers', players: 2 }, 5, () => 0);
+  assert.equal(rec.pub.status, 'playing');
+  assert.throws(() => updateSettings(rec, 'a', { mode: 'ab' }, 6), /已經開始/);
+});
+
+test('two humans + one online computer: bot moves on request, no history for the bot', async () => {
+  const { addBot, runBotTurn, historyEntries, voteRematch: vote } = await import('../src/index.js');
+  let rec = createGameRecord({ id: 'ROOM66', uid: 'a', name: 'A', settings: normalizeSettings({ mode: 'checkers', players: 3, pieces: 6 }), now: 1 });
+  assert.throws(() => addBot(rec, 'a', 'hard', 2), /兩位真人/);
+  rec = joinGame(rec, 'b', 'B', 2);
+  assert.throws(() => addBot(rec, 'b', 'hard', 3), /開房的人/);
+  rec = addBot(rec, 'a', 'hard', 3, () => 0.99);
+  assert.equal(rec.pub.status, 'playing');
+  const bot = rec.pub.playerIds[2];
+  assert.equal(rec.pub.players[bot].bot, 'hard');
+  assert.equal(rec.pub.players[bot].name, '電腦（困難）');
+
+  // 一直下到結束：輪到電腦時由 a 提醒；seq 不對就不動
+  let guard = 0;
+  while (rec.pub.status === 'playing' && guard++ < 2000) {
+    const turn = rec.pub.turn!;
+    if (rec.pub.players[turn].bot) {
+      assert.equal(runBotTurn(rec, 'a', rec.pub.seq + 1, 9), rec, 'seq 對不上要什麼都不做');
+      const before = rec.pub.seq;
+      rec = runBotTurn(rec, 'a', rec.pub.seq, 9);
+      assert.equal(rec.pub.seq, before + 1);
+    } else {
+      const occ = pegOccupancy(rec.pub.playerIds.map((id) => rec.pub.pegs![id]));
+      const m = chooseCheckersMove(occ, rec.pub.pegs![turn], { superJump: false, seat: rec.pub.seats![turn], pieces: 6, level: 'normal' }, () => 0.5)!;
+      rec = moveChecker(rec, turn, m.from, m.to, 9);
+    }
+  }
+  assert.equal(rec.pub.status, 'finished');
+  const entries = historyEntries(rec);
+  assert.deepEqual(entries.map((e) => e.uid).sort(), ['a', 'b']);
+  assert.match(entries[0].entry.oppName, /電腦（困難）/);
+  // 再來一局：電腦自動同意，兩位真人都同意就開始
+  rec = vote(rec, 'a', 10);
+  assert.equal(rec.pub.status, 'finished');
+  rec = vote(rec, 'b', 11);
+  assert.equal(rec.pub.status, 'playing');
+  // 兩位真人都離開：房間關閉
+  rec = leaveGame(rec, 'a', 12);
+  assert.equal(rec.pub.status, 'playing');
+  rec = leaveGame(rec, 'b', 13);
+  assert.equal(rec.pub.status, 'closed');
+});

@@ -42,6 +42,7 @@ import {
 import {
   CHECKERS_PIECES,
   DEFAULT_CHECKERS,
+  chooseCheckersMove,
   checkPath,
   hasAnyMove,
   homeCells,
@@ -414,12 +415,94 @@ export function joinGame(input: GameRecord, uid: string, name: string, now: numb
   g.sunk[uid] = [];
   g.guesses[uid] = [];
   rec.priv[uid] = { planes: null, secret: null };
-  // 跳棋三人房：人還沒到齊就繼續等
-  if (g.playerIds.length >= maxPlayers(g.settings)) g.status = 'placing';
-  startRange(rec, rng);
-  startCheckers(rec, rng);
+  startIfFull(rec, rng);
   touch(rec, now);
   return rec;
+}
+
+/** 人到齊了就進入下一階段（跳棋三人房還沒到齊就繼續等） */
+function startIfFull(rec: GameRecord, rng: Rng) {
+  const g = rec.pub;
+  if (g.status !== 'waiting' || g.playerIds.length < maxPlayers(g.settings)) return;
+  g.status = 'placing';
+  startRange(rec, rng);
+  startCheckers(rec, rng);
+}
+
+/**
+ * 開房的人在還沒開始前改玩法或細項（朋友打開連結時看到的就是新的玩法）。
+ * 改完如果人數已經夠了（例如三人跳棋改成兩人），就直接開始。
+ */
+export function updateSettings(input: GameRecord, uid: string, raw: unknown, now: number, rng: Rng = Math.random): GameRecord {
+  const rec = clone(input);
+  const g = rec.pub;
+  requirePlayer(g, uid);
+  if (g.hostId !== uid) throw new GameError('NOT_HOST', '只有開房的人可以改玩法');
+  if (g.status !== 'waiting') throw new GameError('WRONG_PHASE', '遊戲已經開始了，不能再改玩法');
+  const settings = normalizeSettings(raw);
+  if (g.playerIds.length > maxPlayers(settings)) {
+    throw new GameError('BAD_REQUEST', `房裡已經有 ${g.playerIds.length} 個人，這個玩法最多 ${maxPlayers(settings)} 人`);
+  }
+  if (g.playerIds.some((id) => g.players[id].bot) && settings.mode !== 'checkers') {
+    throw new GameError('BAD_REQUEST', '房裡有電腦玩家，只能改跳棋的細項');
+  }
+  g.settings = settings;
+  startIfFull(rec, rng);
+  touch(rec, now);
+  return rec;
+}
+
+/** 線上房間裡的電腦玩家 id（真人的 id 不會用底線開頭） */
+export const ONLINE_BOT_ID = '_bot';
+export const isOnlineBot = (game: Pick<GameDoc, 'players'>, id: string | null | undefined) => !!id && !!game.players[id]?.bot;
+
+const BOT_LEVEL_LABEL = { easy: '簡單', normal: '普通', hard: '困難' } as const;
+
+/**
+ * 三人跳棋只來了兩個人：開房的人可以補一台電腦，三個人（兩真人＋電腦）直接開始。
+ */
+export function addBot(input: GameRecord, uid: string, level: unknown, now: number, rng: Rng = Math.random): GameRecord {
+  const rec = clone(input);
+  const g = rec.pub;
+  requirePlayer(g, uid);
+  if (g.hostId !== uid) throw new GameError('NOT_HOST', '只有開房的人可以加電腦');
+  if (g.status !== 'waiting') throw new GameError('WRONG_PHASE', '遊戲已經開始了');
+  if (g.settings.mode !== 'checkers' || g.settings.players !== 3) throw new GameError('BAD_REQUEST', '只有三人跳棋可以加電腦');
+  if (g.playerIds.length !== 2) throw new GameError('BAD_REQUEST', '要先有兩位真人玩家才能加電腦');
+  const lv = level === 'easy' || level === 'hard' ? level : 'normal';
+  g.playerIds.push(ONLINE_BOT_ID);
+  g.players[ONLINE_BOT_ID] = { name: `電腦（${BOT_LEVEL_LABEL[lv]}）`, ready: true, left: false, wins: 0, bot: lv };
+  g.shots[ONLINE_BOT_ID] = [];
+  g.found[ONLINE_BOT_ID] = 0;
+  g.sunk[ONLINE_BOT_ID] = [];
+  g.guesses[ONLINE_BOT_ID] = [];
+  rec.priv[ONLINE_BOT_ID] = { planes: null, secret: null };
+  startIfFull(rec, rng);
+  touch(rec, now);
+  return rec;
+}
+
+/**
+ * 輪到線上的電腦時，由房裡任何一位真人的瀏覽器提醒伺服器「該電腦走了」。
+ * seq 用來避免兩個人同時提醒、電腦走兩步：局面已經變了就什麼都不做。
+ */
+export function runBotTurn(input: GameRecord, uid: string, seq: number, now: number, rng: Rng = Math.random): GameRecord {
+  const g0 = input.pub;
+  requirePlayer(g0, uid);
+  if (g0.status !== 'playing' || g0.seq !== seq || !isOnlineBot(g0, g0.turn)) return input;
+  const bot = g0.turn!;
+  const settings = g0.settings;
+  if (settings.mode !== 'checkers') return input;
+  const occ = pegOccupancy(g0.playerIds.map((id) => g0.pegs?.[id] ?? []));
+  const last = [...(g0.moves ?? [])].reverse().find((m) => m.by === bot)?.path;
+  const m = chooseCheckersMove(
+    occ,
+    g0.pegs?.[bot] ?? [],
+    { ...settings, seat: g0.seats?.[bot] ?? 0, level: g0.players[bot].bot ?? 'normal', last },
+    rng,
+  );
+  if (!m) return input;
+  return moveChecker(input, bot, m.from, m.to, now);
 }
 
 /** 標記準備好；雙方都準備好就開始對戰 */
@@ -619,6 +702,8 @@ export function voteRematch(input: GameRecord, uid: string, now: number, rng: Rn
     throw new GameError('OPPONENT_LEFT', others.length > 1 ? '有玩家已經離開房間了' : '對手已經離開房間');
   }
   if (!g.rematch.includes(uid)) g.rematch.push(uid);
+  // 電腦一律同意再來一局
+  for (const id of g.playerIds) if (g.players[id].bot && !g.rematch.includes(id)) g.rematch.push(id);
 
   if (g.playerIds.every((id) => g.rematch.includes(id))) {
     // 開新的一局：保留雙方上一局的擺法當作預設，換另一個人先攻
@@ -696,20 +781,23 @@ function removeWaiting(g: GameDoc, uid: string) {
 function leaveCrowd(rec: GameRecord, uid: string, now: number): GameRecord {
   const g = rec.pub;
   const stay = g.playerIds.filter((id) => !g.players[id].left);
+  const humans = stay.filter((id) => !g.players[id].bot);
   if (g.status === 'waiting') {
     removeWaiting(g, uid);
     delete rec.priv[uid];
   } else if (g.status === 'placing' || g.status === 'playing') {
     if (g.pegs) delete g.pegs[uid];
-    if (stay.length <= 1) {
-      if (stay[0]) finish(rec, stay[0], 'forfeit');
-      else g.status = 'closed';
+    if (!humans.length) {
+      // 真人都走了：剩下電腦也不用下了
+      g.status = 'closed';
+    } else if (stay.length <= 1) {
+      finish(rec, stay[0], 'forfeit');
     } else if (g.turn === uid) {
       g.turn = nextPlayer(g, uid);
     }
   } else if (g.status === 'finished') {
     g.rematch = g.rematch.filter((id) => id !== uid);
-    if (!stay.length) g.status = 'closed';
+    if (!humans.length) g.status = 'closed';
   }
   touch(rec, now);
   return rec;

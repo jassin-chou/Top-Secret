@@ -5160,3 +5160,168 @@ button.medal-card:focus-visible {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* 設定標題旁邊的小說明連結（例如「超級跳是什麼？」） */
+.setting-legend-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.info-link {
+  border: none;
+  background: none;
+  padding: 2px 0;
+  font: inherit;
+  font-size: var(--step--1);
+  color: var(--ink);
+  text-decoration: underline dashed;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.info-link:hover,
+.info-link:focus-visible {
+  color: var(--red);
+}
+
+/* 超級跳說明彈窗 */
+.sj-intro {
+  margin: 0;
+  max-width: 38em;
+  line-height: 1.8;
+}
+
+.sj-intro b {
+  font-weight: inherit;
+  background: linear-gradient(transparent 55%, var(--hl) 55%);
+}
+
+.sj-demos {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+
+.sj-demo {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px 8px;
+  border: 1.5px solid var(--grid);
+  border-radius: 16px;
+  background: var(--paper-board);
+}
+
+.sj-demo figcaption {
+  font-size: var(--step--1);
+  line-height: 1.6;
+}
+
+.sj-lane {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.sj-hole {
+  fill: var(--grid-strong);
+}
+
+.sj-ghost {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.sj-trail {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-dasharray: 4 4;
+  opacity: 0.6;
+}
+
+.sj-trail.is-bad,
+.sj-count.is-bad path {
+  stroke: var(--red);
+}
+
+.sj-count path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.2;
+}
+
+.sj-count text {
+  fill: var(--muted);
+  font-size: 11px;
+  text-anchor: middle;
+}
+
+.sj-count.is-bad text {
+  fill: var(--red);
+}
+
+.sj-cross path {
+  stroke: var(--red);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.sj-notes {
+  margin: 0;
+  padding-left: 1.4em;
+  display: grid;
+  gap: 8px;
+  line-height: 1.7;
+  font-size: var(--step--1);
+}
+
+/* 等待頁：開房的人可以回去改玩法 */
+.edit-room-btn {
+  justify-self: start;
+}
+
+/* 選玩法／設定頁：正在幫房間換玩法 */
+.edit-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 14px 18px;
+  border: 1.5px dashed var(--ink);
+  border-radius: 16px;
+  background: var(--paper-board);
+}
+
+.edit-banner p {
+  margin: 0;
+  max-width: 42em;
+  line-height: 1.7;
+}
+
+.edit-banner b {
+  font-weight: inherit;
+  letter-spacing: 0.08em;
+  background: linear-gradient(transparent 55%, var(--hl) 55%);
+}
+
+/* 三人跳棋只來兩個人：補一台電腦 */
+.add-bot {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 16px 18px;
+  border: 1.5px solid var(--grid);
+  border-radius: 16px;
+  width: min(520px, 100%);
+}
+
+.add-bot p {
+  margin: 0;
+  line-height: 1.7;
+}

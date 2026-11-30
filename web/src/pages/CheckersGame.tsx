@@ -28,6 +28,8 @@ interface Props {
   me: PrivateDoc | null;
   uid: string;
   act: Act;
+  /** 不跳錯誤提示的動作（提醒伺服器讓電腦走） */
+  botAct(action: string, body?: object): Promise<unknown>;
   onLeave(): void;
   roomLabel: string;
 }
@@ -44,7 +46,7 @@ export function moveWords(path: number[]): string {
   return hops === 0 ? '走了一步' : hops === 1 ? '跳了一次' : `連跳 ${hops} 次`;
 }
 
-export function CheckersBattle({ game, uid, act, onLeave, roomLabel }: Props) {
+export function CheckersBattle({ game, uid, act, botAct, onLeave, roomLabel }: Props) {
   const settings = game.settings as CheckersSettings; // Room 只會在跳棋時用這個畫面
   const ids = game.playerIds;
   const playing = game.status === 'playing';
@@ -67,6 +69,20 @@ export function CheckersBattle({ game, uid, act, onLeave, roomLabel }: Props) {
   const mine = pegs[uid] ?? [];
   const movable = !myTurn ? [] : assist ? mine.filter((c) => legalMoves(occ, c, moveOpts).size > 0) : mine;
   const targets = assist && selected !== null && myTurn ? [...legalMoves(occ, selected, moveOpts).keys()] : [];
+  // 輪到房裡的電腦：等一下再請伺服器讓電腦走（兩位真人都會送，伺服器用 seq 擋掉重複的）
+  const botTurn = playing && !!game.turn && !!game.players[game.turn]?.bot;
+  useEffect(() => {
+    if (!botTurn) return;
+    const seq = game.seq;
+    const t = setTimeout(() => void botAct('botMove', { seq }), 800 + Math.random() * 500);
+    // 萬一第一次沒成功（網路不穩），過一陣子再提醒一次
+    const retry = setTimeout(() => void botAct('botMove', { seq }), 6000);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(retry);
+    };
+  }, [botTurn, game.seq, botAct]);
+
   // 換人或局面變了就取消選取
   useEffect(() => {
     setSelected(null);

@@ -23,7 +23,8 @@ const MUTE_KEY = 'planehunt.chatMute';
 
 /** 現在催對方合不合理：輪到對方、或我已經好了在等對方 */
 export function canPoke(game: GameDoc, uid: string): boolean {
-  const others = othersOf(game, uid).filter((id) => !game.players[id]?.left);
+  // 電腦不用戳
+  const others = othersOf(game, uid).filter((id) => !game.players[id]?.left && !game.players[id]?.bot);
   if (!others.length) return false;
   if (game.status === 'playing') return !!game.turn && others.includes(game.turn);
   if (game.status === 'placing') return !!game.players[uid]?.ready && others.some((id) => !game.players[id]?.ready);

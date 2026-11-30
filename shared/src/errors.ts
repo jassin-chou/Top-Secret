@@ -13,6 +13,7 @@ export type ErrorCode =
   | 'ALREADY_SHOT'
   | 'INVALID_PLACEMENT'
   | 'OPPONENT_LEFT'
+  | 'NOT_HOST'
   | 'INTERNAL';
 
 export class GameError extends Error {
@@ -29,6 +30,7 @@ export const HTTP_STATUS: Record<ErrorCode, number> = {
   INVALID_PLACEMENT: 400,
   UNAUTHENTICATED: 401,
   NOT_PLAYER: 403,
+  NOT_HOST: 403,
   NOT_FOUND: 404,
   ROOM_FULL: 409,
   ROOM_CLOSED: 409,

@@ -201,6 +201,7 @@ export function withoutDetail(entry: HistoryEntry): HistoryEntry {
 export function historyEntries(rec: GameRecord): Array<{ uid: string; entry: HistoryEntry }> {
   const out: Array<{ uid: string; entry: HistoryEntry }> = [];
   for (const uid of rec.pub.playerIds) {
+    if (rec.pub.players[uid]?.bot) continue; // 線上的電腦玩家沒有紀錄
     const entry = historyEntryFor(rec, uid, { vs: 'friend' });
     if (entry) out.push({ uid, entry });
   }
