@@ -5280,9 +5280,58 @@ button.medal-card:focus-visible {
   font-size: var(--step--1);
 }
 
-/* 等待頁：開房的人可以回去改玩法 */
-.edit-room-btn {
-  justify-self: start;
+/* 等待頁：這間房間玩的是什麼（開房的人可以直接換） */
+.room-rules {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  width: min(720px, 100%);
+  padding: 16px 20px 18px;
+  border: 1.5px solid var(--grid);
+  border-radius: 18px;
+}
+
+.room-rules.is-editable {
+  border: 2px solid var(--ink);
+  background: var(--paper-board);
+}
+
+.room-rules-label {
+  margin: 0;
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.room-rules-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.room-rules .hint {
+  margin: 0;
+}
+
+/* 改房間玩法時，設定頁上方的「換遊戲」切換列 */
+.mode-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.mode-switch-label {
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.mode-switch .chip-option {
+  font: inherit;
+}
+
+.mode-switch .chip-option:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
 }
 
 /* 選玩法／設定頁：正在幫房間換玩法 */

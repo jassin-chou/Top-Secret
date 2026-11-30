@@ -192,6 +192,29 @@ function EditBanner({ code, navigate }: { code: string; navigate(p: string): voi
   );
 }
 
+/** 改房間玩法時：設定頁上方直接切換遊戲，不用先按返回 */
+const ALL_MODES: GameMode[] = ['plane', 'ship', 'ab', 'range', 'color', 'checkers'];
+function ModeSwitch({ current, navigate }: { current: GameMode; navigate(p: string): void }) {
+  return (
+    <nav className="mode-switch" aria-label="換遊戲">
+      <span className="mode-switch-label">遊戲</span>
+      <div className="chips">
+        {ALL_MODES.map((m) => (
+          <button
+            key={m}
+            type="button"
+            className={`chip-option${m === current ? ' is-on' : ''}`}
+            aria-current={m === current ? 'page' : undefined}
+            onClick={() => m !== current && navigate(`/new/${m}`)}
+          >
+            {MODE_NAME[m]}
+          </button>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
 export function ModeStep({ navigate }: LobbyProps) {
   const { name } = useRequireName();
   const [help, setHelp] = useState<GameMode | null>(null);
@@ -352,6 +375,7 @@ export function SetupStep({ mode, backend, bootError, navigate }: LobbyProps & {
         navigate={navigate}
       />
       {editing && <EditBanner code={editing} navigate={navigate} />}
+      {editing && <ModeSwitch current={mode} navigate={navigate} />}
       {bootError && <p className="conn-warning">連不上遊戲伺服器，暫時只能跟電腦練習。</p>}
       <CreateRoom
         key={mode}

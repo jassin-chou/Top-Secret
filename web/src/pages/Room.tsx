@@ -205,9 +205,10 @@ function Waiting({
   // 三人跳棋已經有兩個真人：可以補一台電腦直接開始
   const canAddBot = isHost && game.settings.mode === 'checkers' && cap === 3 && game.playerIds.length === 2;
 
-  const editSettings = () => {
+  /** 換遊戲：回到選玩法；調整細項：直接到目前玩法的設定頁 */
+  const editSettings = (what: 'game' | 'details') => {
     startEditRoom(game.id);
-    navigate(`/new/${game.settings.mode}`);
+    navigate(what === 'game' ? '/new' : `/new/${game.settings.mode}`);
   };
   const [lanLink, setLanLink] = useState<string | null>(null);
 
@@ -230,12 +231,24 @@ function Waiting({
       <p className="room-code" aria-label={`房號 ${game.id.split('').join(' ')}`}>
         {prettyCode(game.id)}
       </p>
-      <RuleSummary settings={game.settings} />
-      {isHost && (
-        <button type="button" className="btn btn--outline btn--small edit-room-btn" onClick={editSettings}>
-          調整遊戲和玩法
-        </button>
-      )}
+      {/* 目前玩的遊戲：開房的人在朋友進來前可以直接換 */}
+      <section className={`room-rules${isHost ? ' is-editable' : ''}`} aria-label="這間房間的玩法">
+        <p className="room-rules-label">這間房間玩的是 {MODE_NAME[game.settings.mode]}</p>
+        <RuleSummary settings={game.settings} />
+        {isHost && (
+          <>
+            <div className="room-rules-actions">
+              <button type="button" className="btn btn--outline" onClick={() => editSettings('game')}>
+                換遊戲
+              </button>
+              <button type="button" className="btn btn--outline" onClick={() => editSettings('details')}>
+                調整細項
+              </button>
+            </div>
+            <p className="hint">朋友進來之前都可以換，房號和邀請連結不變，不用重傳。</p>
+          </>
+        )}
+      </section>
       <div className="invite">
         <input className="invite-link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="邀請連結" />
         <button type="button" className="btn" onClick={() => copy(link)}>

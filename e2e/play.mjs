@@ -1078,10 +1078,18 @@ try {
   await L1.getByRole('button', { name: '開房間' }).click();
   await L1.getByRole('button', { name: '複製邀請連結' }).waitFor();
   const lcode = L1.url().split('#/r/')[1];
-  await L1.getByRole('button', { name: '調整遊戲和玩法' }).click();
+  await L1.locator('.room-rules', { hasText: '這間房間玩的是 飛機版' }).waitFor();
+  await shot(L1, '40b-waiting-room-rules');
+  // 「調整細項」到目前玩法的設定頁；上方可以直接切換遊戲，不用按返回
+  await L1.getByRole('button', { name: '調整細項' }).click();
   await L1.locator('.edit-banner', { hasText: lcode }).waitFor();
   if (await L1.getByRole('button', { name: '跟電腦練習' }).count()) throw new Error('改房間時不該出現跟電腦練習');
-  await L1.getByRole('button', { name: '返回' }).click();
+  await L1.getByRole('navigation', { name: '換遊戲' }).getByRole('button', { name: '幾A幾B' }).click();
+  await L1.getByRole('heading', { name: '幾A幾B設定' }).waitFor();
+  await L1.locator('.edit-banner', { hasText: lcode }).waitFor();
+  // 「不改了」回房間；再按「換遊戲」到選玩法
+  await L1.getByRole('button', { name: '不改了，回房間' }).click();
+  await L1.getByRole('button', { name: '換遊戲' }).click();
   await L1.getByRole('heading', { name: '要換成哪一種？' }).waitFor();
   await L1.locator('.mode-big', { hasText: '跳棋' }).click();
   await L1.getByRole('radio', { name: /3 人/ }).check();
@@ -1101,7 +1109,7 @@ try {
   await L2.getByRole('button', { name: '加入房間' }).click();
   await L2.getByText('開房的人也可以加一台電腦').waitFor();
   if (await L2.getByRole('button', { name: '加電腦開始' }).count()) throw new Error('只有房主可以加電腦');
-  if (await L2.getByRole('button', { name: '調整遊戲和玩法' }).count()) throw new Error('只有房主可以改玩法');
+  if (await L2.getByRole('button', { name: '換遊戲' }).count()) throw new Error('只有房主可以改玩法');
   await L1.locator('.add-bot').waitFor();
   await shot(L1, '42-add-bot');
   await L1.locator('.add-bot').getByText('簡單').click();
