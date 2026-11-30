@@ -204,7 +204,9 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
       const id = normalizeRoomCode(body.gameId);
       const from = int(body.from, 'from');
       const to = int(body.to, 'to');
-      const rec = await mutate(id, (r) => moveChecker(r, uid, from, to, now()));
+      // 「自己跳」模式會送來一跳一跳的路線
+      const path = Array.isArray(body.path) ? (body.path as unknown[]).slice(0, 80).map((c) => int(c, 'path')) : null;
+      const rec = await mutate(id, (r) => moveChecker(r, uid, from, to, now(), path));
       return viewFor(rec, uid);
     }
 

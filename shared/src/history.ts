@@ -81,7 +81,7 @@ export interface HistoryEntry {
 export const HISTORY_LIMIT = 100;
 
 export function settingsSummary(s: Settings): string {
-  if (s.mode === 'checkers') return `${s.players} 人、每人 ${s.pieces} 顆${s.superJump ? '，超級跳' : ''}`;
+  if (s.mode === 'checkers') return `${s.players} 人、每人 ${s.pieces} 顆${s.superJump ? '，超級跳' : ''}${s.assist ? '' : '，自己跳'}`;
   if (s.mode === 'range') return `1～${s.max}`;
   if (s.mode === 'color') return `${s.pegs} 顆珠子、${s.colors} 種顏色${s.repeat ? '，顏色可重複' : ''}`;
   if (s.mode === 'ab') return `${s.digits} 位數${s.repeat ? '，數字可重複' : ''}`;

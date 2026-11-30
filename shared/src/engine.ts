@@ -42,6 +42,7 @@ import {
 import {
   CHECKERS_PIECES,
   DEFAULT_CHECKERS,
+  checkPath,
   hasAnyMove,
   homeCells,
   legalMoves,
@@ -94,7 +95,9 @@ export function normalizeSettings(input: unknown): Settings {
     if (!(CHECKERS_PIECES as readonly number[]).includes(pieces)) throw new GameError('BAD_REQUEST', '跳棋每人可以用 6 顆或 10 顆棋子');
     const superJump = s.superJump === undefined ? DEFAULT_CHECKERS.superJump : s.superJump;
     if (typeof superJump !== 'boolean') throw new GameError('BAD_REQUEST', '「超級跳」設定不正確');
-    return { mode: 'checkers', players, pieces, superJump };
+    const assist = s.assist === undefined ? DEFAULT_CHECKERS.assist : s.assist;
+    if (typeof assist !== 'boolean') throw new GameError('BAD_REQUEST', '「落點提示」設定不正確');
+    return { mode: 'checkers', players, pieces, superJump, assist };
   }
 
   if (mode === 'range') {
@@ -328,8 +331,18 @@ function nextPlayer(g: GameDoc, uid: string): string | null {
   return null;
 }
 
-/** 跳棋：走一顆棋子到 to（伺服器自己找出跳的路線） */
-export function moveChecker(input: GameRecord, uid: string, from: number, to: number, now: number): GameRecord {
+/**
+ * 跳棋：走一顆棋子到 to。
+ * 沒給 path 時伺服器自己找路線；「自己跳」模式會給玩家一跳一跳點出來的 path，要逐跳檢查。
+ */
+export function moveChecker(
+  input: GameRecord,
+  uid: string,
+  from: number,
+  to: number,
+  now: number,
+  given?: number[] | null,
+): GameRecord {
   const rec = clone(input);
   const g = rec.pub;
   requirePlayer(g, uid);
@@ -346,7 +359,15 @@ export function moveChecker(input: GameRecord, uid: string, from: number, to: nu
 
   const ids = g.playerIds;
   const occ = pegOccupancy(ids.map((id) => pegs[id] ?? []));
-  const path = legalMoves(occ, from, { superJump: settings.superJump, seat }).get(to);
+  let path: number[] | undefined;
+  if (given) {
+    if (!Array.isArray(given) || given[0] !== from || given[given.length - 1] !== to) throw new GameError('BAD_REQUEST', '走法格式不正確');
+    const err = checkPath(occ, given, { superJump: settings.superJump, seat });
+    if (err) throw new GameError('BAD_REQUEST', err);
+    path = [...given];
+  } else {
+    path = legalMoves(occ, from, { superJump: settings.superJump, seat }).get(to);
+  }
   if (!path) throw new GameError('BAD_REQUEST', '這顆棋子不能走到那裡');
 
   pegs[uid] = mine.map((c) => (c === from ? to : c)).sort((a, b) => a - b);

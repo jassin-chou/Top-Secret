@@ -1040,6 +1040,29 @@ try {
   await K5.locator('.banner--mine').waitFor({ timeout: 10000 });
   await shot(K5, '39-checkers-practice-mobile');
 
+  step('跳棋「自己找跳法」：不標落點，點錯會提示；一跳一跳點完按「停在這裡」');
+  const K6 = await newPage(false, 'K6');
+  await K6.goto(BASE);
+  await setNick(K6, '動腦');
+  await K6.goto(`${BASE}#/new/checkers`);
+  await K6.getByRole('radio', { name: /2 人/ }).check();
+  await K6.getByRole('radio', { name: /自己找跳法/ }).check();
+  await K6.getByText('自己找跳法。').waitFor();
+  await K6.getByRole('button', { name: '跟電腦練習' }).click();
+  await K6.locator('.banner--mine').waitFor({ timeout: 10000 });
+  const cell = (i) => K6.locator(`.ck-cell[data-cell="${i}"]`);
+  await cell(117).click(); // (-2,6) 後排的棋子
+  if (await K6.locator('.ck-cell.is-target').count()) throw new Error('自己跳模式不能標出落點');
+  await cell(79).click(); // 太遠，跳不到
+  await K6.locator('.toast', { hasText: '走不到那裡' }).waitFor();
+  await cell(106).click(); // 越過前排自己的棋子，跳到 (0,4)
+  await K6.getByRole('button', { name: '停在這裡' }).waitFor();
+  await K6.getByText('已經跳了 1 次').waitFor();
+  await shot(K6, '40-checkers-manual');
+  await K6.getByRole('button', { name: '停在這裡' }).click();
+  await K6.locator('.banner--theirs, .banner--mine').first().waitFor();
+  if ((await K6.locator('.ck-cell[data-cell="106"] .ck-peg').count()) !== 1) throw new Error('棋子要跳到 (0,4)');
+
   step('提示訊息會自動消失');
   await A.waitForTimeout(4600);
   if (await A.locator('.toast').count()) throw new Error('toast 沒有自動消失');

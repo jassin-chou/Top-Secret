@@ -32,7 +32,10 @@ const SITE = '絕對機密 Top Secret';
 /** 這局的設定，一句話說完 */
 export function inviteRules(g: GameDoc): string {
   const s = g.settings;
-  if (s.mode === 'checkers') return `${s.players} 人跳棋，每人 ${s.pieces} 顆棋子${s.superJump ? '（可以超級跳）' : ''}`;
+  if (s.mode === 'checkers') {
+    const extra = [s.superJump ? '可以超級跳' : '', s.assist ? '' : '自己找跳法'].filter(Boolean).join('、');
+    return `${s.players} 人跳棋，每人 ${s.pieces} 顆棋子${extra ? `（${extra}）` : ''}`;
+  }
   if (s.mode === 'range') return `密碼在 1～${s.max} 之間`;
   if (s.mode === 'color') return `${s.pegs} 顆珠子、${s.colors} 種顏色${s.repeat ? '（顏色可以重複）' : ''}`;
   if (s.mode === 'ab') return `${s.digits} 位數密碼${s.repeat ? '（數字可以重複）' : ''}`;

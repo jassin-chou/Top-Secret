@@ -10,6 +10,7 @@
  *   - 超級跳（選項）：中間那顆不一定要相鄰，只要它前後空出來的距離一樣，就能跳過去
  *   - 走一步跟跳不能混在同一回合；棋子不會被吃掉
  *   - 可以路過別人的角落，但不能停在那裡（只能停在中間、自己的起點或自己的終點）
+ *   - 落點提示（選項）：點棋子就標出能走到哪；關掉的話要自己一跳一跳點出來
  *
  * 勝利：先把全部棋子移進正對面的角落。如果終點已經被塞滿（有對手的棋子賴著不走），
  *       只要裡面至少有一顆是你的，也算你贏，避免有人故意佔位。
@@ -121,7 +122,7 @@ export function hexDistance(a: number, b: number): number {
 }
 
 export const CHECKERS_PIECES = [6, 10] as const;
-export const DEFAULT_CHECKERS: CheckersSettings = { mode: 'checkers', players: 2, pieces: 10, superJump: false };
+export const DEFAULT_CHECKERS: CheckersSettings = { mode: 'checkers', players: 2, pieces: 10, superJump: false, assist: true };
 
 /** 棋盤上目前的佔用情況：occ[cell] = 第幾位玩家 + 1，空的是 0 */
 export type Occupancy = Uint8Array;
@@ -167,10 +168,7 @@ export function legalMoves(
   const res = new Map<number, number[]>();
   const board = occ.slice();
   board[from] = 0; // 正在走的這顆不擋自己的路
-  const canStop = (cell: number) => {
-    const k = CORNER_OF[cell];
-    return k === -1 || k === opts.seat || k === targetCorner(opts.seat);
-  };
+  const canStop = (cell: number) => canStopAt(cell, opts.seat);
 
   for (let d = 0; d < 6; d++) {
     const n = NEIGHBOR[from][d];
@@ -316,4 +314,47 @@ export function cornerTriangle(k: number, pieces = 10): [number, number, number]
   let best: [number, number] = [base[0], base[1]];
   for (const a of base) for (const b of base) if (hexDistance(a, b) > hexDistance(best[0], best[1])) best = [a, b];
   return [tip, best[0], best[1]];
+}
+
+// ---------------------------------------------------------------------------
+// 「自己跳」模式：玩家一格一格點落點，伺服器逐跳檢查
+// ---------------------------------------------------------------------------
+
+/** 從 at 往外跳一次可以落在哪些洞（正在走的棋子原本的位置 from 算空的） */
+export function singleHops(occ: Occupancy, from: number, at: number, superJump: boolean): number[] {
+  const board = occ.slice();
+  board[from] = 0;
+  const out: number[] = [];
+  for (let d = 0; d < 6; d++) out.push(...hopsFrom(board, at, d, superJump));
+  return out;
+}
+
+/** 旁邊的空洞（走一步） */
+export function stepCells(occ: Occupancy, from: number): number[] {
+  return NEIGHBOR[from].filter((n) => n >= 0 && !occ[n]);
+}
+
+/** 這個洞能不能當作這一步的終點（不能停在別人的角落） */
+export function canStopAt(cell: number, seat: number): boolean {
+  const k = CORNER_OF[cell];
+  return k === -1 || k === seat || k === targetCorner(seat);
+}
+
+/**
+ * 檢查玩家自己點出來的路線：走一步，或一連串的跳（不能回到走過的洞），
+ * 最後要停在可以停的地方。沒問題回傳 null，否則回傳原因。
+ */
+export function checkPath(occ: Occupancy, path: number[], opts: { superJump: boolean; seat: number }): string | null {
+  if (path.length < 2 || path.some((c) => !Number.isInteger(c) || c < 0 || c >= CELLS.length)) return '走法格式不正確';
+  const from = path[0];
+  if (new Set(path).size !== path.length) return '連跳不能回到走過的洞';
+  if (path.length === 2 && stepCells(occ, from).includes(path[1])) {
+    return canStopAt(path[1], opts.seat) ? null : '不能停在別人的角落';
+  }
+  for (let i = 1; i < path.length; i++) {
+    if (!singleHops(occ, from, path[i - 1], opts.superJump).includes(path[i])) {
+      return path.length === 2 ? '這顆棋子不能走到那裡' : `第 ${i} 跳跳不過去`;
+    }
+  }
+  return canStopAt(path[path.length - 1], opts.seat) ? null : '不能停在別人的角落';
 }

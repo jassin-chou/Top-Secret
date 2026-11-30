@@ -111,6 +111,8 @@ export interface CheckersSettings {
   pieces: number;
   /** 超級跳：可以跳過不相鄰的棋子（前後空的距離要一樣） */
   superJump: boolean;
+  /** 落點提示：點棋子就標出能走到哪裡；false 是「自己跳」，要一跳一跳自己點 */
+  assist: boolean;
 }
 
 /** 跳棋的一步：path 是走過的洞（起點、每次落點…終點） */

@@ -156,3 +156,31 @@ test('checkers rematch: everyone agrees, next player starts', () => {
   assert.equal(rec.pub.firstTurn, ids[(ids.indexOf(first!) + 1) % 3]);
   assert.deepEqual(rec.pub.pegs?.a, homeCells(0, 6));
 });
+
+test('manual mode: the server checks every hop of a path the player clicked', async () => {
+  const { checkPath } = await import('../src/index.js');
+  const at = cellIndex;
+  const opts = { superJump: false, seat: 0 };
+  // 自己兩顆、別人一顆排成可以連跳的樣子
+  const occ = pegOccupancy([[at(0, 3), at(0, 2)], [at(1, 0)]]);
+  assert.equal(checkPath(occ, [at(0, 3), at(0, 1)], opts), null, '跳過自己的棋子');
+  assert.equal(checkPath(occ, [at(0, 3), at(0, 1), at(2, -1)], opts), null, '再跳過別人的棋子');
+  assert.equal(checkPath(occ, [at(0, 3), at(-1, 3)], opts), null, '走一步');
+  assert.match(checkPath(occ, [at(0, 3), at(0, 1), at(0, 0)], opts)!, /第 2 跳/);
+  assert.match(checkPath(occ, [at(0, 3), at(0, 1), at(0, 3)], opts)!, /回到走過/);
+  assert.ok(checkPath(occ, [at(0, 3), at(0, 0)], opts), '不能憑空跳兩格');
+
+  // 用 moveChecker 送整條路線
+  const settings = normalizeSettings({ mode: 'checkers', assist: false });
+  assert.equal((settings as { assist: boolean }).assist, false);
+  let rec = createGameRecord({ id: 'ROOM44', uid: 'a', name: 'A', settings, now: 1 });
+  rec = joinGame(rec, 'b', 'B', 2, () => 0);
+  const from = cellIndex(-1, 5);
+  const bad = () => moveChecker(rec, 'a', from, cellIndex(-1, 2), 3, [from, cellIndex(-1, 2)]);
+  assert.throws(bad, /不能走到那裡/);
+  // 第一排的棋子往前走一步
+  rec = moveChecker(rec, 'a', from, cellIndex(-1, 4), 3, [from, cellIndex(-1, 4)]);
+  assert.deepEqual(rec.pub.moves?.[0].path, [from, cellIndex(-1, 4)]);
+  // 送來的路線頭尾要跟 from、to 一致
+  assert.throws(() => moveChecker(rec, 'b', 0, 1, 4, [5, 6]), /格式不正確|不是你的/);
+});
