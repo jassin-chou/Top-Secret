@@ -45,6 +45,16 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
   const [me, setMe] = useState<PrivateDoc | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
   const [conn, setConn] = useState<ConnectionState>('online');
+  // 斷線超過 2 秒才提示：剛進房間時先顯示快取、馬上又跟伺服器對上，不用嚇人
+  const [showOffline, setShowOffline] = useState(false);
+  useEffect(() => {
+    if (conn !== 'reconnecting') {
+      setShowOffline(false);
+      return;
+    }
+    const t = setTimeout(() => setShowOffline(true), 2000);
+    return () => clearTimeout(t);
+  }, [conn]);
 
   const applyGame = useCallback((next: GameDoc) => {
     // 動作的回應與即時推播可能先後抵達，只接受較新的狀態
@@ -111,7 +121,7 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
   if (!game) return <p className="loading">讀取房間 {prettyCode(code)}…</p>;
 
   const isPlayer = game.playerIds.includes(uid);
-  const reconnecting = conn === 'reconnecting' && <p className="conn-warning">連線中斷，正在重新連線…</p>;
+  const reconnecting = showOffline && <p className="conn-warning">連線中斷，正在重新連線…</p>;
 
   if (!isPlayer) {
     if (game.status === 'waiting') return <JoinPrompt game={game} act={act} />;

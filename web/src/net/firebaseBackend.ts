@@ -129,8 +129,11 @@ export function createFirebaseBackend(apiBase: string): Backend {
     },
     watch(gameId, { onView, onFatal, onConnection }) {
       const uid = currentUser().uid;
+      // includeMetadataChanges：從快取讀到的畫面之後，伺服器確認「資料沒變」也會再通知一次，
+      // 不然回到房間時第一筆是快取（fromCache），會一直誤顯示「連線中斷」
       const stopGame = onSnapshot(
         doc(db, 'games', gameId),
+        { includeMetadataChanges: true },
         (snap) => {
           if (!snap.exists()) return onFatal('找不到這個房間，可能已經過期了');
           const { expireAt: _ignored, ...game } = snap.data();
