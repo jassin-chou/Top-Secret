@@ -239,12 +239,15 @@ export interface CheckersChoice {
 }
 
 /**
- * 電腦要走哪一步：
- *   - 困難：看「這一步往前多少」加上「走完之後下一步還能跳多遠」，留在終點的棋子不亂動
- *   - 普通：只看這一步，從最好的幾步裡隨便挑
- *   - 簡單：一半的時候隨便挑一步有往前的
- * 共同：優先帶動落後的棋子、不要把上一步原路走回去。
+ * 電腦要走哪一步。三種難度差在「看得多遠」和「會不會失誤」：
+ *   - 簡單：像剛學的人，只看得到走一步或跳一次，看不出連跳；常常隨便走一步（不會往回走）
+ *   - 普通：看得到最多 3 次的連跳；大多走不錯的步，但有時會走普通的步、漏看好機會
+ *   - 困難：看得到所有連跳，還會想「走完這步之後下一步能跳多遠」
+ * 共同：優先帶動落後的棋子、不要把上一步原路走回去、已經進終點的棋子不亂動；
+ *       快到終點時（大部分棋子都進去了）會專心收尾，不會一直在附近晃。
  */
+const BOT_SIGHT = { easy: 1, normal: 3, hard: Infinity } as const;
+
 export function chooseCheckersMove(
   occ: Occupancy,
   mine: number[],
@@ -252,13 +255,20 @@ export function chooseCheckersMove(
   rng: () => number = Math.random,
 ): CheckersChoice | null {
   const target = new Set(targetCells(opts.seat, opts.pieces));
+  const sight = BOT_SIGHT[opts.level];
   const all: CheckersChoice[] = [];
+  const seen: CheckersChoice[] = [];
   for (const from of mine) {
-    for (const [to, path] of legalMoves(occ, from, opts)) all.push({ from, to, path });
+    for (const [to, path] of legalMoves(occ, from, opts)) {
+      const m = { from, to, path };
+      all.push(m);
+      if (hopCount(path) <= sight) seen.push(m);
+    }
   }
   if (!all.length) return null;
+  // 看得到的步都不能走時（很少見），就從全部裡挑
+  const pool = seen.length ? seen : all;
 
-  const avg = mine.reduce((sum, c) => sum + progress(c, opts.seat), 0) / mine.length;
   const lastFrom = opts.last?.[0];
   const lastTo = opts.last?.[opts.last.length - 1];
 
@@ -271,7 +281,7 @@ export function chooseCheckersMove(
     return v;
   };
 
-  const scored = all.map((m) => {
+  const scored = pool.map((m) => {
     let v = base(m);
     if (m.from === lastTo && m.to === lastFrom) v -= 5;
     if (opts.level === 'hard') {
@@ -290,19 +300,32 @@ export function chooseCheckersMove(
     return { m, v };
   });
   scored.sort((a, b) => b.v - a.v);
+  const pick = (list: typeof scored) => list[Math.floor(rng() * list.length)].m;
+  const gain = (m: CheckersChoice) => progress(m.to, opts.seat) - progress(m.from, opts.seat);
 
-  if (opts.level === 'easy' && rng() < 0.5) {
-    // 簡單：一半的時候隨便挑一步「有往前」的（看不出哪步最好）
-    const ok = scored.filter((s) => progress(s.m.to, opts.seat) > progress(s.m.from, opts.seat));
-    if (ok.length) return ok[Math.floor(rng() * ok.length)].m;
+  // 收尾：大部分棋子都進終點了，就專心把剩下的帶進去
+  const home = mine.filter((c) => target.has(c)).length;
+  const closing = home >= Math.ceil(mine.length * 0.7);
+
+  if (!closing && opts.level === 'easy') {
+    // 簡單：快一半的時候隨便挑一步往前的（不一定是好步），其他時候從還不錯的步裡挑。
+    // 隨便走也一定往前，才不會一直在原地橫著晃、下不完
+    if (rng() < 0.45) {
+      const casual = scored.filter((s) => gain(s.m) > 0 && !(target.has(s.m.from) && !target.has(s.m.to)));
+      if (casual.length) return pick(casual);
+    }
+    return pick(scored.filter((s) => s.v >= scored[0].v - 1.5).slice(0, 6));
   }
-  if (opts.level === 'normal') {
-    const top = scored.filter((s) => s.v >= scored[0].v - 0.6).slice(0, 3);
-    return top[Math.floor(rng() * top.length)].m;
+  if (!closing && opts.level === 'normal') {
+    // 普通：兩成的時候走一步普通的往前步，其他時候從比較好的幾步裡挑
+    if (rng() < 0.2) {
+      const fwd = scored.filter((s) => gain(s.m) > 0);
+      if (fwd.length) return pick(fwd);
+    }
+    return pick(scored.filter((s) => s.v >= scored[0].v - 1).slice(0, 4));
   }
-  // 一樣好的步隨便挑一個，免得每局都一模一樣
-  const ties = scored.filter((s) => s.v >= scored[0].v - 1e-9);
-  return ties[Math.floor(rng() * ties.length)].m;
+  // 困難（或收尾時）：選最好的；一樣好的隨便挑一個，免得每局都一模一樣
+  return pick(scored.filter((s) => s.v >= scored[0].v - 1e-9));
 }
 
 /** 起點／終點區的三角形三個頂點（畫棋盤底色用）：尖端、底邊兩端 */
