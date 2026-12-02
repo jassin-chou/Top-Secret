@@ -31,6 +31,7 @@ import { ColorGuessTable } from './ColorGame';
 import { RangeTrack } from './RangeGame';
 import { PegRow } from '../components/Pegs';
 import { CHECKER_COLORS, CheckersBoard } from '../components/CheckersBoard';
+import { PEG_PALETTE, pegColor } from '@planehunt/shared';
 import { homeCount, moveWords } from './CheckersGame';
 
 interface Props {
@@ -164,6 +165,8 @@ function CheckersReplay({ detail, settings }: { detail: CheckersDetail; settings
     if (at >= 0) list[at] = m.path[m.path.length - 1];
   }
   const current = step > 0 ? detail.moves[step - 1] : null;
+  // 每個人選的棋子顏色；舊紀錄沒記，照順序用預設色
+  const colorOf = (i: number) => pegColor(detail.players[i]?.color)?.hex ?? PEG_PALETTE[i]?.hex ?? CHECKER_COLORS[0];
   const meSeat = detail.players.find((p) => p.me)?.seat ?? 0;
   const caption = current ? `${nameOf(current.p)}${moveWords(current.path)}` : '開局：大家都在自己的角落';
 
@@ -208,17 +211,17 @@ function CheckersReplay({ detail, settings }: { detail: CheckersDetail; settings
       </p>
       <div className="ck-replay">
         <CheckersBoard
-          players={detail.players.map((p, i) => ({ seat: p.seat, color: i, cells: cells[i] }))}
+          players={detail.players.map((p, i) => ({ seat: p.seat, color: colorOf(i), cells: cells[i] }))}
           viewSeat={meSeat}
           pieces={settings.pieces}
           lastPath={current?.path ?? null}
-          lastColor={current?.p ?? 0}
+          lastColor={colorOf(current?.p ?? 0)}
           label={`第 ${step} 步的棋盤`}
         />
         <ol className="ck-players">
           {detail.players.map((p, i) => (
             <li key={i}>
-              <span className="ck-dot" style={{ background: CHECKER_COLORS[i] }} aria-hidden="true" />
+              <span className="ck-dot" style={{ background: colorOf(i) }} aria-hidden="true" />
               <span className="ck-player-name">
                 {p.name}
                 {p.me && <span className="lb-you">你</span>}

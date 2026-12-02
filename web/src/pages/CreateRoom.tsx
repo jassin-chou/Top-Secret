@@ -42,6 +42,7 @@ import { ShapeEditor } from '../components/ShapeEditor';
 import { FleetPreview, ShipIcon } from '../components/Fleet';
 import { Peg } from '../components/Pegs';
 import { SuperJumpHelp } from '../components/SuperJumpHelp';
+import { PegColorPicker, preferredPegColor, savePegColor } from '../components/PegColorPicker';
 
 const SETTINGS_KEY = 'planehunt.lastSettings';
 
@@ -167,6 +168,8 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
   const [ckSuper, setCkSuper] = useState(saved.ckSuper);
   const [ckAssist, setCkAssist] = useState(saved.ckAssist);
   const [superHelp, setSuperHelp] = useState(false);
+  // 自己的棋子顏色：記在這台裝置上，進房間後自動換成它
+  const [pegPref, setPegPref] = useState(() => preferredPegColor() ?? 'ink');
   // 珠璣妙算
   const [pegs, setPegs] = useState(saved.pegs);
   const [colors, setColors] = useState(saved.colors);
@@ -355,6 +358,18 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
                 超級跳：隔著空位也能跳，前後距離一樣就行
               </label>
             </div>
+          </fieldset>
+          <fieldset className="setting">
+            <legend>你的棋子顏色</legend>
+            <PegColorPicker
+              value={pegPref}
+              onPick={(k) => {
+                setPegPref(k);
+                savePegColor(k);
+              }}
+              label="你的棋子顏色"
+            />
+            <p className="hint">開始前都可以換（等人的時候也行），開始後就固定了。跟別人撞色時，晚進來的人要換一個。會記在這台裝置上。</p>
           </fieldset>
           <fieldset className="setting">
             <legend>落點提示</legend>

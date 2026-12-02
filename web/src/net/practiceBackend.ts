@@ -239,7 +239,7 @@ export function createPracticeBackend(): Backend {
           const name = typeof body.name === 'string' && body.name.trim() ? normalizeName(body.name) : '你';
           let id = generateRoomCode();
           while (load(id)) id = generateRoomCode();
-          let rec = createGameRecord({ id, uid: PRACTICE_ME, name, settings, now });
+          let rec = createGameRecord({ id, uid: PRACTICE_ME, name, settings, now, color: body.color });
           if (settings.mode === 'checkers' && settings.players === 3) {
             // 三人跳棋：兩台電腦
             rec = joinGame(rec, BOT, `電腦 A（${BOT_LEVEL_NAME[level]}）`, now);

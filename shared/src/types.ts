@@ -206,6 +206,8 @@ export interface GameDoc {
   pegs?: Record<string, number[]> | null;
   /** 跳棋：這局走過的每一步 */
   moves?: CheckersMove[] | null;
+  /** 跳棋：每位玩家選的棋子顏色（PEG_PALETTE 的 key）；沒選過的照加入順序給預設色 */
+  colors?: Record<string, string> | null;
   rematch: string[];
   round: number;
   seq: number;

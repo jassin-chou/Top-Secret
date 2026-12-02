@@ -3,17 +3,16 @@
  * 自己的角落永遠轉到畫面下方；可以點自己的棋子、再點亮起來的洞走過去。
  */
 import { useMemo } from 'react';
-import { CELLS, cellXY, cornerTriangle, seatRotation, targetCorner } from '@planehunt/shared';
+import { CELLS, PEG_PALETTE, cellXY, cornerTriangle, seatRotation, targetCorner } from '@planehunt/shared';
 
-/** 依加入順序的棋子顏色：筆跡藍、印章紅、打中綠 */
-export const CHECKER_COLORS = ['#223f94', '#cf2338', '#1d8a4e'];
-export const CHECKER_COLOR_NAMES = ['藍', '紅', '綠'];
+/** 沒選顏色時的預設：筆跡藍、印章紅、打中綠（示意圖也用這三個） */
+export const CHECKER_COLORS = PEG_PALETTE.slice(0, 3).map((c) => c.hex);
 
 export interface BoardPlayer {
   seat: number;
   cells: number[];
-  /** 顏色索引（CHECKER_COLORS） */
-  color: number;
+  /** 棋子顏色（色碼） */
+  color: string;
   /** 離開的人棋子已經收走，終點也不用標 */
   left?: boolean;
 }
@@ -28,8 +27,8 @@ interface Props {
   /** 選了棋子之後可以走到的洞 */
   targets?: number[];
   lastPath?: number[] | null;
-  /** 最後一步是誰走的（顏色） */
-  lastColor?: number;
+  /** 最後一步那顆棋子的顏色（色碼） */
+  lastColor?: string;
   onCell?(cell: number): void;
   label: string;
   /** 示意圖用：小一點、不能點 */
@@ -50,7 +49,7 @@ export function CheckersBoard({
   selected = null,
   targets = [],
   lastPath = null,
-  lastColor = 0,
+  lastColor = CHECKER_COLORS[0],
   onCell,
   label,
   small = false,
@@ -58,7 +57,7 @@ export function CheckersBoard({
   openClick = false,
 }: Props) {
   const owner = useMemo(() => {
-    const m = new Map<number, number>();
+    const m = new Map<number, string>();
     players.forEach((p) => p.cells.forEach((c) => m.set(c, p.color)));
     return m;
   }, [players]);
@@ -93,10 +92,10 @@ export function CheckersBoard({
         {players.map((p) => (
           <g key={`zone-${p.seat}`}>
             {!p.left && (
-              <polygon points={tri(p.seat)} className="ck-zone" style={{ fill: CHECKER_COLORS[p.color] }} />
+              <polygon points={tri(p.seat)} className="ck-zone" style={{ fill: p.color }} />
             )}
             {!p.left && (
-              <polygon points={tri(targetCorner(p.seat))} className="ck-goal" style={{ stroke: CHECKER_COLORS[p.color] }} />
+              <polygon points={tri(targetCorner(p.seat))} className="ck-goal" style={{ stroke: p.color }} />
             )}
           </g>
         ))}
@@ -106,11 +105,11 @@ export function CheckersBoard({
             key={lastPath.join('-')}
             className="ck-trail"
             points={lastPath.map((c) => `${xy(c).x},${xy(c).y}`).join(' ')}
-            style={{ stroke: CHECKER_COLORS[lastColor] }}
+            style={{ stroke: lastColor }}
           />
         )}
         {lastPath && (
-          <circle className="ck-from" cx={xy(lastPath[0]).x} cy={xy(lastPath[0]).y} r={R_PEG * 0.72} style={{ stroke: CHECKER_COLORS[lastColor] }} />
+          <circle className="ck-from" cx={xy(lastPath[0]).x} cy={xy(lastPath[0]).y} r={R_PEG * 0.72} style={{ stroke: lastColor }} />
         )}
 
         {CELLS.map((_, c) => {
@@ -150,7 +149,7 @@ export function CheckersBoard({
                   cy={y}
                   r={R_PEG}
                   className={`ck-peg${c === landing ? ' is-landed' : ''}`}
-                  style={{ fill: CHECKER_COLORS[who] }}
+                  style={{ fill: who }}
                 />
               )}
             </g>

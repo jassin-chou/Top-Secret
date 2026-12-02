@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   BOT_LEVELS,
+  checkerColorOf,
   BOT_LEVEL_NAME,
   isRoomExpired,
   maxPlayers,
@@ -25,11 +26,47 @@ import { CodeBattle, CodeSetup } from './CodeGame';
 import { ColorBattle, ColorSetup } from './ColorGame';
 import { RangeBattle } from './RangeGame';
 import { CheckersBattle } from './CheckersGame';
-import { CHECKER_COLORS } from '../components/CheckersBoard';
 import { PegRow } from '../components/Pegs';
 import { MODE_NAME } from './Lobby';
 import { startEditRoom } from '../lib/editRoom';
 import { InviteFriends } from '../components/Invites';
+import { PegColorPicker, preferredPegColor, savePegColor } from '../components/PegColorPicker';
+
+/** 跳棋：別的真人在用的顏色（key → 名字）。電腦用的不算，選了會跟電腦交換。 */
+function takenPegColors(game: GameDoc, me: string | null): Record<string, string> {
+  const taken: Record<string, string> = {};
+  if (game.settings.mode !== 'checkers') return taken;
+  for (const id of game.playerIds) {
+    if (id === me || game.players[id]?.bot) continue;
+    taken[checkerColorOf(game, id).key] = game.players[id]?.name ?? '對手';
+  }
+  return taken;
+}
+
+/** 等人的時候換棋子顏色；開始之後就固定了 */
+function WaitingPegColor({ game, uid, act }: { game: GameDoc; uid: string; act: Act }) {
+  const mine = checkerColorOf(game, uid);
+  const [busy, setBusy] = useState(false);
+  return (
+    <fieldset className="setting waiting-color">
+      <legend>你的棋子顏色</legend>
+      <PegColorPicker
+        value={mine.key}
+        taken={takenPegColors(game, uid)}
+        disabled={busy}
+        label="你的棋子顏色"
+        onPick={async (key) => {
+          savePegColor(key);
+          if (key === mine.key) return;
+          setBusy(true);
+          await act('pegColor', { color: key });
+          setBusy(false);
+        }}
+      />
+      <p className="hint">開始前都可以換，開始後就固定了。打斜線的是別人在用的顏色。</p>
+    </fieldset>
+  );
+}
 
 export type Act = (action: string, body?: object) => Promise<boolean>;
 
@@ -288,7 +325,7 @@ function Waiting({
             const id = game.playerIds[i];
             return (
               <li key={i} className={id ? 'is-filled' : ''}>
-                <span className="ck-dot" style={{ background: id ? CHECKER_COLORS[i] : undefined }} aria-hidden="true" />
+                <span className="ck-dot" style={{ background: id ? checkerColorOf(game, id).hex : undefined }} aria-hidden="true" />
                 {id ? (
                   <>
                     {game.players[id]?.name}
@@ -302,6 +339,7 @@ function Waiting({
           })}
         </ol>
       )}
+      {game.settings.mode === 'checkers' && <WaitingPegColor game={game} uid={uid} act={act} />}
       {canAddBot && (
         <div className="add-bot">
           <p>不想等第三位朋友？加一台電腦，2 個真人 + 1 台電腦直接開始。</p>
@@ -354,6 +392,14 @@ function JoinPrompt({ game, act }: { game: GameDoc; act: Act }) {
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const host = game.players[game.hostId]?.name ?? '朋友';
+  const checkers = game.settings.mode === 'checkers';
+  const taken = takenPegColors(game, null);
+  const [color, setColor] = useState(() => {
+    const pref = preferredPegColor();
+    if (pref && !taken[pref]) return pref;
+    // 沒選過或撞色：用加入後預設會拿到的那個顏色
+    return checkerColorOf({ ...game, playerIds: [...game.playerIds, '_joining'] }, '_joining').key;
+  });
   if (isRoomExpired(game, Date.now())) {
     return (
       <div className="join-prompt">
@@ -371,7 +417,8 @@ function JoinPrompt({ game, act }: { game: GameDoc; act: Act }) {
     if (!n) return toast('先取個暱稱，對手才知道你是誰');
     if (!saved) saveNickname(n);
     setBusy(true);
-    await act('join', { name: n });
+    if (checkers) savePegColor(color);
+    await act('join', checkers ? { name: n, color } : { name: n });
     setBusy(false);
   };
   return (
@@ -380,6 +427,13 @@ function JoinPrompt({ game, act }: { game: GameDoc; act: Act }) {
         {host}找你來玩{game.settings.mode === 'plane' ? '尋機頭' : MODE_NAME[game.settings.mode]}
       </h1>
       <RuleSummary settings={game.settings} />
+      {checkers && (
+        <fieldset className="setting join-color">
+          <legend>選你的棋子顏色</legend>
+          <PegColorPicker value={color} taken={taken} onPick={setColor} label="選你的棋子顏色" />
+          <p className="hint">開始後就不能換了。打斜線的是別人在用的顏色。</p>
+        </fieldset>
+      )}
       {saved ? (
         <p className="join-as">
           你會用這個暱稱加入 <NicknameChip />

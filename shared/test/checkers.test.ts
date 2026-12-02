@@ -243,3 +243,47 @@ test('two humans + one online computer: bot moves on request, no history for the
   rec = leaveGame(rec, 'b', 13);
   assert.equal(rec.pub.status, 'closed');
 });
+
+test('peg colors: pick on create / join / while waiting, locked once the game starts', async () => {
+  const { setPegColor, checkerColorOf, addBot, PEG_PALETTE } = await import('../src/index.js');
+  assert.ok(PEG_PALETTE.length >= 20);
+  assert.equal(new Set(PEG_PALETTE.map((c) => c.hex)).size, PEG_PALETTE.length, '顏色不能重複');
+  const settings = normalizeSettings({ mode: 'checkers', players: 3 });
+
+  // 沒選：照加入順序給預設色
+  let plain = createGameRecord({ id: 'ROOM76', uid: 'a', name: 'A', settings, now: 1 });
+  plain = joinGame(plain, 'b', 'B', 2);
+  assert.deepEqual([checkerColorOf(plain.pub, 'a').key, checkerColorOf(plain.pub, 'b').key], ['ink', 'red']);
+
+  // 開房、加入時就帶著顏色；撞色的話晚來的拿預設色
+  let rec = createGameRecord({ id: 'ROOM77', uid: 'a', name: 'A', settings, now: 1, color: 'red' });
+  assert.equal(checkerColorOf(rec.pub, 'a').key, 'red');
+  rec = joinGame(rec, 'b', 'B', 2, Math.random, 'red');
+  assert.equal(checkerColorOf(rec.pub, 'b').key, 'ink', '撞色：拿沒人用的預設色');
+  assert.equal(checkerColorOf(rec.pub, 'a').key, 'red');
+
+  // 等人的時候可以換；別人在用的不行
+  rec = setPegColor(rec, 'b', 'mint', 3);
+  assert.equal(checkerColorOf(rec.pub, 'b').key, 'mint');
+  assert.equal(checkerColorOf(rec.pub, 'a').key, 'red', '別人換色不會影響我');
+  assert.throws(() => setPegColor(rec, 'a', 'mint', 4), /B 已經用了薄荷色/);
+  assert.throws(() => setPegColor(rec, 'a', 'rainbow', 4), /沒有這個顏色/);
+
+  // 不是跳棋：帶顏色也不理
+  const ab = createGameRecord({ id: 'ROOM78', uid: 'a', name: 'A', settings: normalizeSettings({ mode: 'ab' }), now: 1, color: 'red' });
+  assert.equal(ab.pub.colors, undefined);
+
+  // 加電腦開始：電腦拿沒人用的顏色；開始之後誰都不能換
+  rec = addBot(rec, 'a', 'easy', 5);
+  assert.equal(rec.pub.status, 'playing');
+  const bot = rec.pub.playerIds[2];
+  const botColor = checkerColorOf(rec.pub, bot).key;
+  assert.ok(!['red', 'mint'].includes(botColor));
+  assert.throws(() => setPegColor(rec, 'a', 'lime', 6), /開始之後就不能換顏色了/);
+  assert.throws(() => setPegColor(rec, 'a', botColor, 6), /開始之後就不能換顏色了/);
+
+  // 對戰紀錄記著每個人的顏色
+  const done = { ...rec, pub: { ...rec.pub, status: 'finished' as const, winner: 'a', endReason: 'cleared' as const } };
+  const entry = historyEntryFor(done, 'a', { vs: 'friend' })!;
+  assert.deepEqual(entry.detail?.checkers?.players.map((p) => p.color), ['red', 'mint', botColor]);
+});

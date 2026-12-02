@@ -20,6 +20,7 @@ import { ShapePreview } from '../components/ShapePreview';
 import { ShipIcon } from '../components/Fleet';
 import { CreateRoom } from './CreateRoom';
 import { PegRow } from '../components/Pegs';
+import { preferredPegColor } from '../components/PegColorPicker';
 
 interface LobbyProps {
   backend: Backend | null;
@@ -351,6 +352,9 @@ export function SetupStep({ mode, backend, bootError, navigate }: LobbyProps & {
     setBusy(true);
     try {
       await backend.call<GameView>('settings', { gameId: editing, settings });
+      // 改成跳棋：順便套用設定頁選的棋子顏色（撞色就照預設，不擋）
+      const color = preferredPegColor();
+      if (settings.mode === 'checkers' && color) await backend.call('pegColor', { gameId: editing, color }).catch(() => {});
       stopEditRoom();
       toast('房間的玩法已經更新了');
       navigate(`/r/${editing}`);
@@ -368,7 +372,7 @@ export function SetupStep({ mode, backend, bootError, navigate }: LobbyProps & {
     }
     setBusy(true);
     try {
-      const v = await backend.call<GameView>('create', { name, settings });
+      const v = await backend.call<GameView>('create', { name, settings, color: preferredPegColor() });
       // 從好友頁按「挑戰」來的：開好房間就自動邀請他
       const target = challengeTarget();
       if (target) {
@@ -391,7 +395,7 @@ export function SetupStep({ mode, backend, bootError, navigate }: LobbyProps & {
   // 跟電腦練習完全在瀏覽器裡執行，不需要伺服器
   const practice = async (settings: Settings, level: BotLevel, name: string) => {
     try {
-      const v = await practiceBackend().call<GameView>('create', { name, settings, level });
+      const v = await practiceBackend().call<GameView>('create', { name, settings, level, color: preferredPegColor() });
       navigate(`/p/${v.game.id}`);
     } catch (e) {
       toast((e as Error).message);
@@ -455,7 +459,8 @@ export function JoinStep({ backend, bootError, navigate }: LobbyProps) {
     }
     setBusy(true);
     try {
-      await backend.call('join', { gameId: c, name });
+      // 不知道房間玩什麼：先帶著這台裝置記得的棋子顏色，不是跳棋就不會用到
+      await backend.call('join', { gameId: c, name, color: preferredPegColor() });
       navigate(`/r/${c}`);
     } catch (err) {
       toast((err as Error).message);

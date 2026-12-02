@@ -43,6 +43,8 @@ import {
   CHECKERS_PIECES,
   DEFAULT_CHECKERS,
   chooseCheckersMove,
+  checkerColorOf,
+  pegColor,
   checkPath,
   hasAnyMove,
   homeCells,
@@ -207,8 +209,17 @@ function touch(rec: GameRecord, now: number) {
   rec.pub.updatedAt = now;
 }
 
-export function createGameRecord(opts: { id: string; uid: string; name: string; settings: Settings; now: number }): GameRecord {
+export function createGameRecord(opts: {
+  id: string;
+  uid: string;
+  name: string;
+  settings: Settings;
+  now: number;
+  /** 跳棋：開房的人選的棋子顏色 */
+  color?: unknown;
+}): GameRecord {
   const { id, uid, name, settings, now } = opts;
+  const color = settings.mode === 'checkers' ? pegColor(typeof opts.color === 'string' ? opts.color : null) : null;
   return {
     pub: {
       id,
@@ -235,11 +246,19 @@ export function createGameRecord(opts: { id: string; uid: string; name: string; 
       seq: 0,
       last: null,
       chat: [],
+      ...(color ? { colors: { [uid]: color.key } } : {}),
       createdAt: now,
       updatedAt: now,
     },
     priv: { [uid]: { planes: null, secret: null } },
   };
+}
+
+/** 把每個人現在看到的棋子顏色固定下來（之後有人換色、離開，別人的預設色才不會跟著跳） */
+function freezeColors(g: GameDoc): Record<string, string> {
+  const colors: Record<string, string> = {};
+  for (const id of g.playerIds) colors[id] = checkerColorOf(g, id).key;
+  return colors;
 }
 
 /**
@@ -316,6 +335,8 @@ function startCheckers(rec: GameRecord, rng: Rng) {
     g.players[id].ready = true;
   });
   g.moves = [];
+  // 開始了：每個人的顏色固定下來
+  g.colors = freezeColors(g);
   g.status = 'playing';
   if (!g.firstTurn) g.firstTurn = g.playerIds[Math.floor(rng() * g.playerIds.length)];
   g.turn = g.firstTurn;
@@ -398,7 +419,15 @@ export function privateIds(game: Pick<GameDoc, 'playerIds' | 'settings'>): strin
   return game.settings.mode === 'range' ? [...game.playerIds, HOUSE_ID] : game.playerIds;
 }
 
-export function joinGame(input: GameRecord, uid: string, name: string, now: number, rng: Rng = Math.random): GameRecord {
+export function joinGame(
+  input: GameRecord,
+  uid: string,
+  name: string,
+  now: number,
+  rng: Rng = Math.random,
+  /** 跳棋：想用的棋子顏色；別人已經用了就照預設給 */
+  color?: unknown,
+): GameRecord {
   const rec = clone(input);
   const g = rec.pub;
   if (g.playerIds.includes(uid)) {
@@ -415,6 +444,13 @@ export function joinGame(input: GameRecord, uid: string, name: string, now: numb
   g.sunk[uid] = [];
   g.guesses[uid] = [];
   rec.priv[uid] = { planes: null, secret: null };
+  if (g.settings.mode === 'checkers') {
+    const want = pegColor(typeof color === 'string' ? color : null);
+    const others = g.playerIds.filter((id) => id !== uid);
+    const colors = freezeColors({ ...g, playerIds: others });
+    if (want && !Object.values(colors).includes(want.key)) colors[uid] = want.key;
+    g.colors = colors;
+  }
   startIfFull(rec, rng);
   touch(rec, now);
   return rec;
@@ -451,6 +487,35 @@ export function updateSettings(input: GameRecord, uid: string, raw: unknown, now
   touch(rec, now);
   return rec;
 }
+
+/**
+ * 換跳棋的棋子顏色：只能在開始前（等人的時候）換，開始之後就固定了。
+ * 別的真人已經用了就不行；被電腦用了，就跟電腦交換。
+ */
+export function setPegColor(input: GameRecord, uid: string, color: unknown, now: number): GameRecord {
+  const rec = clone(input);
+  const g = rec.pub;
+  requirePlayer(g, uid);
+  if (g.settings.mode !== 'checkers') throw new GameError('BAD_REQUEST', '只有跳棋可以選棋子顏色');
+  if (g.status !== 'waiting') throw new GameError('WRONG_PHASE', '開始之後就不能換顏色了');
+  const want = pegColor(typeof color === 'string' ? color : null);
+  if (!want) throw new GameError('BAD_REQUEST', '沒有這個顏色');
+  const colors = freezeColors(g);
+  const mine = colors[uid];
+  if (mine === want.key) return input;
+  const holder = g.playerIds.find((id) => id !== uid && colors[id] === want.key);
+  if (holder && !g.players[holder].bot && !isPracticeBot(holder)) {
+    throw new GameError('BAD_REQUEST', `${g.players[holder].name} 已經用了${want.name}色，換一個吧`);
+  }
+  if (holder) colors[holder] = mine; // 跟電腦交換
+  colors[uid] = want.key;
+  g.colors = colors;
+  touch(rec, now);
+  return rec;
+}
+
+/** 跟電腦練習時的電腦（練習在瀏覽器裡跑，電腦的 id 是 p_bot 開頭） */
+const isPracticeBot = (id: string) => id.startsWith('p_bot');
 
 /** 線上房間裡的電腦玩家 id（真人的 id 不會用底線開頭） */
 export const ONLINE_BOT_ID = '_bot';
@@ -769,6 +834,7 @@ function removeWaiting(g: GameDoc, uid: string) {
   delete g.found[uid];
   delete g.sunk[uid];
   delete g.guesses[uid];
+  if (g.colors) delete g.colors[uid];
   if (g.hostId === uid) g.hostId = g.playerIds[0];
 }
 

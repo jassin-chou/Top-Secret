@@ -1,5 +1,5 @@
 import { CLASSIC_SHAPE, cellIndex, homeCells, shipShape, surroundingCells, type GameMode } from '@planehunt/shared';
-import { CheckersBoard } from './CheckersBoard';
+import { CHECKER_COLORS, CheckersBoard } from './CheckersBoard';
 import { Board } from './Board';
 import { EmptyHint, PencilMark, PlaneShape, ShipShape, ShotMark } from './marks';
 import { KeyPegs, PegRow } from './Pegs';
@@ -140,12 +140,12 @@ export function CheckersExample() {
       <CheckersBoard
         small
         players={[
-          { seat: 0, color: 0, cells: [...blueHome.slice(2), at(1, 0), at(2, -3)] },
-          { seat: 3, color: 1, cells: [...redHome.slice(0, -2), at(0, 2), at(2, -2)] },
+          { seat: 0, color: CHECKER_COLORS[0], cells: [...blueHome.slice(2), at(1, 0), at(2, -3)] },
+          { seat: 3, color: CHECKER_COLORS[1], cells: [...redHome.slice(0, -2), at(0, 2), at(2, -2)] },
         ]}
         viewSeat={0}
         lastPath={path}
-        lastColor={0}
+        lastColor={CHECKER_COLORS[0]}
         label="跳棋示意：藍色棋子從下方連跳三次，越過一顆藍色和兩顆紅色棋子"
       />
       <p className="ck-example-note">藍色一步連跳 3 次：越過的可以是自己的，也可以是別人的棋子。</p>
