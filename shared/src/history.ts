@@ -53,6 +53,8 @@ export interface HistoryEntry {
   level?: BotLevel;
   myName: string;
   oppName: string;
+  /** 對手是誰（真人的 uid；電腦不列）。用來看「跟某位好友的對戰紀錄」，舊紀錄沒有這欄 */
+  oppUids?: string[];
   gameId: string;
   round: number;
   /** 這局的設定，例如「10×10，3 架經典」 */
@@ -111,6 +113,7 @@ export function historyEntryFor(
     oppName: othersOf(g, uid)
       .map((id) => g.players[id]?.name ?? '')
       .join('、'),
+    oppUids: othersOf(g, uid).filter((id) => !g.players[id]?.bot),
     gameId: g.id,
     round: g.round,
     summary: settingsSummary(g.settings),

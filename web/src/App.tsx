@@ -13,6 +13,9 @@ import { GameRecordPage } from './pages/GameRecord';
 import { MainBackend } from './lib/api';
 import { NicknameProvider } from './components/Nickname';
 import { PRACTICE_ME, practiceBackend, setPracticeRecorder } from './net/practiceBackend';
+import { FriendsPage } from './pages/Friends';
+import { InviteToasts } from './components/Invites';
+import { SocialProvider, socialBadge, useSocial } from './lib/social';
 
 export default function App() {
   const [backend, setBackend] = useState<Backend | null>(null);
@@ -100,7 +103,19 @@ export default function App() {
   } else if (route.page === 'record') {
     body = <GameRecordPage key={route.id} backend={backend} id={route.id} navigate={navigate} />;
   } else if (route.page === 'history') {
-    body = <HistoryPage backend={backend} account={account} onSignIn={signIn} onSignOut={signOut} navigate={navigate} />;
+    body = (
+      <HistoryPage
+        key={route.vs ?? 'all'}
+        backend={backend}
+        account={account}
+        onSignIn={signIn}
+        onSignOut={signOut}
+        navigate={navigate}
+        vs={route.vs}
+      />
+    );
+  } else if (route.page === 'friends') {
+    body = <FriendsPage backend={backend} account={account} onSignIn={signIn} navigate={navigate} />;
   } else {
     body = <Room key={`${route.code}:${uid}`} backend={backend} uid={uid} code={route.code} navigate={navigate} />;
   }
@@ -109,7 +124,8 @@ export default function App() {
     <ToastProvider>
       <MainBackend.Provider value={backend}>
         <NicknameProvider>
-          <div className={`page${['start', 'new', 'setup', 'join', 'history', 'record', 'leaderboard'].includes(route.page) ? ' page--lobby' : ''}`}>
+          <SocialProvider backend={backend} account={account} playing={route.page === 'room'}>
+          <div className={`page${['start', 'new', 'setup', 'join', 'history', 'record', 'leaderboard', 'friends'].includes(route.page) ? ' page--lobby' : ''}`}>
             <header className="topbar">
               <div className="topbar-inner">
                 <a href="#/" className="wordmark" aria-label={`${APP_NAME} ${APP_NAME_EN}，回首頁`}>
@@ -133,6 +149,7 @@ export default function App() {
                     <a href="#/history" className="top-link" aria-label="對戰紀錄" aria-current={route.page === 'history' || route.page === 'record' ? 'page' : undefined}>
                       <span className="top-link-long">對戰</span>紀錄
                     </a>
+                    <FriendsLink current={route.page === 'friends'} />
                     {account.guest ? (
                       <GoogleButton onSignIn={signIn} className="top-login" label="登入" />
                     ) : (
@@ -146,9 +163,32 @@ export default function App() {
             </header>
             <InAppNotice />
             <main className="content">{body}</main>
+            <InviteToasts currentRoom={route.page === 'room' ? route.code : null} navigate={navigate} />
           </div>
+          </SocialProvider>
         </NicknameProvider>
       </MainBackend.Provider>
     </ToastProvider>
+  );
+}
+
+/** 上方的「好友」連結：有好友申請或遊戲邀請時顯示數字 */
+function FriendsLink({ current }: { current: boolean }) {
+  const { view } = useSocial();
+  const n = socialBadge(view);
+  return (
+    <a
+      href="#/friends"
+      className="top-link"
+      aria-label={n ? `好友（${n} 則新通知）` : '好友'}
+      aria-current={current ? 'page' : undefined}
+    >
+      好友
+      {n > 0 && (
+        <span className="top-badge" aria-hidden="true">
+          {n}
+        </span>
+      )}
+    </a>
   );
 }

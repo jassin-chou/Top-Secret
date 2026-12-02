@@ -1,4 +1,4 @@
-import type { GameRecord, HistoryEntry, PlayerStats } from '@planehunt/shared';
+import type { GameRecord, HistoryEntry, PlayerStats, Presence, SocialDoc } from '@planehunt/shared';
 
 export interface GameStore {
   /** 建立新房間；房號已存在時回傳 false */
@@ -21,6 +21,20 @@ export interface GameStore {
   updateStats(uid: string, fn: (s: PlayerStats | null) => PlayerStats): Promise<PlayerStats>;
   /** 所有用 Google 登入過的玩家（排行榜用） */
   listRankedPlayers(): Promise<Array<{ uid: string; stats: PlayerStats }>>;
+
+  // ---- 好友 ----
+  /** 用排行榜名字（Gmail 的 @ 前面那段）找人；找不到回傳 null */
+  findPlayerByName(name: string): Promise<{ uid: string; name: string } | null>;
+  getSocial(uid: string): Promise<SocialDoc>;
+  /** 原子性地同時更新兩個人的社交文件（加好友、刪好友都要兩邊一起改） */
+  updateSocialPair(
+    a: string,
+    b: string,
+    fn: (a: SocialDoc, b: SocialDoc) => { a: SocialDoc; b: SocialDoc },
+  ): Promise<{ a: SocialDoc; b: SocialDoc }>;
+  updateSocial(uid: string, fn: (s: SocialDoc) => SocialDoc): Promise<SocialDoc>;
+  setPresence(uid: string, p: Presence): Promise<void>;
+  getPresence(uids: string[]): Promise<Record<string, Presence>>;
 }
 
 /** 本機模式額外提供訂閱功能，給 SSE 推播使用 */

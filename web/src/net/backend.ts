@@ -45,6 +45,11 @@ export interface Backend {
   signInWithGoogle?(ctx?: { gameId?: string }): Promise<Account>;
   /** 登出後變回新的訪客 */
   signOut?(): Promise<Account>;
+  /**
+   * 即時監聽自己的好友資料（好友申請、遊戲邀請）；有變動就呼叫 onChange。
+   * Firebase 直接監聽 Firestore；本機模式沒有這個功能，改成定時重新讀取。
+   */
+  watchSocial?(uid: string, onChange: () => void, onError: () => void): () => void;
 }
 
 export class ApiError extends Error {

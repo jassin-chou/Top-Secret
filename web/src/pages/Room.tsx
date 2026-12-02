@@ -29,6 +29,7 @@ import { CHECKER_COLORS } from '../components/CheckersBoard';
 import { PegRow } from '../components/Pegs';
 import { MODE_NAME } from './Lobby';
 import { startEditRoom } from '../lib/editRoom';
+import { InviteFriends } from '../components/Invites';
 
 export type Act = (action: string, body?: object) => Promise<boolean>;
 
@@ -278,6 +279,8 @@ function Waiting({
           </div>
         </div>
       )}
+      {/* 用 Google 登入的人：直接邀請好友，不用傳連結 */}
+      <InviteFriends gameId={game.id} inRoom={game.playerIds} navigate={navigate} />
       {cap > 2 && (
         // 多人房：顯示誰已經進來了、還差幾位
         <ol className="seat-list" aria-label="玩家">

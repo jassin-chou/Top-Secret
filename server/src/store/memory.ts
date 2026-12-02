@@ -1,5 +1,13 @@
 import { EventEmitter } from 'node:events';
-import { GameError, type GameRecord, type HistoryEntry, type PlayerStats } from '@planehunt/shared';
+import {
+  GameError,
+  normalizeSocial,
+  type GameRecord,
+  type HistoryEntry,
+  type PlayerStats,
+  type Presence,
+  type SocialDoc,
+} from '@planehunt/shared';
 import type { ObservableStore } from './types.js';
 
 /** 本機測試用：資料存在記憶體，伺服器重啟就清空 */
@@ -7,6 +15,8 @@ export class MemoryStore implements ObservableStore {
   private games = new Map<string, GameRecord>();
   private history = new Map<string, Map<string, HistoryEntry>>();
   private stats = new Map<string, PlayerStats>();
+  private social = new Map<string, SocialDoc>();
+  private presence = new Map<string, Presence>();
   private emitter = new EventEmitter();
 
   constructor() {
@@ -64,6 +74,41 @@ export class MemoryStore implements ObservableStore {
 
   async listRankedPlayers(): Promise<Array<{ uid: string; stats: PlayerStats }>> {
     return [...this.stats.entries()].filter(([, s]) => s.google).map(([uid, s]) => ({ uid, stats: structuredClone(s) }));
+  }
+
+  async findPlayerByName(name: string): Promise<{ uid: string; name: string } | null> {
+    for (const [uid, s] of this.stats) if (s.google && s.name === name) return { uid, name };
+    return null;
+  }
+
+  async getSocial(uid: string): Promise<SocialDoc> {
+    return normalizeSocial(structuredClone(this.social.get(uid) ?? null));
+  }
+
+  async updateSocial(uid: string, fn: (s: SocialDoc) => SocialDoc): Promise<SocialDoc> {
+    const next = fn(await this.getSocial(uid));
+    this.social.set(uid, structuredClone(next));
+    return structuredClone(next);
+  }
+
+  async updateSocialPair(a: string, b: string, fn: (a: SocialDoc, b: SocialDoc) => { a: SocialDoc; b: SocialDoc }) {
+    const next = fn(await this.getSocial(a), await this.getSocial(b));
+    this.social.set(a, structuredClone(next.a));
+    this.social.set(b, structuredClone(next.b));
+    return structuredClone(next);
+  }
+
+  async setPresence(uid: string, p: Presence): Promise<void> {
+    this.presence.set(uid, { ...p });
+  }
+
+  async getPresence(uids: string[]): Promise<Record<string, Presence>> {
+    const out: Record<string, Presence> = {};
+    for (const id of uids) {
+      const p = this.presence.get(id);
+      if (p) out[id] = { ...p };
+    }
+    return out;
   }
 
   subscribe(id: string, listener: (rec: GameRecord) => void): () => void {

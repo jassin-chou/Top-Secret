@@ -17,6 +17,12 @@ service cloud.firestore {
       }
     }
 
+    // 好友、好友申請、遊戲邀請：只有本人讀得到（前端即時監聽），寫入一律由後端
+    match /social/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
     // 對戰紀錄 users/{uid}/history 只透過後端讀寫，前端直接讀也不開放（由下面的規則一律拒絕）
     match /{document=**} {
       allow read, write: if false;

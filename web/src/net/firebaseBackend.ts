@@ -127,6 +127,15 @@ export function createFirebaseBackend(apiBase: string): Backend {
       const token = await currentUser().getIdToken();
       return callApi(apiBase, token, action, body);
     },
+    watchSocial(uid, onChange, onError) {
+      // 自己的好友文件有變動（有人申請、接受、邀請）就通知；
+      // 讀不到（例如 Firestore 規則還沒更新）就通知外面改成定時重新讀取
+      return onSnapshot(
+        doc(db, 'social', uid),
+        () => onChange(),
+        () => onError(),
+      );
+    },
     watch(gameId, { onView, onFatal, onConnection }) {
       const uid = currentUser().uid;
       // includeMetadataChanges：從快取讀到的畫面之後，伺服器確認「資料沒變」也會再通知一次，

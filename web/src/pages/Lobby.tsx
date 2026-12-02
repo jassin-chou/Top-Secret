@@ -13,6 +13,7 @@ import { APP_NAME, APP_NAME_EN } from '../lib/util';
 import { NicknameChip, useNickname } from '../components/Nickname';
 import { useToast } from '../components/Toasts';
 import { editingRoom, stopEditRoom } from '../lib/editRoom';
+import { challengeTarget, stopChallenge } from '../lib/social';
 import { PlaneExample } from '../components/Examples';
 import { HowToPlay } from '../components/HowToPlay';
 import { ShapePreview } from '../components/ShapePreview';
@@ -95,8 +96,11 @@ function useRequireName() {
 // ---------------------------------------------------------------------------
 
 export function StartStep({ navigate }: LobbyProps) {
-  // 回到首頁就不算在改房間了
-  useEffect(() => stopEditRoom(), []);
+  // 回到首頁就不算在改房間、挑戰好友了
+  useEffect(() => {
+    stopEditRoom();
+    stopChallenge();
+  }, []);
   const { name, ask } = useNickname();
 
   // 第一次來：先跳出彈窗取暱稱
@@ -171,6 +175,27 @@ function CheckersMini() {
 
 // ---------------------------------------------------------------------------
 
+/** 從好友頁按「挑戰」來的：選玩法／設定頁上方的提示 */
+function ChallengeBanner({ name, navigate }: { name: string; navigate(p: string): void }) {
+  return (
+    <div className="edit-banner" role="status">
+      <p>
+        要挑戰 <b>{name}</b>：選好玩法按「開房間」，開好就會自動邀請他。
+      </p>
+      <button
+        type="button"
+        className="btn btn--outline btn--small"
+        onClick={() => {
+          stopChallenge();
+          navigate('/friends');
+        }}
+      >
+        不挑戰了
+      </button>
+    </div>
+  );
+}
+
 /** 正在幫房間換玩法時，選玩法／設定頁上方的提示 */
 function EditBanner({ code, navigate }: { code: string; navigate(p: string): void }) {
   return (
@@ -219,6 +244,7 @@ export function ModeStep({ navigate }: LobbyProps) {
   const { name } = useRequireName();
   const [help, setHelp] = useState<GameMode | null>(null);
   const editing = editingRoom();
+  const challenge = challengeTarget();
 
   const modes: Array<{ mode: GameMode; desc: string; art: ReactNode }> = [
     {
@@ -286,6 +312,7 @@ export function ModeStep({ navigate }: LobbyProps) {
         navigate={navigate}
       />
       {editing && <EditBanner code={editing} navigate={navigate} />}
+      {!editing && challenge && <ChallengeBanner name={challenge.name} navigate={navigate} />}
       <div className="mode-grid">
         {modes.map(({ mode, desc, art }) => (
           <div key={mode} className="mode-option">
@@ -316,6 +343,7 @@ export function SetupStep({ mode, backend, bootError, navigate }: LobbyProps & {
   const [busy, setBusy] = useState(false);
   const [help, setHelp] = useState<GameMode | null>(null);
   const editing = editingRoom();
+  const challenge = challengeTarget();
 
   /** 幫已經開好的房間換玩法 */
   const apply = async (settings: Settings) => {
@@ -341,6 +369,17 @@ export function SetupStep({ mode, backend, bootError, navigate }: LobbyProps & {
     setBusy(true);
     try {
       const v = await backend.call<GameView>('create', { name, settings });
+      // 從好友頁按「挑戰」來的：開好房間就自動邀請他
+      const target = challengeTarget();
+      if (target) {
+        stopChallenge();
+        try {
+          await backend.call('invite', { uid: target.uid, gameId: v.game.id });
+          toast(`已邀請 ${target.name}，等他加入`, 'info');
+        } catch (e) {
+          toast(`房間開好了，但邀請 ${target.name} 失敗：${(e as Error).message}`);
+        }
+      }
       navigate(`/r/${v.game.id}`);
     } catch (e) {
       toast((e as Error).message);
@@ -376,6 +415,7 @@ export function SetupStep({ mode, backend, bootError, navigate }: LobbyProps & {
       />
       {editing && <EditBanner code={editing} navigate={navigate} />}
       {editing && <ModeSwitch current={mode} navigate={navigate} />}
+      {!editing && challenge && <ChallengeBanner name={challenge.name} navigate={navigate} />}
       {bootError && <p className="conn-warning">連不上遊戲伺服器，暫時只能跟電腦練習。</p>}
       <CreateRoom
         key={mode}

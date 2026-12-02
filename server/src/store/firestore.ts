@@ -1,5 +1,18 @@
 import { getFirestore, Timestamp, type DocumentData, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
-import { GameError, HOUSE_ID, normalizeStats, privateIds, type GameDoc, type GameRecord, type HistoryEntry, type PlayerStats, type PrivateDoc } from '@planehunt/shared';
+import {
+  GameError,
+  HOUSE_ID,
+  normalizeSocial,
+  normalizeStats,
+  privateIds,
+  type GameDoc,
+  type GameRecord,
+  type HistoryEntry,
+  type PlayerStats,
+  type Presence,
+  type PrivateDoc,
+  type SocialDoc,
+} from '@planehunt/shared';
 import { adminApp } from '../firebase-admin.js';
 import type { GameStore } from './types.js';
 
@@ -12,6 +25,8 @@ const KEEP_MS = 2 * 24 * 60 * 60 * 1000;
  *   games/{roomCode}/private/{uid}   該玩家的飛機位置（security rules 只允許本人讀取）
  *   users/{uid}/history/{entryId}    對戰紀錄（只透過後端讀寫）
  *   players/{uid}                    戰績、獎牌、排行榜名字（只透過後端讀寫）
+ *   social/{uid}                     好友、好友申請、遊戲邀請（security rules 只允許本人讀取，前端即時監聽）
+ *   presence/{uid}                   最後上線時間（只透過後端讀寫）
  * 所有寫入都由後端以 Admin SDK 進行，前端沒有任何寫入權限。
  */
 export class FirestoreStore implements GameStore {
@@ -83,6 +98,57 @@ export class FirestoreStore implements GameStore {
   async listRankedPlayers(): Promise<Array<{ uid: string; stats: PlayerStats }>> {
     const snap = await this.db.collection('players').where('google', '==', true).limit(2000).get();
     return snap.docs.map((d) => ({ uid: d.id, stats: normalizeStats(d.data() as PlayerStats) }));
+  }
+
+  async findPlayerByName(name: string): Promise<{ uid: string; name: string } | null> {
+    const snap = await this.db.collection('players').where('name', '==', name).limit(5).get();
+    const hit = snap.docs.find((d) => (d.data() as PlayerStats).google);
+    return hit ? { uid: hit.id, name } : null;
+  }
+
+  private socialRef(uid: string) {
+    return this.db.collection('social').doc(uid);
+  }
+
+  async getSocial(uid: string): Promise<SocialDoc> {
+    const snap = await this.socialRef(uid).get();
+    return normalizeSocial(snap.exists ? snap.data() : null);
+  }
+
+  async updateSocial(uid: string, fn: (s: SocialDoc) => SocialDoc): Promise<SocialDoc> {
+    const ref = this.socialRef(uid);
+    return this.db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const next = fn(normalizeSocial(snap.exists ? snap.data() : null));
+      tx.set(ref, next);
+      return next;
+    });
+  }
+
+  async updateSocialPair(a: string, b: string, fn: (a: SocialDoc, b: SocialDoc) => { a: SocialDoc; b: SocialDoc }) {
+    const ra = this.socialRef(a);
+    const rb = this.socialRef(b);
+    return this.db.runTransaction(async (tx) => {
+      const [sa, sb] = await tx.getAll(ra, rb);
+      const next = fn(normalizeSocial(sa.exists ? sa.data() : null), normalizeSocial(sb.exists ? sb.data() : null));
+      tx.set(ra, next.a);
+      tx.set(rb, next.b);
+      return next;
+    });
+  }
+
+  async setPresence(uid: string, p: Presence): Promise<void> {
+    await this.db.collection('presence').doc(uid).set(p);
+  }
+
+  async getPresence(uids: string[]): Promise<Record<string, Presence>> {
+    if (!uids.length) return {};
+    const snaps = await this.db.getAll(...uids.map((id) => this.db.collection('presence').doc(id)));
+    const out: Record<string, Presence> = {};
+    snaps.forEach((s, i) => {
+      if (s.exists) out[uids[i]] = s.data() as Presence;
+    });
+    return out;
   }
 
   async create(rec: GameRecord): Promise<boolean> {

@@ -9,6 +9,7 @@ import { Avatar, GoogleButton } from '../components/Account';
 import { shortName } from '../components/TurnBanner';
 import { useToast } from '../components/Toasts';
 import { MODE_NAME } from './Lobby';
+import { useSocial } from '../lib/social';
 
 interface Props {
   backend: Backend;
@@ -16,6 +17,8 @@ interface Props {
   onSignIn(): Promise<Account | null>;
   onSignOut(): Promise<void>;
   navigate(path: string): void;
+  /** 只看跟這位好友（uid）的對戰 */
+  vs?: string;
 }
 
 type Filter = 'all' | GameMode;
@@ -72,7 +75,7 @@ function Tally({ entries }: { entries: HistoryEntry[] }) {
   );
 }
 
-export function HistoryPage({ backend, account, onSignIn, onSignOut, navigate }: Props) {
+export function HistoryPage({ backend, account, onSignIn, onSignOut, navigate, vs }: Props) {
   const toast = useToast();
   const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -97,10 +100,12 @@ export function HistoryPage({ backend, account, onSignIn, onSignOut, navigate }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid]);
 
-  const shown = useMemo(
-    () => (entries ?? []).filter((e) => filter === 'all' || e.mode === filter),
-    [entries, filter],
-  );
+  const { view: social } = useSocial();
+  // 跟某位好友的對戰：照對戰紀錄裡記的對手 uid 篩選（這個功能上線前的舊紀錄沒有記，看不到）
+  const versus = useMemo(() => (entries ?? []).filter((e) => !vs || (e.oppUids ?? []).includes(vs)), [entries, vs]);
+  const vsName =
+    vs && (social?.friends.find((f) => f.uid === vs)?.name ?? versus.find((e) => e.vs === 'friend')?.oppName ?? '這位好友');
+  const shown = useMemo(() => versus.filter((e) => filter === 'all' || e.mode === filter), [versus, filter]);
 
   const signOut = async () => {
     setSigningOut(true);
@@ -119,10 +124,15 @@ export function HistoryPage({ backend, account, onSignIn, onSignOut, navigate }:
   return (
     <section className="history">
       <header className="history-head">
-        <h1 className="room-title">對戰紀錄</h1>
+        <h1 className="room-title">{vs ? `跟 ${vsName} 的對戰紀錄` : '對戰紀錄'}</h1>
+        {vs && (
+          <a href="#/history" className="btn btn--outline btn--small">
+            看全部紀錄
+          </a>
+        )}
       </header>
 
-      {guest ? (
+      {vs ? null : guest ? (
         <div className="account-card account-card--guest">
           <div>
             <h2>你現在是訪客</h2>
@@ -157,6 +167,13 @@ export function HistoryPage({ backend, account, onSignIn, onSignOut, navigate }:
         </div>
       ) : !entries ? (
         <p className="loading">讀取紀錄中…</p>
+      ) : vs && versus.length === 0 ? (
+        <div className="history-empty">
+          <p>還沒有跟 {vsName} 打完的對戰。（好友功能上線前打的局沒有記下對手，不會出現在這裡。）</p>
+          <button type="button" className="btn" onClick={() => navigate('/friends')}>
+            回好友
+          </button>
+        </div>
       ) : entries.length === 0 ? (
         <div className="history-empty">
           <p>還沒有紀錄。打完一局就會記在這裡，跟電腦練習也算。</p>

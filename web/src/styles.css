@@ -5374,3 +5374,264 @@ button.medal-card:focus-visible {
   margin: 0;
   line-height: 1.7;
 }
+
+/* =====================================================================
+   好友
+   ===================================================================== */
+
+.top-link {
+  position: relative;
+}
+
+/* 好友申請、遊戲邀請的數字 */
+.top-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 1;
+  vertical-align: 2px;
+}
+
+.friends {
+  display: grid;
+  gap: 26px;
+  max-width: var(--lobby-w);
+  margin: 0 auto;
+  padding-top: 16px;
+}
+
+.friends-top {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.my-id,
+.add-friend {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  justify-items: start;
+  padding: 18px 20px;
+  border: 1.5px solid var(--grid);
+  border-radius: 18px;
+}
+
+.my-id {
+  border-color: var(--ink);
+  background: var(--paper-board);
+}
+
+.my-id-label {
+  margin: 0;
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.my-id-value {
+  margin: 0;
+  font-size: var(--step-2);
+  color: var(--ink);
+  word-break: break-all;
+}
+
+.my-id .hint,
+.add-friend .hint {
+  margin: 0;
+}
+
+.add-friend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: end;
+  width: 100%;
+}
+
+.add-friend-row input {
+  flex: 1 1 14rem;
+  min-width: 0;
+  width: 100%;
+  max-width: 24rem;
+  font-size: var(--step-0);
+}
+
+.friends-section {
+  display: grid;
+  gap: 10px;
+}
+
+.friends-section h2,
+.invite-friends h2 {
+  margin: 0;
+  font-size: var(--step-1);
+  font-weight: inherit;
+  color: var(--ink);
+}
+
+.friend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.friend-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 12px 16px;
+  border: 1.5px solid var(--grid);
+  border-radius: 14px;
+}
+
+/* 沒有線上燈號的列（申請、邀請）：名字從最左邊開始 */
+.friend-row:not(:has(.friend-dot)) {
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto;
+}
+
+.friend-name {
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.friend-state {
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.friend-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* 線上燈號：綠色在線上、藍色在房間裡、灰色空心是離線 */
+.friend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--grid-strong);
+}
+
+.friend-row.is-online .friend-dot {
+  border-color: #1d8a4e;
+  background: #1d8a4e;
+}
+
+.friend-row.is-playing .friend-dot {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.friend-row.is-online .friend-state {
+  color: #1d8a4e;
+}
+
+.friend-row.is-playing .friend-state {
+  color: var(--ink);
+}
+
+/* 等待頁：邀請好友 */
+.invite-friends {
+  display: grid;
+  gap: 10px;
+  width: min(720px, 100%);
+}
+
+.invite-friends .muted a {
+  margin-left: 6px;
+}
+
+.friend-list--compact .friend-row {
+  padding: 8px 12px;
+}
+
+/* 右下角的遊戲邀請 */
+.invite-toasts {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 50;
+  display: grid;
+  gap: 10px;
+  width: min(360px, calc(100vw - 24px));
+}
+
+.invite-toast {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 6px 18px rgba(24, 46, 112, 0.18);
+}
+
+.invite-toast p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.invite-toast b {
+  font-weight: inherit;
+  color: var(--ink);
+  background: linear-gradient(transparent 55%, var(--hl) 55%);
+}
+
+.invite-toast-detail {
+  display: block;
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.invite-toast-actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .friends-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .friend-row,
+  .friend-row:not(:has(.friend-dot)) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .friend-row:not(:has(.friend-dot)) .friend-name {
+    grid-column: 1 / -1;
+  }
+
+  .friend-row .friend-state {
+    grid-column: 2;
+  }
+
+  .friend-row:not(:has(.friend-dot)) .friend-state {
+    grid-column: 1 / -1;
+  }
+
+  .friend-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .invite-toasts {
+    right: 12px;
+    bottom: 12px;
+  }
+}

@@ -597,3 +597,66 @@ test('珠璣妙算 over the API: colors as secrets, black/white pegs as results'
   assert.match(html, /邀請你玩「珠璣妙算」/);
   assert.match(html, /og\/color\.png/);
 });
+
+test('friends: request, accept, presence, invite to a room, head-to-head history, remove', async () => {
+  type Social = {
+    me: { uid: string; name: string } | null;
+    friends: Array<{ uid: string; name: string; state: string }>;
+    incoming: Array<{ uid: string; name: string }>;
+    outgoing: Array<{ uid: string; name: string }>;
+    invites: Array<{ id: string; from: string; fromName: string; gameId: string; game: string; detail: string }>;
+  };
+  // 本機模擬的 Google 帳號：token 後面接 |Email
+  const ann = client('token-friend-ann-ann-ann|ann.friendtest@gmail.com');
+  const bob = client('token-friend-bob-bob-bob|bob.friendtest@gmail.com');
+  const guest = client('token-friend-guest-guest');
+  await ann('profile');
+  await bob('profile');
+
+  // 訪客：不能加好友，好友清單是空的
+  const g0 = await guest<Social>('social');
+  assert.equal(g0.me, null);
+  await assert.rejects(guest('friendAdd', { name: 'bob.friendtest' }), { code: 'NOT_SIGNED_IN' });
+
+  await assert.rejects(ann('friendAdd', { name: 'nobody-here' }), { code: 'NOT_FOUND' });
+  await assert.rejects(ann('friendAdd', { name: 'ann.friendtest' }), /自己/);
+  // 貼整個 Gmail 也可以，大小寫不分
+  const sent = await ann<{ result: string; social: Social }>('friendAdd', { name: 'Bob.FriendTest@gmail.com' });
+  assert.equal(sent.result, 'sent');
+  assert.equal(sent.social.outgoing[0].name, 'bob.friendtest');
+  const bobView = await bob<Social>('social');
+  assert.equal(bobView.incoming[0].name, 'ann.friendtest');
+  const annUid = bobView.incoming[0].uid;
+
+  const acc = await bob<{ social: Social }>('friendRespond', { uid: annUid, accept: true });
+  assert.equal(acc.social.friends[0].name, 'ann.friendtest');
+  assert.equal(acc.social.friends[0].state, 'offline');
+
+  // ann 送心跳 → bob 看到她在線上
+  await ann('heartbeat', { playing: false });
+  assert.equal((await bob<Social>('social')).friends[0].state, 'online');
+  const bobUid = (await ann<Social>('social')).friends[0].uid;
+
+  // ann 開房邀請 bob；bob 收到邀請，加入後打完一局
+  const created = await ann('create', { name: '安', settings: { mode: 'ab', digits: 3 } });
+  const room = created.game.id;
+  await assert.rejects(ann('invite', { uid: 'p_not_a_friend_xx', gameId: room }), /只能邀請好友/);
+  await ann('invite', { uid: bobUid, gameId: room });
+  const inv = (await bob<Social>('social')).invites;
+  assert.equal(inv.length, 1);
+  assert.equal(inv[0].game, '幾A幾B');
+  assert.equal(inv[0].fromName, 'ann.friendtest');
+  await bob('join', { gameId: room, name: '鮑' });
+  await bob('inviteDismiss', { id: inv[0].id });
+  assert.equal((await bob<Social>('social')).invites.length, 0);
+  await assert.rejects(ann('invite', { uid: bobUid, gameId: room }), /開始或滿了/);
+  await ann('leave', { gameId: room });
+
+  // 對戰紀錄裡記著對手是誰（看「跟這位好友的紀錄」用）
+  const h = await ann<{ entries: Array<{ oppUids?: string[]; result: string }> }>('history');
+  assert.deepEqual(h.entries[0].oppUids, [bobUid]);
+
+  // 刪好友：兩邊都不見
+  await ann('friendRemove', { uid: bobUid });
+  assert.equal((await bob<Social>('social')).friends.length, 0);
+});

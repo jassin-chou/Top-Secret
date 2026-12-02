@@ -1141,6 +1141,78 @@ try {
   await L1.context().close();
   await L2.context().close();
 
+  step('好友：兩位（模擬的）Google 玩家互加好友，看得到對方在線上');
+  const signedIn = async (mobile, label, nick) => {
+    const pg = await newPage(mobile, label);
+    await pg.goto(BASE);
+    await setNick(pg, nick);
+    await pg.goto(`${BASE}#/friends`);
+    await pg.getByRole('heading', { name: '登入 Google 才能加好友' }).waitFor();
+    await pg.getByRole('button', { name: '用 Google 登入' }).first().click();
+    await pg.locator('.my-id-value').waitFor();
+    return pg;
+  };
+  const F1 = await signedIn(false, 'F1', '阿一');
+  const F2 = await signedIn(true, 'F2', '阿二');
+  const id1 = (await F1.locator('.my-id-value').innerText()).trim();
+  const id2 = (await F2.locator('.my-id-value').innerText()).trim();
+  await F2.getByLabel('加好友').fill(id1.toUpperCase()); // 大小寫不分
+  await F2.getByRole('button', { name: '送出申請' }).click();
+  await F2.locator('.toast', { hasText: '已送出好友申請' }).waitFor();
+  await F2.locator('.friend-row', { hasText: id1 }).getByRole('button', { name: '取消申請' }).waitFor();
+  // F1 不用重新整理：上方「好友」出現數字，好友頁出現申請
+  await F1.getByRole('link', { name: /好友（1 則新通知）/ }).waitFor({ timeout: 10000 });
+  await F1.locator('.friend-row', { hasText: id2 }).getByRole('button', { name: '接受' }).click();
+  await F1.locator('.toast', { hasText: `你和 ${id2} 成為好友了` }).waitFor();
+  await F1.locator('.friend-row.is-online', { hasText: id2 }).getByText('在線上').waitFor();
+  await F2.locator('.friend-row.is-online', { hasText: id1 }).waitFor({ timeout: 40000 });
+  await shot(F1, '44-friends');
+  await shot(F2, '45-friends-mobile');
+  const fOverflow = await F2.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  if (fOverflow > 0) throw new Error(`手機版好友頁橫向溢出 ${fOverflow}px`);
+
+  step('挑戰好友：選玩法開房 → 自動邀請；對方在別的頁面也會跳出邀請，按加入就進房');
+  await F2.locator('.friend-row', { hasText: id1 }).getByRole('button', { name: '挑戰' }).click();
+  await F2.locator('.edit-banner', { hasText: `要挑戰 ${id1}` }).waitFor();
+  await F2.locator('.mode-big', { hasText: '幾A幾B' }).click();
+  await F2.locator('.edit-banner', { hasText: `要挑戰 ${id1}` }).waitFor();
+  await F2.getByRole('button', { name: '開房間' }).click();
+  await F2.locator('.toast', { hasText: `已邀請 ${id1}` }).waitFor();
+  const fcode = F2.url().split('#/r/')[1];
+  // 等待頁的「邀請好友」清單也看得到他
+  await F2.locator('.invite-friends .friend-row', { hasText: id1 }).getByRole('button', { name: /邀請/ }).waitFor();
+  await F1.goto(`${BASE}#/leaderboard`);
+  const toastCard = F1.locator('.invite-toast', { hasText: id2 });
+  await toastCard.waitFor({ timeout: 10000 });
+  await toastCard.getByText('邀請你玩 幾A幾B').waitFor();
+  await shot(F1, '46-invite-toast');
+  await toastCard.getByRole('button', { name: '加入' }).click();
+  await F1.waitForURL(new RegExp(`#/r/${fcode}$`));
+  await F1.getByRole('button', { name: '加入房間' }).click();
+  for (const pg of [F1, F2]) await pg.getByRole('heading', { name: /設定你的密碼|幾A幾B/ }).first().waitFor();
+  if (await F1.locator('.invite-toast').count()) throw new Error('加入後邀請要消失');
+
+  step('打完（F1 離開）→ 好友頁「對戰紀錄」只列跟這位好友的局');
+  await F1.getByRole('button', { name: '離開房間' }).click();
+  await F1.getByRole('button', { name: /確定離開/ }).click();
+  await F2.getByRole('dialog').getByRole('button', { name: /看/ }).first().waitFor();
+  await F2.goto(`${BASE}#/friends`);
+  await F2.locator('.friend-row', { hasText: id1 }).getByRole('button', { name: '對戰紀錄' }).click();
+  await F2.getByRole('heading', { name: `跟 ${id1} 的對戰紀錄` }).waitFor();
+  await F2.locator('a.history-item').first().waitFor();
+  if ((await F2.locator('a.history-item').count()) !== 1) throw new Error('只該列出跟這位好友的那一局');
+  await shot(F2, '47-head-to-head-mobile');
+
+  step('刪好友：兩邊都不見');
+  await F2.goto(`${BASE}#/friends`);
+  await F2.locator('.friend-row', { hasText: id1 }).getByRole('button', { name: '刪除' }).click();
+  await F2.getByRole('button', { name: `確定刪除 ${id1}？` }).click();
+  await F2.getByText('還沒有好友').waitFor();
+  await F1.goto(`${BASE}#/friends`);
+  await F1.getByText('還沒有好友').waitFor({ timeout: 10000 });
+  await F1.context().close();
+  await F2.context().close();
+
   step('提示訊息會自動消失');
   await A.waitForTimeout(4600);
   if (await A.locator('.toast').count()) throw new Error('toast 沒有自動消失');
