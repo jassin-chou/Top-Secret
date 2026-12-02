@@ -381,3 +381,57 @@ export function checkPath(occ: Occupancy, path: number[], opts: { superJump: boo
   }
   return canStopAt(path[path.length - 1], opts.seat) ? null : '不能停在別人的角落';
 }
+
+// ---------------------------------------------------------------------------
+// 棋子顏色：每個人自己選（同一間房間不能撞色）
+// ---------------------------------------------------------------------------
+
+export interface PegColor {
+  key: string;
+  name: string;
+  hex: string;
+}
+
+/** 可以選的顏色（平塗、彼此分得出來；前三個是沒選時的預設） */
+export const PEG_PALETTE: readonly PegColor[] = [
+  { key: 'ink', name: '藍', hex: '#223f94' },
+  { key: 'red', name: '紅', hex: '#cf2338' },
+  { key: 'green', name: '綠', hex: '#1d8a4e' },
+  { key: 'orange', name: '橙', hex: '#e07a2c' },
+  { key: 'purple', name: '紫', hex: '#6f52a8' },
+  { key: 'pink', name: '粉紅', hex: '#e48aa9' },
+  { key: 'yellow', name: '黃', hex: '#e2b21f' },
+  { key: 'teal', name: '青', hex: '#138a91' },
+  { key: 'brown', name: '棕', hex: '#8c6446' },
+  { key: 'black', name: '黑', hex: '#1d2431' },
+  { key: 'gray', name: '灰', hex: '#858b95' },
+  { key: 'sky', name: '天藍', hex: '#4aa3df' },
+  { key: 'lime', name: '草綠', hex: '#86b83a' },
+  { key: 'wine', name: '酒紅', hex: '#8e1f3f' },
+  { key: 'magenta', name: '桃紅', hex: '#d03a8c' },
+  { key: 'lavender', name: '薰衣草', hex: '#a48fdc' },
+  { key: 'mint', name: '薄荷', hex: '#4fc2a3' },
+  { key: 'coral', name: '珊瑚', hex: '#f07c64' },
+  { key: 'olive', name: '橄欖', hex: '#7a7d2a' },
+  { key: 'peach', name: '杏', hex: '#f2b07a' },
+  { key: 'plum', name: '梅子', hex: '#6b2d6b' },
+  { key: 'forest', name: '墨綠', hex: '#1f5e3a' },
+  { key: 'sand', name: '沙', hex: '#c8a978' },
+  { key: 'indigo', name: '靛', hex: '#4b4fc4' },
+];
+
+const PALETTE_BY_KEY = new Map(PEG_PALETTE.map((c) => [c.key, c]));
+
+export function pegColor(key: string | null | undefined): PegColor | null {
+  return (key && PALETTE_BY_KEY.get(key)) || null;
+}
+
+/** 這位玩家的棋子顏色：選過就用選的，沒選過照加入順序給預設色（避開別人已經選的） */
+export function checkerColorOf(g: { playerIds: string[]; colors?: Record<string, string> | null }, uid: string): PegColor {
+  const chosen = pegColor(g.colors?.[uid]);
+  if (chosen) return chosen;
+  const taken = new Set(Object.values(g.colors ?? {}));
+  const free = PEG_PALETTE.filter((c) => !taken.has(c.key));
+  const unset = g.playerIds.filter((id) => !pegColor(g.colors?.[id]));
+  return free[Math.max(0, unset.indexOf(uid))] ?? PEG_PALETTE[0];
+}

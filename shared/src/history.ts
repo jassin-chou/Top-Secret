@@ -5,7 +5,7 @@
 import { BOT_LEVELS, type BotLevel } from './bot.js';
 import { GameError } from './errors.js';
 import { normalizeSettings, opponentOf, othersOf } from './engine.js';
-import { CELLS, hopCount, seatsFor } from './checkers.js';
+import { CELLS, checkerColorOf, hopCount, pegColor, seatsFor } from './checkers.js';
 import { isBoardSettings, pieceCount, validatePlacement } from './plane.js';
 import { codeLength, codeSymbols, isCodeSettings } from './code.js';
 import { HOUSE_ID } from './types.js';
@@ -38,7 +38,8 @@ export interface GameDetail {
 
 /** 跳棋的逐步紀錄：p 是第幾位玩家（players 的索引） */
 export interface CheckersDetail {
-  players: Array<{ name: string; seat: number; me: boolean }>;
+  /** color：棋子顏色（PEG_PALETTE 的 key）；舊紀錄沒有，照順序用預設色 */
+  players: Array<{ name: string; seat: number; me: boolean; color?: string }>;
   moves: Array<{ p: number; path: number[] }>;
 }
 
@@ -187,7 +188,12 @@ export function gameDetail(rec: GameRecord, uid: string, opp: string): GameDetai
     const g = rec.pub;
     const ids = g.playerIds;
     detail.checkers = {
-      players: ids.map((id) => ({ name: g.players[id]?.name ?? '', seat: g.seats?.[id] ?? 0, me: id === uid })),
+      players: ids.map((id) => ({
+        name: g.players[id]?.name ?? '',
+        seat: g.seats?.[id] ?? 0,
+        me: id === uid,
+        color: checkerColorOf(g, id).key,
+      })),
       moves: (g.moves ?? []).map((m) => ({ p: ids.indexOf(m.by), path: [...m.path] })),
     };
   }
@@ -363,7 +369,8 @@ function normalizeCheckers(raw: unknown, count: number): CheckersDetail | null {
   const players: CheckersDetail['players'] = [];
   for (const p of o.players as Array<Record<string, unknown>>) {
     if (typeof p?.name !== 'string' || !seats.includes(p.seat as number)) return null;
-    players.push({ name: p.name.slice(0, 20), seat: p.seat as number, me: p.me === true });
+    const color = pegColor(typeof p.color === 'string' ? p.color : null)?.key;
+    players.push({ name: p.name.slice(0, 20), seat: p.seat as number, me: p.me === true, ...(color ? { color } : {}) });
   }
   if (players.filter((p) => p.me).length !== 1) return null;
   const moves: CheckersDetail['moves'] = [];

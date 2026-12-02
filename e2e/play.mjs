@@ -1054,9 +1054,17 @@ try {
   await K6.goto(`${BASE}#/new/checkers`);
   await K6.getByRole('radio', { name: /2 人/ }).check();
   await K6.getByRole('radio', { name: /自己找跳法/ }).check();
+  // 選自己的棋子顏色（記在這台裝置上）
+  await K6.getByRole('radiogroup', { name: '你的棋子顏色' }).getByRole('radio', { name: '薄荷' }).click();
   await K6.getByText('自己找跳法。').waitFor();
   await K6.getByRole('button', { name: '跟電腦練習' }).click();
   await K6.locator('.banner--mine').waitFor({ timeout: 10000 });
+  // 開局就是剛剛選的薄荷色；對戰中不能換
+  await K6.locator('.ck-my-color', { hasText: '薄荷色' }).waitFor();
+  if (!(await K6.locator('.ck-peg[style*="79, 194, 163"], .ck-peg[style*="#4fc2a3"]').count())) throw new Error('棋子要變成薄荷色');
+  if (await K6.getByRole('button', { name: '換顏色' }).count()) throw new Error('對戰中不能換顏色');
+  if (await K6.getByRole('radiogroup', { name: /棋子顏色/ }).count()) throw new Error('對戰中不該出現選顏色');
+  await shot(K6, '40a-checkers-colors');
   const cell = (i) => K6.locator(`.ck-cell[data-cell="${i}"]`);
   await cell(117).click(); // (-2,6) 後排的棋子
   if (await K6.locator('.ck-cell.is-target').count()) throw new Error('自己跳模式不能標出落點');
@@ -1105,9 +1113,21 @@ try {
   step('三人跳棋只來兩個人：房主加一台電腦，2 真人 + 1 電腦開始，電腦會自己走');
   const L2 = await newPage(true, 'L2');
   await L2.goto(`${BASE}#/r/${lcode}`);
+  // 加入前就能選顏色；房主在用的藍色不能選
+  const joinPick = L2.getByRole('radiogroup', { name: '選你的棋子顏色' });
+  if (!(await joinPick.getByRole('radio', { name: /藍，房主 在用/ }).isDisabled())) throw new Error('別人在用的顏色要不能選');
+  await joinPick.getByRole('radio', { name: '草綠' }).click();
+  await shot(L2, '41a-join-color');
   await L2.getByLabel('先取個暱稱').fill('朋友');
   await L2.getByRole('button', { name: '加入房間' }).click();
   await L2.getByText('開房的人也可以加一台電腦').waitFor();
+  // 等人的時候還能換：換成桃紅，房主那邊的座位馬上跟著變
+  const waitPick = L2.getByRole('radiogroup', { name: '你的棋子顏色' });
+  if ((await waitPick.getByRole('radio', { checked: true }).getAttribute('aria-label')) !== '草綠') throw new Error('要用加入時選的顏色');
+  await waitPick.getByRole('radio', { name: '桃紅' }).click();
+  await L1.locator('.seat-list li', { hasText: '朋友' }).locator('.ck-dot[style*="208, 58, 140"], .ck-dot[style*="#d03a8c"]').waitFor();
+  if (!(await L1.getByRole('radiogroup', { name: '你的棋子顏色' }).getByRole('radio', { name: /桃紅，朋友 在用/ }).isDisabled()))
+    throw new Error('房主不能選朋友在用的顏色');
   if (await L2.getByRole('button', { name: '加電腦開始' }).count()) throw new Error('只有房主可以加電腦');
   if (await L2.getByRole('button', { name: '換遊戲' }).count()) throw new Error('只有房主可以改玩法');
   await L1.locator('.add-bot').waitFor();
@@ -1118,6 +1138,9 @@ try {
     await pg.locator('.ck-battle').waitFor();
     await pg.locator('.ck-players li', { hasText: '電腦（簡單）' }).waitFor();
   }
+  // 開始了：顏色照等人時選的，不能再換
+  await L1.locator('.ck-players li', { hasText: '朋友' }).locator('.ck-dot[style*="208, 58, 140"], .ck-dot[style*="#d03a8c"]').waitFor();
+  if (await L2.getByRole('radiogroup', { name: /棋子顏色/ }).count()) throw new Error('開始後不該還能選顏色');
   let botMoved = false;
   for (let t = 0; t < 8 && !botMoved; t++) {
     let mover = null;

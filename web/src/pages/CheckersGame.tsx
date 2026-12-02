@@ -2,9 +2,10 @@
  * 跳棋：2～3 個人輪流走，先把棋子全部移到對面角落的人贏。
  * 沒有準備階段：人到齊就擺好開始（再來一局也一樣）。
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   canStopAt,
+  checkerColorOf,
   hopCount,
   legalMoves,
   singleHops,
@@ -20,7 +21,7 @@ import { useToast } from '../components/Toasts';
 import { TurnBanner, shortName, type TurnEvent, type TurnKind } from '../components/TurnBanner';
 import { RematchActions, ResultModal, useResultModal } from '../components/ResultModal';
 import { PokeButton } from '../components/Chat';
-import { CHECKER_COLORS, CheckersBoard, type BoardPlayer } from '../components/CheckersBoard';
+import { CheckersBoard, type BoardPlayer } from '../components/CheckersBoard';
 import type { Act } from './Room';
 
 interface Props {
@@ -69,6 +70,10 @@ export function CheckersBattle({ game, uid, act, botAct, onLeave, roomLabel }: P
   const mine = pegs[uid] ?? [];
   const movable = !myTurn ? [] : assist ? mine.filter((c) => legalMoves(occ, c, moveOpts).size > 0) : mine;
   const targets = assist && selected !== null && myTurn ? [...legalMoves(occ, selected, moveOpts).keys()] : [];
+  // ---- 棋子顏色 ----
+  const colorOf = (id: string) => checkerColorOf(game, id);
+  const myColor = colorOf(uid);
+
   // 輪到房裡的電腦：等一下再請伺服器讓電腦走（兩位真人都會送，伺服器用 seq 擋掉重複的）
   const botTurn = playing && !!game.turn && !!game.players[game.turn]?.bot;
   useEffect(() => {
@@ -157,7 +162,7 @@ export function CheckersBattle({ game, uid, act, botAct, onLeave, roomLabel }: P
       id === uid && jumping
         ? (pegs[id] ?? []).map((c) => (c === jumping[0] ? jumping[jumping.length - 1] : c))
         : (pegs[id] ?? []),
-    color: i,
+    color: checkerColorOf(game, id).hex,
     left: !!game.players[id]?.left,
   }));
 
@@ -195,7 +200,7 @@ export function CheckersBattle({ game, uid, act, botAct, onLeave, roomLabel }: P
     else reason = `${game.winner ? (game.players[game.winner]?.name ?? '對手') : '對手'}先把棋子全部送到對面角落了。`;
   }
 
-  const lastColor = last ? Math.max(0, ids.indexOf(last.by)) : 0;
+  const lastColor = last ? colorOf(last.by).hex : myColor.hex;
   const hint = !playing
     ? ''
     : !myTurn
@@ -217,7 +222,7 @@ export function CheckersBattle({ game, uid, act, botAct, onLeave, roomLabel }: P
           <p className="scoreline ck-scoreline">
             {ids.map((id, i) => (
               <span key={id} className={`ck-score${game.players[id]?.left ? ' is-left' : ''}`}>
-                <span className="ck-dot" style={{ background: CHECKER_COLORS[i] }} aria-hidden="true" />
+                <span className="ck-dot" style={{ background: colorOf(id).hex }} aria-hidden="true" />
                 <span className="score-name">{id === uid ? (game.players[id]?.name ?? '你') : game.players[id]?.name}</span>
                 <span className="score-num">{game.players[id]?.wins ?? 0}</span>
               </span>
@@ -263,14 +268,20 @@ export function CheckersBattle({ game, uid, act, botAct, onLeave, roomLabel }: P
             targets={targets}
             selected={assist ? selected : jumping ? jumping[jumping.length - 1] : (chain?.[0] ?? null)}
             lastPath={jumping ?? last?.path ?? null}
-            lastColor={jumping ? Math.max(0, ids.indexOf(uid)) : lastColor}
+            lastColor={jumping ? myColor.hex : lastColor}
             onCell={onCell}
             pieces={settings.pieces}
             openClick={!assist && myTurn && !!chain}
-            label={`跳棋棋盤，你是${['藍', '紅', '綠'][ids.indexOf(uid)] ?? ''}色，從下方出發`}
+            label={`跳棋棋盤，你是${myColor.name}色，從下方出發`}
           />
         </div>
         <aside className="ck-side">
+          <div className="ck-my-color">
+            <span className="ck-dot ck-dot--big" style={{ background: myColor.hex }} aria-hidden="true" />
+            <span>
+              你的棋子：<b>{myColor.name}色</b>
+            </span>
+          </div>
           <ol className="ck-players">
             {ids.map((id, i) => {
               const seat = game.seats?.[id] ?? 0;
@@ -278,7 +289,7 @@ export function CheckersBattle({ game, uid, act, botAct, onLeave, roomLabel }: P
               const n = homeCount(pegs[id] ?? [], seat, settings.pieces);
               return (
                 <li key={id} className={`${game.turn === id ? 'is-turn' : ''}${left ? ' is-left' : ''}`}>
-                  <span className="ck-dot" style={{ background: CHECKER_COLORS[i] }} aria-hidden="true" />
+                  <span className="ck-dot" style={{ background: colorOf(id).hex }} aria-hidden="true" />
                   <span className="ck-player-name">
                     {game.players[id]?.name}
                     {id === uid && <span className="lb-you">你</span>}

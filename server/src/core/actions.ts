@@ -21,6 +21,7 @@ import {
   leaveGame,
   makeGuess,
   moveChecker,
+  setPegColor,
   addBot,
   runBotTurn,
   updateSettings,
@@ -88,6 +89,7 @@ export const ACTIONS = [
   'fire',
   'guess',
   'move',
+  'pegColor',
   'settings',
   'addBot',
   'botMove',
@@ -314,7 +316,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
       const settings = normalizeSettings(body.settings);
       for (let attempt = 0; attempt < 8; attempt++) {
         const id = generateRoomCode(rng);
-        const rec = createGameRecord({ id, uid, name, settings, now: now() });
+        const rec = createGameRecord({ id, uid, name, settings, now: now(), color: body.color });
         if (await store.create(rec)) return viewFor(rec, uid);
       }
       throw new GameError('INTERNAL', '暫時無法建立房間，請再試一次');
@@ -325,7 +327,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
       await syncProfile().catch((e) => console.error('更新排行榜名字失敗', e));
       const id = normalizeRoomCode(body.gameId);
       const name = normalizeName(body.name);
-      const rec = await mutate(id, (r) => joinGame(r, uid, name, now(), rng));
+      const rec = await mutate(id, (r) => joinGame(r, uid, name, now(), rng, body.color));
       return viewFor(rec, uid);
     }
 
@@ -368,6 +370,13 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
       // 「自己跳」模式會送來一跳一跳的路線
       const path = Array.isArray(body.path) ? (body.path as unknown[]).slice(0, 80).map((c) => int(c, 'path')) : null;
       const rec = await mutate(id, (r) => moveChecker(r, uid, from, to, now(), path));
+      return viewFor(rec, uid);
+    }
+
+    case 'pegColor': {
+      // 跳棋換棋子顏色
+      const id = normalizeRoomCode(body.gameId);
+      const rec = await mutate(id, (r) => setPegColor(r, uid, body.color, now()));
       return viewFor(rec, uid);
     }
 

@@ -5635,3 +5635,99 @@ button.medal-card:focus-visible {
     bottom: 12px;
   }
 }
+
+/* 跳棋：選棋子顏色 */
+.pegcolor-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  gap: 8px;
+  max-width: 420px;
+}
+
+.pegcolor-swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.pegcolor-swatch-dot {
+  width: 78%;
+  height: 78%;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1.5px rgba(24, 46, 112, 0.22);
+}
+
+.pegcolor-swatch:hover:not(:disabled) .pegcolor-swatch-dot {
+  transform: scale(1.08);
+}
+
+.pegcolor-swatch:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
+}
+
+/* 選中的：外面一圈墨水色 */
+.pegcolor-swatch.is-on {
+  border-color: var(--ink);
+}
+
+/* 別人在用：淡掉、打一條斜線 */
+.pegcolor-swatch.is-taken {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.pegcolor-swatch.is-taken::after {
+  content: '';
+  position: absolute;
+  width: 90%;
+  height: 2px;
+  background: var(--text);
+  transform: rotate(-45deg);
+}
+
+.ck-my-color {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.ck-my-color b {
+  font-weight: inherit;
+  color: var(--ink);
+}
+
+.ck-dot--big {
+  width: 20px;
+  height: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pegcolor-swatch:hover:not(:disabled) .pegcolor-swatch-dot {
+    transform: none;
+  }
+}
+
+/* 對戰畫面右邊那欄比較窄：色票固定一排 6 個，不要把欄位撐開 */
+.ck-side {
+  min-width: 0;
+}
+
+/* 等人時、加入房間時選棋子顏色 */
+.waiting-color,
+.join-color {
+  max-width: 26rem;
+}
+
+.waiting-color .hint,
+.join-color .hint {
+  margin: 0;
+}
