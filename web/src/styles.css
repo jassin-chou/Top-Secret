@@ -15,6 +15,8 @@
   --ink: #223f94;
   --ink-deep: #182e70;
   --ink-wash: rgba(34, 63, 148, 0.13);
+  /* 次要按鈕的淡藍底：一看就知道可以按 */
+  --ink-tint: rgba(34, 63, 148, 0.09);
   --red: #cf2338;
   --green: #1d8a4e;
   --graphite: #5d626a;
@@ -210,7 +212,7 @@ a.btn {
 }
 
 .btn--outline {
-  background: transparent;
+  background: var(--ink-tint);
   color: var(--ink);
 }
 
@@ -219,12 +221,13 @@ a.btn {
   color: var(--ink-deep);
 }
 
+/* 比較不重要的按鈕：沒有框線，但一樣有淡藍底，不會看起來像一般文字 */
 .btn--quiet {
-  background: transparent;
+  background: var(--ink-tint);
   border-color: transparent;
   color: var(--ink);
-  padding-left: 0.6em;
-  padding-right: 0.6em;
+  padding-left: 1em;
+  padding-right: 1em;
 }
 
 .btn--quiet:hover:not(:disabled) {
@@ -235,7 +238,7 @@ a.btn {
 .btn.is-armed {
   color: var(--red);
   border-color: var(--red);
-  background: transparent;
+  background: rgba(207, 35, 56, 0.08);
 }
 
 .btn--wide {
@@ -941,7 +944,7 @@ input {
 }
 
 .step-back {
-  margin-left: -0.6em;
+  margin-right: 4px;
 }
 
 .step-trail {
@@ -1450,8 +1453,18 @@ input {
   color: var(--muted);
 }
 
-.waiting > .btn--quiet {
-  margin-left: -0.6em;
+.room-code-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+/* 再按一次才真的取消：顏色加深提醒 */
+.btn--danger.is-armed {
+  color: #ffffff;
+  background: #a81a2c;
+  border-color: #a81a2c;
 }
 
 .lan-invite {
@@ -2156,6 +2169,12 @@ input {
   border-radius: var(--radius);
   background: rgba(34, 63, 148, 0.07);
   color: var(--ink);
+}
+
+/* 設定沒問題時是空的：不留一塊灰底 */
+.create-status:empty {
+  padding: 0;
+  background: none;
 }
 
 .create-status.is-error {
@@ -6001,7 +6020,7 @@ button.medal-card:focus-visible {
   }
 
   .waiting > .waiting-label,
-  .waiting > .room-code {
+  .waiting > .room-code-row {
     order: 0;
   }
 

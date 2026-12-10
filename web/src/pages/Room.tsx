@@ -63,7 +63,6 @@ function WaitingPegColor({ game, uid, act }: { game: GameDoc; uid: string; act: 
           setBusy(false);
         }}
       />
-      <p className="hint">開始前都可以換，開始後就固定了。打斜線的是別人在用的顏色。</p>
     </fieldset>
   );
 }
@@ -269,16 +268,21 @@ function Waiting({
     });
   }, [backend, game.id]);
 
-  const copy = async (text: string) => {
+  const copy = async (text: string, what = '邀請連結') => {
     const ok = await copyText(text);
-    toast(ok ? '已複製邀請連結，貼給朋友就可以了' : '無法自動複製，請手動選取連結', ok ? 'info' : 'error');
+    toast(ok ? `已複製${what}，貼給朋友就可以了` : `無法自動複製，請手動選取${what}`, ok ? 'info' : 'error');
   };
   return (
     <section className="waiting">
       <p className="waiting-label">房號</p>
-      <p className="room-code" aria-label={`房號 ${game.id.split('').join(' ')}`}>
-        {prettyCode(game.id)}
-      </p>
+      <div className="room-code-row">
+        <p className="room-code" aria-label={`房號 ${game.id.split('').join(' ')}`}>
+          {prettyCode(game.id)}
+        </p>
+        <button type="button" className="btn btn--outline btn--small" onClick={() => copy(game.id, '房號')}>
+          複製房號
+        </button>
+      </div>
       {/* 目前玩的遊戲：開房的人在朋友進來前可以直接換 */}
       <section className={`room-rules${isHost ? ' is-editable' : ''}`} aria-label="這間房間的玩法">
         <p className="room-rules-label">這間房間玩的是 {MODE_NAME[game.settings.mode]}</p>
@@ -378,6 +382,7 @@ function Waiting({
           : '等朋友加入中。對方打開連結、輸入暱稱就會進來，你不用重新整理。'}
       </p>
       <ConfirmButton
+        className="btn btn--danger"
         label={game.hostId === uid && game.playerIds.length === 1 ? '取消房間' : '離開房間'}
         confirmLabel={game.hostId === uid && game.playerIds.length === 1 ? '確定取消？' : '確定離開？'}
         onConfirm={onLeave}
@@ -431,7 +436,6 @@ function JoinPrompt({ game, act }: { game: GameDoc; act: Act }) {
         <fieldset className="setting join-color">
           <legend>選你的棋子顏色</legend>
           <PegColorPicker value={color} taken={taken} onPick={setColor} label="選你的棋子顏色" />
-          <p className="hint">開始後就不能換了。打斜線的是別人在用的顏色。</p>
         </fieldset>
       )}
       {saved ? (
