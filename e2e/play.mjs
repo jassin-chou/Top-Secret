@@ -117,8 +117,9 @@ try {
 
   step('5×5 的棋盤放經典飛機只能放 1 架');
   await A.getByRole('radio', { name: '5×5' }).check();
-  await A.getByText('這個大小最多放得下 1 架').waitFor();
-  if (!(await A.getByRole('radio', { name: '2 架' }).isDisabled())) throw new Error('2 架應該被停用');
+  // 放不下的架數會停用；沒問題時不再顯示一長串說明
+  await A.getByRole('radio', { name: '2 架', disabled: true }).waitFor();
+  if (await A.locator('.create-status').innerText()) throw new Error('設定沒問題時不該顯示說明');
   await A.getByRole('radio', { name: /客機/ }).check();
   await A.getByText('「客機」至少要 7×7 的棋盤').waitFor();
   if (!(await A.getByRole('button', { name: '開房間' }).isDisabled())) throw new Error('放不下時不能開房');
@@ -139,7 +140,7 @@ try {
   await A.getByText('「火箭」共 6 格').waitFor();
   await A.getByRole('radio', { name: '7×7' }).check();
   await A.getByRole('radio', { name: '2 架' }).check();
-  await A.getByText('7×7 方格，每人 2 架「火箭」').waitFor();
+  await A.locator('.create-status:empty').waitFor({ state: 'attached' });
   await shot(A, '01b-create-custom');
   await A.getByRole('button', { name: '開房間' }).click();
   await A.getByText('等朋友加入中').waitFor();
@@ -398,7 +399,7 @@ try {
   await P.getByRole('heading', { name: '海戰棋設定' }).waitFor();
   await P.getByRole('radio', { name: /小艦隊/ }).check();
   await P.getByRole('radio', { name: '7×7' }).check();
-  await P.getByText('7×7 方格，每人 3 艘船，共 7 格').waitFor();
+  await P.locator('.create-status:empty').waitFor({ state: 'attached' });
   // 自訂艦隊：加一艘超級航艦（6 格）在 7×7 也放得下；大艦隊在 6×6 放不下
   await P.getByRole('radio', { name: /大艦隊/ }).check();
   await P.getByRole('radio', { name: '6×6' }).check();
@@ -501,9 +502,7 @@ try {
   await Q.locator('.mode-big', { hasText: '幾A幾B' }).click();
   await Q.getByRole('heading', { name: '幾A幾B設定' }).waitFor();
   await Q.getByRole('radio', { name: '3 位' }).check();
-  await Q.getByText('猜 3 位數，數字不重複，總共有 720 種可能的密碼。').waitFor();
   await Q.getByRole('radio', { name: /可以，例如/ }).check();
-  await Q.getByText('總共有 1,000 種').waitFor();
   await Q.getByRole('radio', { name: /不可以/ }).check();
   await shot(Q, '17-ab-setup');
   await Q.getByRole('button', { name: '跟電腦練習' }).click();
@@ -773,7 +772,6 @@ try {
   await R1.locator('.mode-big', { hasText: '終極密碼' }).click();
   await R1.getByRole('heading', { name: '終極密碼設定' }).waitFor();
   await R1.getByRole('radio', { name: '1～30' }).check();
-  await R1.getByText('系統會在 1～30 之間藏一個數字').waitFor();
   await R1.getByRole('button', { name: '開房間' }).click();
   await R1.getByText('等朋友加入中').waitFor();
   const rcode = R1.url().split('#/r/')[1];
@@ -864,7 +862,6 @@ try {
   await C2.getByRole('radio', { name: /4 顆/ }).check();
   await C2.getByRole('radio', { name: /6 色/ }).check();
   await C2.getByRole('radio', { name: /可以（經典）/ }).check();
-  await C2.getByText('總共有 1,296 種可能的排法').waitFor();
   await shot(C2, '29-color-setup');
   await C2.getByRole('radio', { name: '困難' }).check();
   await C2.getByRole('button', { name: '跟電腦練習' }).click();
@@ -942,7 +939,6 @@ try {
   await shot(K1, '33a-super-jump-help');
   await sj.getByRole('button', { name: '知道了' }).click();
   await sj.waitFor({ state: 'hidden' });
-  await K1.getByText('3 人對戰，每人 6 顆棋子').waitFor();
   await shot(K1, '33-checkers-setup');
   await K1.getByRole('button', { name: '開房間' }).click();
   await K1.getByText('還差 2 位').waitFor();
@@ -1056,7 +1052,6 @@ try {
   await K6.getByRole('radio', { name: /自己找跳法/ }).check();
   // 選自己的棋子顏色（記在這台裝置上）
   await K6.getByRole('radiogroup', { name: '你的棋子顏色' }).getByRole('radio', { name: '薄荷' }).click();
-  await K6.getByText('自己找跳法。').waitFor();
   await K6.getByRole('button', { name: '跟電腦練習' }).click();
   await K6.locator('.banner--mine').waitFor({ timeout: 10000 });
   // 開局就是剛剛選的薄荷色；對戰中不能換
@@ -1086,6 +1081,10 @@ try {
   await L1.getByRole('button', { name: '開房間' }).click();
   await L1.getByRole('button', { name: '複製邀請連結' }).waitFor();
   const lcode = L1.url().split('#/r/')[1];
+  // 房號旁邊可以直接複製；取消房間是紅色按鈕
+  await L1.getByRole('button', { name: '複製房號' }).click();
+  await L1.locator('.toast', { hasText: /已複製房號|無法自動複製/ }).waitFor();
+  if (!(await L1.getByRole('button', { name: '取消房間' }).evaluate((b) => b.classList.contains('btn--danger')))) throw new Error('取消房間要是紅色按鈕');
   await L1.locator('.room-rules', { hasText: '這間房間玩的是 飛機版' }).waitFor();
   await shot(L1, '40b-waiting-room-rules');
   // 「調整細項」到目前玩法的設定頁；上方可以直接切換遊戲，不用按返回

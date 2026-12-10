@@ -23,7 +23,6 @@ import {
   MIN_PLANES,
   MIN_SHIP_LEN,
   MIN_SIZE,
-  NO_DIAGONAL_TOUCH,
   SHAPE_PRESETS,
   checkFleet,
   checkShape,
@@ -204,7 +203,6 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
   const fleetCells = fleet.reduce((a, b) => a + b, 0);
 
   // ----- 狀態文字 -----
-  const apart = NO_DIAGONAL_TOUCH ? '完全分開：不能重疊、不能貼在一起，斜角也不能碰到' : '分開，不能貼在一起';
   let status: { text: string; error: boolean };
   let settings: Settings | null = null;
   if (mode === 'checkers') {
@@ -369,7 +367,6 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
               }}
               label="你的棋子顏色"
             />
-            <p className="hint">開始前都可以換（等人的時候也行），開始後就固定了。跟別人撞色時，晚進來的人要換一個。會記在這台裝置上。</p>
           </fieldset>
           <fieldset className="setting">
             <legend>落點提示</legend>
@@ -598,14 +595,9 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
         </fieldset>
       )}
 
-      {isBoard && (
-        <p className="hint">
-          {mode === 'plane' ? `兩架以上時，飛機之間要${apart}。` : `船只能橫放或直放，船之間要${apart}。`}
-        </p>
-      )}
-
+      {/* 設定有問題才說明原因；沒問題就不多話，想看規則的人會按「怎麼玩」 */}
       <p className={`create-status${status.error ? ' is-error' : ''}`} role="status">
-        {status.text}
+        {status.error ? status.text : ''}
       </p>
       <div className="create-actions">
         <button type="button" className="btn" onClick={create} disabled={!canCreate}>
