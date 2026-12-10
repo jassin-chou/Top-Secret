@@ -5731,3 +5731,557 @@ button.medal-card:focus-visible {
 .join-color .hint {
   margin: 0;
 }
+
+/* ==========================================================================
+   手機版：重要的東西放進第一個畫面，少滑一點
+   （只在窄螢幕生效，電腦版不變）
+   ========================================================================== */
+@media (max-width: 640px) {
+  /* 頂部色帶：一行就好，字標不換行 */
+  .topbar {
+    margin-bottom: 12px;
+  }
+
+  .topbar-inner {
+    min-height: 52px;
+    gap: 10px;
+    padding: 6px 0;
+  }
+
+  .wordmark {
+    gap: 8px;
+    font-size: var(--step-0);
+    white-space: nowrap;
+  }
+
+  .logo-tile {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+  }
+
+  .logo {
+    width: 22px;
+  }
+
+  .wordmark-en {
+    display: none;
+  }
+
+  /* 每一頁的上下間距收小 */
+  .step {
+    gap: 18px;
+    padding-top: 4px;
+  }
+
+  .step-head {
+    gap: 4px;
+  }
+
+  .step-title {
+    font-size: var(--step-2);
+  }
+
+  /* ---------- 首頁：兩個主要選項一進來就看得到 ---------- */
+  .step--start {
+    gap: 20px;
+    padding-top: 8px;
+  }
+
+  .start-hero {
+    grid-template-columns: minmax(0, 1fr) 96px;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .start-hero .title {
+    font-size: clamp(2.4rem, 12vw, 3rem);
+  }
+
+  .start-hero .title-stamp {
+    margin-top: 8px;
+    font-size: 0.85rem;
+  }
+
+  .start-hero .lede {
+    grid-column: 1 / -1;
+    margin-top: 0;
+    font-size: var(--step-0);
+  }
+
+  .start-hero > div:first-child {
+    display: contents;
+  }
+
+  .start-board {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .start-board .board-coords,
+  .start-board text {
+    display: none;
+  }
+
+  .choice-grid,
+  .mode-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  /* 卡片改成橫的：圖在左、字在右 */
+  .choice-card,
+  .mode-big {
+    grid-template-columns: 56px minmax(0, 1fr);
+    column-gap: 14px;
+    row-gap: 2px;
+    align-items: center;
+    min-height: 0;
+    padding: 14px 16px;
+    border-radius: 16px;
+  }
+
+  .choice-art,
+  .mode-big-art {
+    grid-row: 1 / span 2;
+    justify-content: center;
+    gap: 4px;
+    height: 56px;
+    margin: 0;
+  }
+
+  .choice-art .shape-preview,
+  .mode-big-art .shape-preview {
+    width: 44px;
+    height: 44px;
+  }
+
+  .choice-ships,
+  .mode-big-ships {
+    display: none;
+  }
+
+  .mode-big-art > .ship-icon,
+  .mode-big-ships:only-child {
+    display: grid;
+  }
+
+  .choice-art--code {
+    width: 56px;
+    font-size: 0.8rem;
+    letter-spacing: 0.12em;
+  }
+
+  .choice-title,
+  .mode-big-name {
+    font-size: var(--step-1);
+    align-self: end;
+  }
+
+  .choice-desc,
+  .mode-big-desc {
+    align-self: start;
+    font-size: var(--step--1);
+    line-height: 1.5;
+  }
+
+  /* 選玩法：「怎麼玩」縮成卡片右上角的小問號 */
+  .mode-option {
+    position: relative;
+    gap: 0;
+  }
+
+  .mode-option .mode-big {
+    padding-right: 52px;
+  }
+
+  .mode-option .help-btn {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    background: none;
+    font-size: 0;
+  }
+
+  .mode-option .help-btn > span {
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+
+  /* ---------- 設定頁：選項小一點，「開房間」固定在下面 ---------- */
+  .segmented {
+    gap: 6px;
+  }
+
+  .segmented label {
+    min-width: 0;
+    padding: 4px 12px;
+  }
+
+  .shape-cards {
+    gap: 6px;
+  }
+
+  .shape-card {
+    padding: 6px 4px;
+  }
+
+  .pegcolor-picker {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 4px;
+    max-width: none;
+  }
+
+  .create-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 15;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0 calc(-1 * var(--gutter)) -64px;
+    padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--grid);
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(6px);
+  }
+
+  .create-actions > .btn {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .create-actions > .btn:only-child {
+    grid-row: auto;
+    grid-column: 1 / -1;
+  }
+
+  .create-actions .practice,
+  .create-actions .practice-row {
+    display: contents;
+  }
+
+  .create-actions .practice-label {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    font-size: var(--step--1);
+  }
+
+  .create-actions .practice-row .segmented {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+
+  .create-actions .practice-row .btn {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  .create-actions .btn {
+    width: 100%;
+    padding-inline: 0.6em;
+  }
+
+  /* ---------- 等待頁：狀態和房號先看到，其他往下 ---------- */
+  .waiting {
+    gap: 12px;
+    padding-top: 4px;
+  }
+
+  .waiting > * {
+    order: 3;
+  }
+
+  .waiting > .waiting-label,
+  .waiting > .room-code {
+    order: 0;
+  }
+
+  .waiting > .waiting-status {
+    order: 1;
+  }
+
+  .waiting > .invite {
+    order: 2;
+  }
+
+  .waiting-label {
+    margin-bottom: -10px;
+  }
+
+  .room-code {
+    font-size: 2.4rem;
+  }
+
+  .waiting-status {
+    margin-top: -4px;
+  }
+
+  .invite {
+    flex-wrap: nowrap;
+  }
+
+  .invite .invite-link {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .invite .btn {
+    flex: none;
+    padding-inline: 1em;
+  }
+
+  .room-rules {
+    gap: 8px;
+    padding: 12px 14px;
+    border-radius: 14px;
+  }
+
+  /* ---------- 擺飛機／艦隊：棋盤下面的東西擠在一個畫面 ---------- */
+  .placement-grid {
+    gap: 12px;
+  }
+
+  .placement-side {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px 12px;
+    padding-top: 0;
+  }
+
+  .placement-side > * {
+    grid-column: 1 / -1;
+  }
+
+  .placement-side > .count {
+    grid-column: 1;
+  }
+
+  .placement-side > .dir-row {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 8px;
+  }
+
+  .placement-side .shape-preview--md {
+    width: 44px;
+    height: 44px;
+  }
+
+  .placement-side .dir-text {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .placement-side .dir-now {
+    display: none;
+  }
+
+  .placement-side > .hint {
+    font-size: var(--step--1);
+  }
+
+  .placement-side > .btn-row {
+    grid-column: 1;
+  }
+
+  .placement-side > .btn--wide {
+    grid-column: 2;
+    grid-row: 3;
+    width: auto;
+  }
+
+  .placement-side > .btn-row {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+
+  .placement-side > .btn-row .btn {
+    padding-inline: 0.6em;
+    white-space: nowrap;
+  }
+
+  /* 聊天列薄一點，少擋畫面 */
+  .chat-dock {
+    padding-top: 6px;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom));
+  }
+
+  .chat-dock-open,
+  .chat-dock .poke-btn {
+    min-height: 38px;
+  }
+
+  /* ---------- 排行榜的獎牌：一排三個 ---------- */
+  .medal-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .medal-card {
+    padding: 10px 4px 8px;
+  }
+
+  .medal-card .medal {
+    width: 40px;
+    height: 40px;
+    margin-bottom: 2px;
+  }
+
+  .medal-card-name {
+    font-size: var(--step--1);
+  }
+
+  .medal-card-desc,
+  .medal-card-tier,
+  .medal-card-date {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+}
+
+/* 手機版（續）：小圖示、設定頁固定列、對戰頁 */
+@media (max-width: 640px) {
+  .mode-big-art {
+    width: 56px;
+    overflow: hidden;
+  }
+
+  /* 橫的小圖排成兩行，才塞得進左邊的小格子 */
+  .mode-big-art .code-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 4px;
+  }
+
+  .mode-big-art > .mode-big-ab {
+    zoom: 0.7;
+  }
+
+  .mode-big-art > .mode-big-range {
+    flex-direction: column;
+    gap: 4px;
+    zoom: 0.5;
+  }
+
+  .mode-big-art .mode-big-range-sep {
+    display: none;
+  }
+
+  .mode-big-art > .peg-row {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 4px;
+    zoom: 0.6;
+  }
+
+  .mode-big-art > .mode-big-ck {
+    width: 48px;
+    height: auto;
+  }
+
+  .chip-option {
+    padding: 3px 12px;
+  }
+
+  /* 固定列要貼齊畫面兩邊；練習說明收起來，難度放在練習按鈕上方 */
+  .create > .create-actions {
+    justify-self: stretch;
+  }
+
+  .create-actions .practice-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .create-actions .practice-row .segmented label {
+    padding: 2px 10px;
+    font-size: var(--step--1);
+  }
+
+  /* 等待頁：不讓長連結把版面撐出畫面 */
+  .waiting {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .waiting > * {
+    max-width: 100%;
+  }
+
+  /* 對戰：打對方的棋盤在上；自己的棋盤縮小放左邊，戰況放右邊 */
+  .enemy {
+    gap: 8px;
+  }
+
+  .enemy .board-caption {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .enemy .board-caption h2 {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: var(--step-0);
+  }
+
+  .enemy .board-caption .chip {
+    flex: none;
+    padding: 2px 8px;
+  }
+
+  .mine {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 8px 14px;
+    align-items: start;
+  }
+
+  .mine > * {
+    grid-column: 2;
+  }
+
+  .mine > .board-caption,
+  .mine > .log {
+    grid-column: 1 / -1;
+  }
+
+  .mine > .board {
+    grid-column: 1;
+    grid-row: 2 / span 4;
+    max-width: none;
+  }
+
+  .mine .shape-ref {
+    font-size: var(--step--1);
+  }
+
+  .mine .shape-ref .muted {
+    display: none;
+  }
+
+  .mine .tally {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}
+
+/* 手機矮螢幕：擺飛機時棋盤跟著螢幕高度縮小，「準備開戰」才不會被擠到下面 */
+@media (max-width: 640px) {
+  .placement-board .board {
+    max-width: max(260px, calc(100svh - 400px));
+    margin-inline: auto;
+  }
+}
