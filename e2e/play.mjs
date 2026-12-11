@@ -753,12 +753,12 @@ try {
   await G.waitForFunction(() => document.querySelectorAll('.lb-row.is-me .medal-btn').length === 4);
   await G.getByText(/自動顯示最稀有的 4 面/).waitFor();
 
-  await G.getByRole('button', { name: '飛機版', exact: true }).click();
+  await G.getByLabel('玩法').selectOption({ label: '飛機版' });
   await G.getByText('上榜的人裡還沒有人跟真人玩過飛機版').waitFor();
-  await G.getByRole('button', { name: '幾A幾B', exact: true }).click();
+  await G.getByLabel('玩法').selectOption({ label: '幾A幾B' });
   await G.locator('.lb-row.is-me').waitFor();
   await G.setViewportSize({ width: 390, height: 844 });
-  await G.getByRole('button', { name: '全部', exact: true }).click();
+  await G.getByLabel('玩法').selectOption({ label: '全部玩法' });
   await G.waitForTimeout(200);
   await shot(G, '24-leaderboard-mobile');
   const overflow = await G.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -850,7 +850,7 @@ try {
 
   step('對戰紀錄：點進終極密碼那局，看得到密碼和每一步');
   await R1.getByRole('link', { name: '對戰紀錄' }).click();
-  await R1.getByRole('button', { name: '終極密碼', exact: true }).click();
+  await R1.getByLabel('玩法').selectOption({ label: '終極密碼' });
   await R1.locator('a.history-item', { hasText: '終極密碼' }).first().click();
   await R1.getByRole('heading', { name: /終極密碼\s+對 小怕/ }).waitFor();
   await R1.locator('.range-record .ab-codes', { hasText: '這局的密碼' }).waitFor();
@@ -1027,7 +1027,7 @@ try {
   step('對戰紀錄：跳棋那局，對手兩個名字，可以一步一步重播');
   await K1.getByRole('dialog').getByRole('button', { name: '看棋盤' }).click();
   await K1.getByRole('link', { name: '對戰紀錄' }).click();
-  await K1.getByRole('button', { name: '跳棋', exact: true }).click();
+  await K1.getByLabel('玩法').selectOption({ label: '跳棋' });
   await K1.locator('a.history-item', { hasText: '小跳、蹦蹦' }).first().click();
   await K1.getByRole('heading', { name: /跳棋\s+對 小跳、蹦蹦/ }).waitFor();
   await K1.getByText(/第 6 \/ 6 步/).waitFor();

@@ -8,6 +8,7 @@ import type { Account, Backend } from '../net/backend';
 import { Avatar, GoogleButton } from '../components/Account';
 import { shortName } from '../components/TurnBanner';
 import { useToast } from '../components/Toasts';
+import { GameFilter } from '../components/GameFilter';
 import { MODE_NAME } from './Lobby';
 import { useSocial } from '../lib/social';
 
@@ -183,19 +184,7 @@ export function HistoryPage({ backend, account, onSignIn, onSignOut, navigate, v
         </div>
       ) : (
         <>
-          <div className="history-filters" role="group" aria-label="依玩法篩選">
-            {FILTERS.map((f) => (
-              <button
-                key={f}
-                type="button"
-                className={`filter-chip${filter === f ? ' is-on' : ''}`}
-                aria-pressed={filter === f}
-                onClick={() => setFilter(f)}
-              >
-                {f === 'all' ? '全部' : MODE_NAME[f]}
-              </button>
-            ))}
-          </div>
+          <GameFilter value={filter} options={FILTERS} onChange={setFilter} />
 
           <Tally entries={shown} />
 
