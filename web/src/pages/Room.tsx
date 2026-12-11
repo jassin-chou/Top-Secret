@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   BOT_LEVELS,
   checkerColorOf,
@@ -98,16 +98,83 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
     setGame((prev) => (prev && prev.updatedAt > next.updatedAt ? prev : next));
   }, []);
 
+  // 重新訂閱用：數字一變，下面的 watch 就會整個重來
+  const [subKey, setSubKey] = useState(0);
+  // 最後一次收到房間更新的時間（給下面的「太久沒消息」檢查用）
+  const lastUpdate = useRef(Date.now());
+
   useEffect(() => {
+    lastUpdate.current = Date.now();
     return backend.watch(code, {
       onView: (p) => {
+        lastUpdate.current = Date.now();
         if (p.game) applyGame(p.game);
         if (p.me !== undefined) setMe(p.me);
       },
       onFatal: setFatal,
       onConnection: setConn,
     });
-  }, [backend, code, applyGame]);
+  }, [backend, code, applyGame, subKey]);
+
+  const gameRef = useRef<GameDoc | null>(null);
+  gameRef.current = game;
+
+  /**
+   * 直接跟伺服器要一次最新狀態。
+   * always：一定把即時連線重接（切回前景時）；不然只有發現漏掉更新時才重接。
+   */
+  const resync = useCallback(
+    async (always: boolean) => {
+      lastUpdate.current = Date.now();
+      let missed = always;
+      try {
+        const v = await backend.call<GameView>('state', { gameId: code });
+        const before = gameRef.current?.updatedAt ?? 0;
+        if (v?.game && v.game.updatedAt > before) missed = true;
+        if (v?.game) applyGame(v.game);
+        if (v?.me !== undefined) setMe(v.me);
+      } catch {
+        // 拿不到就算了，重接之後會再推
+      }
+      if (!missed) return;
+      await backend.reconnect?.().catch(() => {});
+      setSubKey((k) => k + 1);
+    },
+    [backend, code, applyGame],
+  );
+
+  // iOS 切回前景、從上一頁回來、網路恢復時：即時連線常常卡住不更新，主動補一次
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 1500) void resync(true);
+    };
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) void resync(true);
+    };
+    const onOnline = () => void resync(true);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('online', onOnline);
+    // 保險：畫面開著但太久沒收到任何更新（連線默默卡死），就自己問一次伺服器
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible' && Date.now() - lastUpdate.current > 25_000) void resync(false);
+    }, 5_000);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('online', onOnline);
+      clearInterval(timer);
+    };
+  }, [resync]);
+
+  // 一直顯示「重新連線中」超過 8 秒：多半是連線卡住了，重接一次
+  useEffect(() => {
+    if (conn !== 'reconnecting') return;
+    const t = setTimeout(() => void resync(true), 8_000);
+    return () => clearTimeout(t);
+  }, [conn, resync]);
 
   const act: Act = useCallback(
     async (action, body = {}) => {

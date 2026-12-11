@@ -14,7 +14,7 @@ import {
   updateCurrentUser,
   type User,
 } from 'firebase/auth';
-import { connectFirestoreEmulator, doc, getFirestore, onSnapshot } from 'firebase/firestore';
+import { connectFirestoreEmulator, disableNetwork, doc, enableNetwork, getFirestore, onSnapshot } from 'firebase/firestore';
 import type { GameDoc, PrivateDoc } from '@planehunt/shared';
 import { callApi, type Account, type Backend } from './backend';
 
@@ -126,6 +126,13 @@ export function createFirebaseBackend(apiBase: string): Backend {
     async call(action, body) {
       const token = await currentUser().getIdToken();
       return callApi(apiBase, token, action, body);
+    },
+    async reconnect() {
+      try {
+        await disableNetwork(db);
+      } finally {
+        await enableNetwork(db);
+      }
     },
     watchSocial(uid, onChange, onError) {
       // 自己的好友文件有變動（有人申請、接受、邀請）就通知；

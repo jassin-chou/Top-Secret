@@ -198,6 +198,11 @@ export function Battle({ game, me, uid, act, onLeave, roomLabel }: Props) {
     [canAutoMark, autoMark, settings, myShots],
   );
   const knownPlanes = finished ? [] : deduced.flatMap((d) => (d.known ? [d.known] : []));
+
+  // 剛打中機頭：整架飛機不會自己現形，很容易被當成 BUG，要講清楚
+  const lastMine = myShots.length ? myShots.reduce((a, b) => (b.n > a.n ? b : a)) : null;
+  const headHit = playing && canAutoMark && lastMine?.r === 'head' ? lastMine : null;
+  const headInfo = headHit ? deduced.find((d) => d.head.x === headHit.x && d.head.y === headHit.y) : undefined;
   const emptyAround =
     isShip && total > 1
       ? surroundingCells(sunkPlaced, size).filter((c) => !shotAt.has(cellKey(c.x, c.y)))
@@ -260,6 +265,14 @@ export function Battle({ game, me, uid, act, onLeave, roomLabel }: Props) {
           </p>
         )}
       </ResultModal>
+
+      {headHit && (
+        <HeadHitNote
+          at={coordLabel(headHit.x, headHit.y)}
+          autoMark={autoMark}
+          options={headInfo ? (headInfo.known ? 1 : headInfo.options.length) : 0}
+        />
+      )}
 
       <div className="battle-grid">
         <div className="enemy">
@@ -338,7 +351,7 @@ export function Battle({ game, me, uid, act, onLeave, roomLabel }: Props) {
                 ? `紅色虛線是${oppName}藏${noun}的位置。`
                 : ''}
           </p>
-          {playing && canAutoMark && <AutoMarkStatus on={autoMark} deduced={deduced} headsFound={myShots.filter((x) => x.r === 'head').length} />}
+          {playing && canAutoMark && !headHit && <AutoMarkStatus on={autoMark} deduced={deduced} headsFound={myShots.filter((x) => x.r === 'head').length} />}
         </div>
 
         <aside className="mine">
@@ -401,6 +414,24 @@ export function Battle({ game, me, uid, act, onLeave, roomLabel }: Props) {
 
       <Legend mode={mode} />
     </section>
+  );
+}
+
+/** 打中機頭後的提醒：這架已經算找到了，但整架飛機不會自動顯示 */
+function HeadHitNote({ at, autoMark, options }: { at: string; autoMark: boolean; options: number }) {
+  let more: string;
+  if (!autoMark) {
+    more = '機頭只有一格，看不出飛機朝哪邊，所以整架不會自動顯示，機身也不用再打。想讓系統幫你推出位置，可以開「標示邊界」。';
+  } else if (options === 1) {
+    more = '整架的位置推出來了，紅框就是它，框旁邊淡淡的點一定是空的。';
+  } else {
+    more = `機頭只有一格，這架飛機還有 ${options} 種可能的方向，所以還沒框出整架。多打幾砲把其他方向排除掉，就會自動框出來。`;
+  }
+  return (
+    <p className="headhit-note" role="status">
+      <b>命中 {at} 的機頭，這架算找到了！</b>
+      {more}
+    </p>
   );
 }
 

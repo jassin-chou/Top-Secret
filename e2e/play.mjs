@@ -290,6 +290,17 @@ try {
     if (!planesA.some((pl) => pl.x === m.x && pl.y === m.y)) bMoves.push(m);
   }
 
+  step('B 的手機切到背景再回來（模擬 iOS 鎖螢幕）：會自己跟伺服器對一次，畫面不卡');
+  const setVisibility = (page, state) =>
+    page.evaluate((st) => {
+      Object.defineProperty(document, 'visibilityState', { value: st, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, state);
+  await setVisibility(B, 'hidden');
+  await B.waitForTimeout(1800);
+  await setVisibility(B, 'visible');
+  await B.locator('.battle').waitFor();
+
   // A 先做一個鉛筆記號（右鍵）
   const mk = await cellPoint(A, 0, 6, 0);
   await A.mouse.click(mk.x, mk.y, { button: 'right' });
@@ -312,10 +323,12 @@ try {
         const hints = () => A.locator('.enemy .empty-hint, .enemy .plane--sunk').count();
         await A.getByRole('button', { name: '標示邊界', exact: true }).waitFor();
         if ((await hints()) !== 0) throw new Error('預設不該自動標記');
-        await A.locator('.automark-status', { hasText: '可以按上方的「標示邊界」' }).waitFor();
+        // 打中機頭時整架不會現形：要有醒目的提醒，不然玩家會以為是 BUG
+        await A.locator('.headhit-note', { hasText: /這架算找到了.*可以開「標示邊界」/ }).waitFor();
+        await shot(A, '07a-head-hit-note');
         await A.getByRole('button', { name: '標示邊界', exact: true }).click();
         await A.getByRole('button', { name: '標示邊界：開' }).waitFor();
-        await A.locator('.automark-status', { hasText: /種可能的方向|都推出來了/ }).waitFor();
+        await A.locator('.headhit-note', { hasText: /種可能的方向|位置推出來了/ }).waitFor();
         const on = await hints();
         await shot(A, '07b-auto-mark');
         if (!(await A.evaluate(() => localStorage.getItem('planehunt.autoMark')))) throw new Error('偏好要記在這台裝置');

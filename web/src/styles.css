@@ -3331,8 +3331,8 @@ html.is-poked .content {
   .room-head > .btn,
   .room-head > button {
     flex: none;
-    padding-left: 0;
-    padding-right: 0;
+    padding-left: 1em;
+    padding-right: 1em;
   }
 
   .room-title {
@@ -3726,7 +3726,7 @@ html.is-poked .content {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0;
+  gap: 4px;
 }
 
 .lb-more {
@@ -5952,8 +5952,8 @@ button.medal-card:focus-visible {
   }
 
   .pegcolor-picker {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: 4px;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 8px;
     max-width: none;
   }
 
@@ -6122,7 +6122,7 @@ button.medal-card:focus-visible {
 
   .placement-side > .btn-row {
     flex-wrap: nowrap;
-    gap: 0;
+    gap: 8px;
   }
 
   .placement-side > .btn-row .btn {
@@ -6303,4 +6303,23 @@ button.medal-card:focus-visible {
     max-width: max(260px, calc(100svh - 400px));
     margin-inline: auto;
   }
+}
+
+/* 打中機頭的提醒：黃底，一眼看得到 */
+.headhit-note {
+  margin: 0 0 8px;
+  padding: 10px 14px;
+  border: 1.5px solid #e2c84a;
+  border-radius: 12px;
+  background: #fff6c9;
+  color: #5c4a00;
+  font-size: var(--step--1);
+  line-height: 1.6;
+}
+
+.headhit-note b {
+  display: block;
+  font-weight: 400;
+  font-size: var(--step-0);
+  color: #3f3300;
 }
