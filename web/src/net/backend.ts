@@ -50,6 +50,11 @@ export interface Backend {
    * Firebase 直接監聽 Firestore；本機模式沒有這個功能，改成定時重新讀取。
    */
   watchSocial?(uid: string, onChange: () => void, onError: () => void): () => void;
+  /**
+   * 把即時連線整個斷開再接回來。iOS 的瀏覽器切到背景、鎖螢幕之後，
+   * 連線有時會「卡住但不報錯」，畫面就停在舊狀態；回到前景時呼叫這個來救回來。
+   */
+  reconnect?(): Promise<void>;
 }
 
 export class ApiError extends Error {
