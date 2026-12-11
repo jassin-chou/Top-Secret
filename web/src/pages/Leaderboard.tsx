@@ -21,6 +21,7 @@ import type { Account, Backend } from '../net/backend';
 import { GoogleButton } from '../components/Account';
 import { Medal } from '../components/Medal';
 import { useToast } from '../components/Toasts';
+import { GameFilter } from '../components/GameFilter';
 import type { LeaderRowView, MyStats } from '../lib/api';
 import { MODE_NAME } from './Lobby';
 
@@ -133,19 +134,7 @@ export function LeaderboardPage({ backend, account, onSignIn }: Props) {
         </div>
       )}
 
-      <div className="history-filters" role="group" aria-label="依玩法看排行">
-        {SCOPES.map((s) => (
-          <button
-            key={s}
-            type="button"
-            className={`filter-chip${scope === s ? ' is-on' : ''}`}
-            aria-pressed={scope === s}
-            onClick={() => setScope(s)}
-          >
-            {s === 'all' ? '全部' : MODE_NAME[s]}
-          </button>
-        ))}
-      </div>
+      <GameFilter value={scope} options={SCOPES} onChange={setScope} />
 
       {error ? (
         <div className="history-empty">
