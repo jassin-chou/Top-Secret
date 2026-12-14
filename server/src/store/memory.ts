@@ -51,9 +51,15 @@ export class MemoryStore implements ObservableStore {
     mine.set(entry.id, structuredClone(entry));
   }
 
-  async listHistory(uid: string, limit: number): Promise<HistoryEntry[]> {
-    const all = [...(this.history.get(uid)?.values() ?? [])];
-    return structuredClone(all.sort((a, b) => b.finishedAt - a.finishedAt).slice(0, limit));
+  async listHistory(uid: string, opts: { since?: number; limit?: number } = {}): Promise<HistoryEntry[]> {
+    const since = opts.since ?? -Infinity;
+    const all = [...(this.history.get(uid)?.values() ?? [])].filter((e) => e.finishedAt > since);
+    all.sort((a, b) => b.finishedAt - a.finishedAt);
+    return structuredClone(opts.limit ? all.slice(0, opts.limit) : all);
+  }
+
+  async countHistory(uid: string): Promise<number> {
+    return this.history.get(uid)?.size ?? 0;
   }
 
   async getHistory(uid: string, id: string): Promise<HistoryEntry | null> {

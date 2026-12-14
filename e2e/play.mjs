@@ -1272,6 +1272,57 @@ try {
   await F1.context().close();
   await F2.context().close();
 
+  step('對戰紀錄沒有 100 局上限：分頁，每頁 15／50／100 筆；新的一局會補進來');
+  const ctxH = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const H = await ctxH.newPage();
+  await H.goto(`${BASE}#/history`);
+  await H.getByRole('heading', { name: '對戰紀錄' }).waitFor();
+  // 直接送 120 局練習紀錄（跟練習打完時瀏覽器送的一樣）
+  await H.evaluate(async () => {
+    const token = sessionStorage.getItem('planehunt.localToken');
+    for (let i = 0; i < 120; i++) {
+      await fetch('/api/record', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          entry: { mode: i % 2 ? 'ab' : 'range', result: i % 3 ? 'win' : 'lose', myName: '翻頁', oppName: '電腦（普通）', gameId: `PG${String(i).padStart(4, '0')}`, round: 1, summary: '測試', moves: 3 },
+        }),
+      });
+    }
+  });
+  await H.reload();
+  await H.locator('.pager-range', { hasText: '第 1–15 局，共 120 局' }).waitFor();
+  if ((await H.locator('.history-item').count()) !== 15) throw new Error('預設一頁 15 筆');
+  if (await H.getByText(/只顯示最近/).count()) throw new Error('不該再有 100 局上限');
+  await shot(H, '25-history-pager');
+  await H.getByRole('button', { name: '下一頁' }).click();
+  await H.locator('.pager-range', { hasText: '第 16–30 局' }).waitFor();
+  await H.getByLabel('跳到第幾頁').selectOption('8');
+  await H.locator('.pager-range', { hasText: '第 106–120 局' }).waitFor();
+  if (!(await H.getByRole('button', { name: '下一頁' }).isDisabled())) throw new Error('最後一頁不能再下一頁');
+  await H.locator('.pager-size select').selectOption('100');
+  await H.locator('.pager-range', { hasText: '第 1–100 局，共 120 局' }).waitFor();
+  if ((await H.locator('.history-item').count()) !== 100) throw new Error('每頁 100 筆');
+  // 換玩法：只算那個玩法，回到第 1 頁
+  await H.getByLabel('玩法').selectOption({ label: '終極密碼' });
+  await H.locator('.pager-range', { hasText: '共 60 局' }).waitFor();
+  // 每頁筆數記在這台裝置上；再多一局：只補新的那一局（瀏覽器存著舊的）
+  await H.evaluate(async () => {
+    const token = sessionStorage.getItem('planehunt.localToken');
+    await fetch('/api/record', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ entry: { mode: 'range', result: 'win', myName: '翻頁', oppName: '電腦（普通）', gameId: 'PGNEW1', round: 1, summary: '最新', moves: 2 } }),
+    });
+  });
+  const histCalls = [];
+  H.on('request', (r) => r.url().endsWith('/api/history') && histCalls.push(r.postData() ?? ''));
+  await H.reload();
+  await H.locator('.pager-range', { hasText: '共 121 局' }).waitFor();
+  if (await H.locator('.pager-size select').inputValue() !== '100') throw new Error('每頁筆數要記住');
+  if (!histCalls.some((b) => b.includes('since'))) throw new Error('應該只跟伺服器要新的紀錄');
+  await ctxH.close();
+
   step('提示訊息會自動消失');
   await A.waitForTimeout(4600);
   if (await A.locator('.toast').count()) throw new Error('toast 沒有自動消失');

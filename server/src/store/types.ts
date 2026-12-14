@@ -11,8 +11,13 @@ export interface GameStore {
   update(id: string, fn: (rec: GameRecord) => GameRecord): Promise<GameRecord>;
   /** 寫入一筆對戰紀錄（同一個 entry.id 重複寫入會覆蓋） */
   addHistory(uid: string, entry: HistoryEntry): Promise<void>;
-  /** 最新的在前面 */
-  listHistory(uid: string, limit: number): Promise<HistoryEntry[]>;
+  /**
+   * 對戰紀錄，最新的在前面。
+   * since：只要比這個時間更新的（瀏覽器已經存了舊的，只補新的）；limit：最多幾筆
+   */
+  listHistory(uid: string, opts?: { since?: number; limit?: number }): Promise<HistoryEntry[]>;
+  /** 一共有幾筆對戰紀錄（給瀏覽器檢查自己存的是不是完整的） */
+  countHistory(uid: string): Promise<number>;
   /** 一筆對戰紀錄（含逐步紀錄）；找不到回傳 null */
   getHistory(uid: string, id: string): Promise<HistoryEntry | null>;
   /** 戰績與獎牌；沒有資料時回傳 null */

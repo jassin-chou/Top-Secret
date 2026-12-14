@@ -71,9 +71,19 @@ export class FirestoreStore implements GameStore {
     return snap.exists ? (snap.data() as HistoryEntry) : null;
   }
 
-  async listHistory(uid: string, limit: number): Promise<HistoryEntry[]> {
-    const snap = await this.historyCol(uid).orderBy('finishedAt', 'desc').limit(limit).get();
+  async listHistory(uid: string, opts: { since?: number; limit?: number } = {}): Promise<HistoryEntry[]> {
+    // 篩選和排序都用 finishedAt 同一個欄位：Firestore 內建的索引就夠，不用另外建
+    let q = this.historyCol(uid).orderBy('finishedAt', 'desc');
+    if (opts.since !== undefined) q = q.where('finishedAt', '>', opts.since);
+    if (opts.limit) q = q.limit(opts.limit);
+    const snap = await q.get();
     return snap.docs.map((d) => d.data() as HistoryEntry);
+  }
+
+  async countHistory(uid: string): Promise<number> {
+    // 計數查詢：每 1000 筆只算 1 次讀取，比把紀錄全部讀出來便宜很多
+    const snap = await this.historyCol(uid).count().get();
+    return snap.data().count;
   }
 
   private playerRef(uid: string) {
