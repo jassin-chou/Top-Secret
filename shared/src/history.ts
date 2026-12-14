@@ -8,8 +8,26 @@ import { normalizeSettings, opponentOf, othersOf } from './engine.js';
 import { CELLS, checkerColorOf, hopCount, pegColor, seatsFor } from './checkers.js';
 import { isBoardSettings, pieceCount, validatePlacement } from './plane.js';
 import { codeLength, codeSymbols, isCodeSettings } from './code.js';
+import { reviewShots, summarizeReview } from './review.js';
 import { HOUSE_ID } from './types.js';
-import type { GameDoc, GameMode, GameRecord, Guess, Plane, Settings, Shot, ShotResult } from './types.js';
+import type { GameDoc, GameMode, GameRecord, Guess, Plane, PlaneSettings, Settings, Shot, ShotResult } from './types.js';
+
+/** 飛機版覆盤摘要：推理分數、幾砲打在最好的格子、最幸運的一砲、幾次推到 100% */
+export interface PlaneReviewStats {
+  score: number;
+  shots: number;
+  best: number;
+  /** 打中機頭的砲裡，當時機率最低的（第一砲不算） */
+  lucky?: number;
+  sure: number;
+}
+
+export function planeReviewStats(settings: PlaneSettings, shots: Shot[]): PlaneReviewStats {
+  const sum = summarizeReview(reviewShots(settings, shots));
+  const out: PlaneReviewStats = { score: sum.score, shots: sum.shots, best: sum.bestPicks, sure: sum.sureHeads };
+  if (sum.luckiest !== null) out.lucky = Math.round(sum.luckiest * 10000) / 10000;
+  return out;
+}
 
 /** 一方在這局的完整資料（結束後才記，所以棋子位置、密碼都可以公開） */
 export interface SideDetail {
@@ -70,6 +88,8 @@ export interface HistoryEntry {
   oppFound?: number;
   /** 飛機版：我的第一砲就打中機頭 */
   firstShotHead?: boolean;
+  /** 飛機版：賽後覆盤的摘要（給獎牌用；詳細的每一砲在紀錄頁再算） */
+  review?: PlaneReviewStats;
   /** 終極密碼：只剩 2 個數字時輪到我，還喊中安全的那個 */
   closeCall?: boolean;
   /** 跳棋：我一步最多連跳幾次 */
@@ -134,7 +154,10 @@ export function historyEntryFor(
     entry.hits = shots.filter((s) => s.r !== 'miss').length;
     entry.pieces = pieceCount(g.settings);
     entry.oppFound = g.found?.[opp] ?? 0;
-    if (g.settings.mode === 'plane') entry.firstShotHead = shots[0]?.r === 'head';
+    if (g.settings.mode === 'plane') {
+      entry.firstShotHead = shots[0]?.r === 'head';
+      if (shots.length) entry.review = planeReviewStats(g.settings, shots);
+    }
   }
   if (opts.level) entry.level = opts.level;
   entry.detail = gameDetail(rec, uid, opp);

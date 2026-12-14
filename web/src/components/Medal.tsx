@@ -179,6 +179,25 @@ function iconPaths(icon: MedalIcon, c: string, bg: string): ReactNode {
           <circle cx="8" cy="8" r="1.3" fill={c} />
         </>
       );
+    case 'lens':
+      // 放大鏡：覆盤、推理
+      return (
+        <>
+          <circle cx="6.6" cy="6.6" r="4.6" {...stroke} strokeWidth={1.9} />
+          <path d="M10 10l4.4 4.4" {...stroke} strokeWidth={2.4} />
+          <path d="M4.4 7.6l1.6-2 1.4 1.3 1.5-2.2" {...stroke} strokeWidth={1.2} />
+        </>
+      );
+    case 'dice':
+      // 骰子：運氣
+      return (
+        <>
+          <rect x="1.8" y="1.8" width="12.4" height="12.4" rx="2.6" fill={c} />
+          <circle cx="5" cy="5" r="1.25" fill={bg} />
+          <circle cx="8" cy="8" r="1.25" fill={bg} />
+          <circle cx="11" cy="11" r="1.25" fill={bg} />
+        </>
+      );
     case 'bolt':
       return <path d="M9.6.8 3 9.2h4.3L6.2 15.2l6.8-8.6H8.6z" fill={c} />;
     case 'shield':

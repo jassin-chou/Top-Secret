@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   BOT_LEVEL_NAME,
   coordLabel,
+  headOdds,
   homeCells,
   isBoardSettings,
   pieceShapes,
@@ -18,6 +19,7 @@ import {
   type GameDetail,
   type HistoryEntry,
   type Shot,
+  type ShotReview,
 } from '@planehunt/shared';
 import type { Backend } from '../net/backend';
 import { Board } from '../components/Board';
@@ -33,6 +35,7 @@ import { PegRow } from '../components/Pegs';
 import { CHECKER_COLORS, CheckersBoard } from '../components/CheckersBoard';
 import { PEG_PALETTE, pegColor } from '@planehunt/shared';
 import { homeCount, moveWords } from './CheckersGame';
+import { OddsLayer, OddsTag, ReviewCard, pct, usePlaneReviews } from '../components/PlaneReview';
 
 interface Props {
   backend: Backend;
@@ -282,6 +285,41 @@ function BoardReplay({
   const current = step > 0 ? steps[step - 1] : null;
   const myShots = shown.filter((s) => s.by === 'me');
   const oppShots = shown.filter((s) => s.by === 'opp');
+
+  // ---- 飛機版的賽後覆盤 ----
+  const planeSettings = mode === 'plane' ? settings : null;
+  const allMine = useMemo(() => [...(detail.me.shots ?? [])].sort((a, b) => a.n - b.n), [detail]);
+  const allOpp = useMemo(() => [...(detail.opp.shots ?? [])].sort((a, b) => a.n - b.n), [detail]);
+  const reviews = usePlaneReviews(planeSettings, allMine, allOpp);
+  const [showOdds, setShowOdds] = useState(true);
+  // 現在要看誰的哪一砲：這一步是誰打的就看誰；開局就看我的第一砲
+  const focusBy: 'me' | 'opp' = current?.by ?? 'me';
+  const focusList = focusBy === 'me' ? allMine : allOpp;
+  const focusIdx = current ? focusList.findIndex((s) => s.n === current.n) : 0;
+  const focusReview = reviews && focusIdx >= 0 ? (focusBy === 'me' ? reviews.me : reviews.opp)[focusIdx] : undefined;
+  const focusOdds = useMemo(() => {
+    if (!planeSettings || !showOdds || focusIdx < 0 || focusIdx >= focusList.length) return null;
+    const before = focusList.slice(0, focusIdx);
+    return {
+      odds: headOdds(planeSettings, before).p,
+      shot: new Set(before.map((s) => s.y * settings.size + s.x)),
+    };
+  }, [planeSettings, showOdds, focusIdx, focusList, settings.size]);
+  const reviewByN = useMemo(() => {
+    const m = new Map<number, ShotReview>();
+    if (reviews) for (const r of [...reviews.me, ...reviews.opp]) m.set(r.n, r);
+    return m;
+  }, [reviews]);
+  const oddsFor = (by: 'me' | 'opp') =>
+    focusOdds && focusBy === by ? (
+      <OddsLayer
+        size={settings.size}
+        odds={focusOdds.odds}
+        shot={focusOdds.shot}
+        chosen={current && current.by === by ? { x: current.x, y: current.y } : null}
+        best={focusReview?.bestAt ?? []}
+      />
+    ) : null;
   // 海戰棋：到這一步為止被擊沉的船
   const sunkBy = (shots: Step[]) => new Set(shots.filter((s) => s.r === 'sunk' && s.k !== undefined).map((s) => s.k!));
   const oppSunk = sunkBy(myShots);
@@ -302,8 +340,19 @@ function BoardReplay({
       ? '開局：雙方都藏好了，還沒有人開火'
       : '這局還沒有人開火就結束了';
 
+  // 這一砲的機率說明
+  const oddsLine =
+    planeSettings && current && focusReview
+      ? focusReview.isBest
+        ? `★ 當時最好的選擇：這格是機頭的機率 ${pct(focusReview.p)}`
+        : `這格是機頭的機率 ${pct(focusReview.p)}；當時最可能的是 ${focusReview.bestAt
+            .map((c) => coordLabel(c.x, c.y))
+            .join('、')}（${pct(focusReview.best)}）`
+      : null;
+
   return (
     <div className="replay">
+      {planeSettings && total > 0 && <ReviewCard reviews={reviews} oppName={oppName} />}
       {total > 0 && (
         <div className="replay-controls">
           <div className="replay-buttons">
@@ -333,7 +382,14 @@ function BoardReplay({
       )}
       <p className={`replay-caption${current ? ` replay-caption--${current.r}` : ''}`} aria-live="polite">
         {caption}
+        {oddsLine && <span className="replay-odds">{oddsLine}</span>}
       </p>
+      {planeSettings && total > 0 && (
+        <label className="odds-toggle">
+          <input type="checkbox" checked={showOdds} onChange={(e) => setShowOdds(e.target.checked)} />
+          在棋盤上顯示機頭機率（越黃越可能，數字是 %）
+        </label>
+      )}
 
       <div className="replay-boards">
         <figure className="replay-board">
@@ -342,6 +398,7 @@ function BoardReplay({
             <span className="muted">你打的 {myShots.length} 砲</span>
           </figcaption>
           <Board size={settings.size} label={`${oppName}的${area}`}>
+            {oddsFor('me')}
             {(detail.opp.pieces ?? []).map((p, i) => (
               <PieceShape key={i} mode={mode} plane={p} shape={shapes[i]} variant={oppSunk.has(i) ? 'sunk' : 'reveal'} />
             ))}
@@ -358,6 +415,7 @@ function BoardReplay({
             </span>
           </figcaption>
           <Board size={settings.size} label={`你的${area}`}>
+            {oddsFor('opp')}
             {(detail.me.pieces ?? []).map((p, i) => (
               <PieceShape key={i} mode={mode} plane={p} shape={shapes[i]} variant={mySunk.has(i) ? 'sunk' : 'mine'} />
             ))}
@@ -387,6 +445,7 @@ function BoardReplay({
                   <span className="log-who">{s.by === 'me' ? '你' : oppName}</span>
                   <span className="log-at">{coordLabel(s.x, s.y)}</span>
                   <span className="log-res">{resultText(s, settings, s.by === 'opp')}</span>
+                  {planeSettings && <OddsTag r={reviewByN.get(s.n)} />}
                 </button>
               </li>
             ))}

@@ -147,7 +147,9 @@ export type MedalIcon =
   | 'chip'
   | 'bomb'
   | 'palette'
-  | 'pentad';
+  | 'pentad'
+  | 'lens'
+  | 'dice';
 
 /** 1 普通、2 稀有、3 史詩、4 傳說：排行榜上越稀有的排越前面 */
 export type MedalTier = 1 | 2 | 3 | 4;
@@ -169,6 +171,9 @@ interface MedalDef {
 const vsFriend = (e: HistoryEntry) => e.vs === 'friend';
 const cleanWin = (e: HistoryEntry) => e.result === 'win' && e.endReason === 'cleared';
 const boardMode = (e: HistoryEntry) => e.mode === 'plane' || e.mode === 'ship';
+/** 尋機頭跟真人、有覆盤資料；many：至少 2 架飛機（1 架太容易推） */
+const planeReview = (e: HistoryEntry, many = false) =>
+  vsFriend(e) && e.mode === 'plane' && e.review && (!many || (e.pieces ?? 0) >= 2) ? e.review : null;
 /** 台灣時間幾點 */
 const taipeiHour = (ts: number) => new Date(ts + 8 * 3600_000).getUTCHours();
 
@@ -208,6 +213,10 @@ const DEFS = [
     check: (_s, e) => vsFriend(e) && e.mode === 'checkers' && (e.longestHop ?? 0) >= 5 },
   { id: 'social', name: '好人緣', desc: '跟 5 位不同的人對戰過', tier: 2, shape: 'round', color: 'rose', icon: 'people',
     check: (s) => s.opponents.length >= 5 },
+  { id: 'review_lucky', name: '神來一筆', desc: '尋機頭跟真人對戰，用當時機率不到 5% 的一砲打中機頭（第一砲不算）', tier: 2, shape: 'star', color: 'amethyst', icon: 'dice',
+    check: (_s, e) => (planeReview(e)?.lucky ?? 1) < 0.05 },
+  { id: 'review_sure', name: '鐵口直斷', desc: '尋機頭跟真人對戰，一局裡有 2 砲是推到 100% 一定是機頭才開火', tier: 2, shape: 'shield', color: 'sapphire', icon: 'target',
+    check: (_s, e) => (planeReview(e)?.sure ?? 0) >= 2 },
   { id: 'bot_slayer', name: '電腦剋星', desc: '打敗「困難」的電腦', tier: 2, shape: 'hex', color: 'obsidian', icon: 'chip',
     check: (s) => s.botHardWins >= 1 },
 
@@ -226,6 +235,11 @@ const DEFS = [
     check: (s) => s.modes.checkers.bestStreak >= 5 },
   { id: 'pentathlon', name: '五項全能', desc: '尋機頭、海戰棋、幾A幾B、終極密碼、珠璣妙算都贏過真人', tier: 3, shape: 'diamond', color: 'gold', icon: 'pentad',
     check: (s) => (['plane', 'ship', 'ab', 'range', 'color'] as const).every((m) => s.modes[m].wins >= 1) },
+  { id: 'review_sharp', name: '料事如神', desc: '尋機頭跟真人對戰（2 架以上、至少 8 砲），賽後覆盤的推理分數 85 分以上', tier: 3, shape: 'hex', color: 'teal', icon: 'lens',
+    check: (_s, e) => {
+      const r = planeReview(e, true);
+      return !!r && r.shots >= 8 && r.score >= 85;
+    } },
   { id: 'wins_25', name: '常勝軍', desc: '贏真人 25 場', tier: 3, shape: 'star', color: 'gold', icon: 'trophy',
     check: (s) => s.wins >= 25 },
   { id: 'games_50', name: '身經百戰', desc: '跟真人打滿 50 場', tier: 3, shape: 'shield', color: 'obsidian', icon: 'swords',
@@ -243,6 +257,11 @@ const DEFS = [
     check: (s) => s.bestStreak >= 10 },
   { id: 'mind_reader', name: '讀心術', desc: '幾A幾B 跟真人對戰，3 次以內猜中', tier: 4, shape: 'star', color: 'obsidian', icon: 'eye',
     check: (_s, e) => vsFriend(e) && e.mode === 'ab' && cleanWin(e) && e.moves <= 3 },
+  { id: 'review_perfect', name: '完美覆盤', desc: '尋機頭跟真人對戰（2 架以上、至少 10 砲），每一砲都打在當時機率最高的格子', tier: 4, shape: 'crown', color: 'emerald', icon: 'lens',
+    check: (_s, e) => {
+      const r = planeReview(e, true);
+      return !!r && r.shots >= 10 && r.best === r.shots;
+    } },
   { id: 'bot_master', name: '人機大戰冠軍', desc: '打敗「困難」的電腦 10 次', tier: 4, shape: 'crown', color: 'silver', icon: 'chip',
     check: (s) => s.botHardWins >= 10 },
 ] as const satisfies readonly MedalDef[];

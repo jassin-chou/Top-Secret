@@ -10,3 +10,4 @@ export * from './history.js';
 export * from './chat.js';
 export * from './medals.js';
 export * from './social.js';
+export * from './review.js';

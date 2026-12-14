@@ -647,10 +647,24 @@ try {
   if ((await A.locator('.replay-board').count()) !== 2) throw new Error('要有雙方兩個棋盤');
   if ((await A.locator('.replay-board').first().locator('.plane--reveal').count()) === 0) throw new Error('對手的飛機位置要畫出來');
   await A.locator('.replay-caption', { hasText: '命中機頭' }).waitFor();
+  // 賽後覆盤：雙方的推理分數、每一砲的機率、棋盤上的機率
+  await A.locator('.review-card', { hasText: '你的推理分數' }).waitFor();
+  await A.locator('.review-card', { hasText: '小華的推理分數' }).waitFor();
+  await A.locator('.review-score b').first().waitFor();
+  const myScore = Number(await A.locator('.review-score b').first().innerText());
+  if (!(myScore >= 0 && myScore <= 100)) throw new Error(`推理分數要在 0～100：${myScore}`);
+  await A.locator('.replay-odds', { hasText: /機頭的機率|當時最好的選擇/ }).waitFor();
+  if ((await A.locator('.replay-log .log-odds').count()) !== Number(all)) throw new Error('每一砲都要有機率');
   await shot(A, '22b-record-plane');
   await A.getByRole('button', { name: '回到開局' }).click();
   await A.locator('.replay-count', { hasText: `第 0 / ${all} 步` }).waitFor();
   if (await A.locator('.replay-board .shot').count()) throw new Error('開局時棋盤上不該有砲彈');
+  // 開局：對手棋盤上顯示我第一砲之前的機率；可以關掉
+  await A.locator('.replay-board').first().locator('.odds-cell').first().waitFor({ state: 'attached' });
+  await shot(A, '22c-record-odds');
+  await A.getByLabel(/在棋盤上顯示機頭機率/).uncheck();
+  if (await A.locator('.odds-cell').count()) throw new Error('關掉之後棋盤上不該有機率');
+  await A.getByLabel(/在棋盤上顯示機頭機率/).check();
   await A.locator('.replay-log .log-item').first().click();
   await A.locator('.replay-count', { hasText: `第 1 / ${all} 步` }).waitFor();
   await A.getByRole('button', { name: '下一步' }).click();
@@ -667,7 +681,7 @@ try {
   await A.getByRole('heading', { name: '排行榜' }).waitFor();
   await A.getByRole('heading', { name: '登入 Google 才會上榜' }).waitFor();
   await A.locator('.medal-card.is-earned', { hasText: '初登場勝利' }).waitFor();
-  await A.getByText(/已獲得 \d+ \/ 32/).waitFor();
+  await A.getByText(/已獲得 \d+ \/ 36/).waitFor();
 
   step('排行榜：幾位（模擬的）Google 玩家互相打幾A幾B，名字用 Gmail 前綴');
   const G = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
