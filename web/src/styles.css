@@ -4133,7 +4133,14 @@ a.history-item:focus-visible {
 .replay-caption--head,
 .replay-caption--sunk {
   border-color: var(--red);
-  color: var(--red);
+  background: var(--red);
+  color: #ffffff;
+}
+
+.replay-caption--head .replay-odds,
+.replay-caption--sunk .replay-odds {
+  color: #ffffff;
+  opacity: 0.92;
 }
 
 .replay-boards {
@@ -6377,10 +6384,10 @@ button.medal-card:focus-visible {
   pointer-events: none;
 }
 
-/* ---------- 飛機版賽後覆盤 ---------- */
+/* ---------- 賽後推理分數（飛機版、幾A幾B） ---------- */
 .review-card {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   margin-bottom: 18px;
   padding: 16px 18px;
   border: 1.5px solid var(--grid-strong);
@@ -6390,55 +6397,99 @@ button.medal-card:focus-visible {
 
 .review-card h2 {
   margin: 0;
-  font-size: var(--step-1);
+  font-size: var(--step-0);
+  color: var(--muted);
+  font-weight: 400;
 }
 
 .review-sides {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 20px;
 }
 
 .review-side {
   display: grid;
-  gap: 2px;
+  gap: 6px;
   align-content: start;
 }
 
 .review-who {
   margin: 0;
-  color: var(--muted);
-  font-size: var(--step--1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--step-0);
 }
 
 .review-score {
   margin: 0;
   color: var(--ink);
-  line-height: 1.1;
+  line-height: 1;
 }
 
 .review-score b {
-  font-size: 2.4rem;
+  font-size: 2.6rem;
   font-weight: 400;
 }
 
-.review-facts {
+.review-bar {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--grid);
+  overflow: hidden;
+}
+
+.review-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink);
+}
+
+.review-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
-  font-size: var(--step--1);
-  line-height: 1.7;
 }
 
-.review-facts b {
-  font-weight: 400;
+.review-chips li {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--ink-tint);
   color: var(--ink);
+  font-size: var(--step--1);
+  white-space: nowrap;
 }
 
-.review-note {
-  margin: 0;
+.review-chips li.is-good {
+  background: #fff1c2;
+  color: #6b4d00;
+}
+
+.review-chips li.is-lucky {
+  background: #f3e8ff;
+  color: #5b2a86;
+}
+
+/* 幾A幾B 覆盤：每一猜之前→之後剩幾種 */
+.guess-table li:has(.guess-left) {
+  grid-template-columns: 2em 5em auto 1fr;
+}
+
+.guess-left {
+  justify-self: end;
   color: var(--muted);
   font-size: var(--step--1);
+  white-space: nowrap;
+}
+
+.guess-left.is-best {
+  color: #a06a00;
 }
 
 .replay-odds {
@@ -6515,6 +6566,14 @@ button.medal-card:focus-visible {
   }
 
   .review-score b {
-    font-size: 2rem;
+    font-size: 2.1rem;
+  }
+
+  .review-sides {
+    gap: 14px;
+  }
+
+  .review-chips li {
+    white-space: normal;
   }
 }
