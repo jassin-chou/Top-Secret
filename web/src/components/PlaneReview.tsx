@@ -43,47 +43,76 @@ export function usePlaneReviews(settings: PlaneSettings | null, me: Shot[], opp:
   return out;
 }
 
-function Side({ who, sum }: { who: string; sum: ReviewSummary }) {
+/** 覆盤卡片的一邊：名字、大大的分數、分數條，下面幾個短標籤 */
+export interface ReviewSideData {
+  who: string;
+  score: number;
+  chips: Array<{ text: string; title?: string; tone?: 'good' | 'lucky' }>;
+}
+
+function Side({ side }: { side: ReviewSideData }) {
   return (
     <div className="review-side">
-      <p className="review-who">{who}</p>
+      <p className="review-who">{side.who}</p>
       <p className="review-score">
-        <b>{sum.score}</b>
-        <span> 分</span>
+        <b>{side.score}</b> 分
       </p>
-      <ul className="review-facts">
-        <li>
-          打在最好的格子 <b>{sum.bestPicks}</b> / {sum.shots} 砲
-        </li>
-        {sum.luckiest !== null && sum.luckiestAt && (
-          <li>
-            最幸運的一砲：{coordLabel(sum.luckiestAt.x, sum.luckiestAt.y)}（當時只有 {pct(sum.luckiest)}）
-          </li>
-        )}
-        {sum.sureHeads > 0 && <li>推到 100% 才打的機頭：{sum.sureHeads} 個</li>}
-      </ul>
+      <span className="review-bar" aria-hidden="true">
+        <span style={{ width: `${side.score}%` }} />
+      </span>
+      {side.chips.length > 0 && (
+        <ul className="review-chips">
+          {side.chips.map((c) => (
+            <li key={c.text} className={c.tone ? `is-${c.tone}` : undefined} title={c.title}>
+              {c.text}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
 
-export function ReviewCard({ reviews, oppName }: { reviews: PlaneReviews | null; oppName: string }) {
-  if (!reviews) {
-    return (
-      <section className="review-card" aria-busy="true">
-        <h2>賽後覆盤</h2>
-        <p className="muted">分析每一砲中…</p>
-      </section>
-    );
-  }
+/** 賽後覆盤卡片（飛機版、幾A幾B 共用）；sides 還在算的時候傳 null */
+export function ReviewScores({ sides }: { sides: ReviewSideData[] | null }) {
   return (
-    <section className="review-card">
-      <h2>賽後覆盤</h2>
-      <div className="review-sides">
-        <Side who="你的推理分數" sum={summarizeReview(reviews.me)} />
-        <Side who={`${oppName}的推理分數`} sum={summarizeReview(reviews.opp)} />
-      </div>
-      <p className="review-note">每一砲打的格子是機頭的機率，跟當時最有可能的格子比；每砲都打在最可能的地方就是 100 分。</p>
+    <section className="review-card" aria-busy={!sides}>
+      <h2>賽後推理分數</h2>
+      {sides ? (
+        <div className="review-sides">
+          {sides.map((s) => (
+            <Side key={s.who} side={s} />
+          ))}
+        </div>
+      ) : (
+        <p className="muted">分析中…</p>
+      )}
     </section>
+  );
+}
+
+/** 飛機版：一方的摘要變成短標籤 */
+function planeSide(who: string, sum: ReviewSummary): ReviewSideData {
+  const chips: ReviewSideData['chips'] = [
+    { text: `最佳選擇 ${sum.bestPicks}/${sum.shots}`, title: '打在當時機率最高的格子', tone: sum.bestPicks > 0 ? 'good' : undefined },
+  ];
+  if (sum.sureHeads > 0) chips.push({ text: `必中機頭 ${sum.sureHeads}`, title: '推到 100% 一定是機頭才開火' });
+  // 機率夠低才算幸運：機率本來就高的命中不用特別提
+  if (sum.luckiest !== null && sum.luckiestAt && sum.luckiest < 0.2) {
+    chips.push({
+      text: `幸運一擊 ${coordLabel(sum.luckiestAt.x, sum.luckiestAt.y)}（${pct(sum.luckiest)}）`,
+      title: '當時機率很低卻打中機頭',
+      tone: 'lucky',
+    });
+  }
+  return { who, score: sum.score, chips };
+}
+
+export function ReviewCard({ reviews, oppName }: { reviews: PlaneReviews | null; oppName: string }) {
+  return (
+    <ReviewScores
+      sides={reviews ? [planeSide('你', summarizeReview(reviews.me)), planeSide(oppName, summarizeReview(reviews.opp))] : null}
+    />
   );
 }
 

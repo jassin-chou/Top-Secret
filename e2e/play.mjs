@@ -622,6 +622,11 @@ try {
   await Q.locator('.ab-codes', { hasText: '123' }).waitFor();
   await Q.locator('.ab-codes', { hasText: botSecret }).waitFor();
   await Q.locator('.ab-record .guess-table li').first().waitFor();
+  // 幾A幾B 也有賽後推理分數：每一猜標出「之前 → 之後剩幾種」
+  await Q.locator('.review-card', { hasText: '賽後推理分數' }).waitFor();
+  await Q.locator('.review-card .review-score b').first().waitFor();
+  await Q.locator('.ab-record .guess-left').first().waitFor();
+  if ((await Q.locator('.ab-record .guess-left').first().innerText()).indexOf('→') < 0) throw new Error('要顯示剩幾種可能');
   await shot(Q, '21b-record-ab');
   await Q.getByRole('button', { name: '返回對戰紀錄' }).click();
   await Q.getByRole('heading', { name: '對戰紀錄' }).waitFor();
@@ -647,9 +652,14 @@ try {
   if ((await A.locator('.replay-board').count()) !== 2) throw new Error('要有雙方兩個棋盤');
   if ((await A.locator('.replay-board').first().locator('.plane--reveal').count()) === 0) throw new Error('對手的飛機位置要畫出來');
   await A.locator('.replay-caption', { hasText: '命中機頭' }).waitFor();
+  const capBg = await A.locator('.replay-caption').evaluate((el) => getComputedStyle(el).backgroundColor);
+  if (capBg === 'rgba(0, 0, 0, 0)' || capBg.includes('255, 255, 255')) throw new Error(`命中機頭要紅底白字：${capBg}`);
   // 賽後覆盤：雙方的推理分數、每一砲的機率、棋盤上的機率
-  await A.locator('.review-card', { hasText: '你的推理分數' }).waitFor();
-  await A.locator('.review-card', { hasText: '小華的推理分數' }).waitFor();
+  await A.locator('.review-card', { hasText: '賽後推理分數' }).waitFor();
+  await A.locator('.review-who', { hasText: /^你$/ }).waitFor();
+  await A.locator('.review-who', { hasText: '小華' }).waitFor();
+  await A.locator('.review-chips li', { hasText: /最佳選擇 \d+\/\d+/ }).first().waitFor();
+  if (await A.locator('.review-note').count()) throw new Error('灰色說明已經拿掉');
   await A.locator('.review-score b').first().waitFor();
   const myScore = Number(await A.locator('.review-score b').first().innerText());
   if (!(myScore >= 0 && myScore <= 100)) throw new Error(`推理分數要在 0～100：${myScore}`);

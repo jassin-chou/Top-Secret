@@ -18,6 +18,11 @@ import {
   type CheckersSettings,
   type GameDetail,
   type HistoryEntry,
+  reviewGuesses,
+  summarizeGuessReview,
+  type AbSettings,
+  type Guess,
+  type GuessReview,
   type Shot,
   type ShotReview,
 } from '@planehunt/shared';
@@ -35,7 +40,7 @@ import { PegRow } from '../components/Pegs';
 import { CHECKER_COLORS, CheckersBoard } from '../components/CheckersBoard';
 import { PEG_PALETTE, pegColor } from '@planehunt/shared';
 import { homeCount, moveWords } from './CheckersGame';
-import { OddsLayer, OddsTag, ReviewCard, pct, usePlaneReviews } from '../components/PlaneReview';
+import { OddsLayer, OddsTag, ReviewCard, ReviewScores, pct, usePlaneReviews, type ReviewSideData } from '../components/PlaneReview';
 
 interface Props {
   backend: Backend;
@@ -131,7 +136,7 @@ export function GameRecordPage({ backend, id, navigate }: Props) {
       ) : d.settings.mode === 'color' ? (
         <ColorRecord detail={d} pegs={d.settings.pegs} oppName={opp} />
       ) : (
-        <AbRecord detail={d} oppName={opp} />
+        <AbRecord detail={d} oppName={opp} settings={d.settings as AbSettings} />
       )}
     </section>
   );
@@ -459,11 +464,41 @@ function BoardReplay({
 
 // ---------------------------------------------------------------------------
 
-function AbRecord({ detail, oppName }: { detail: GameDetail; oppName: string }) {
-  const mine = detail.me.guesses ?? [];
-  const theirs = detail.opp.guesses ?? [];
+/** 幾A幾B 覆盤：雙方每一猜之前／之後剩幾種、推理分數。比較大的設定要算一下，畫面先出來再算 */
+function useAbReviews(settings: AbSettings, mine: Guess[], theirs: Guess[]) {
+  const [out, setOut] = useState<{ me: GuessReview[]; opp: GuessReview[] } | null>(null);
+  useEffect(() => {
+    setOut(null);
+    const t = setTimeout(() => setOut({ me: reviewGuesses(settings, mine), opp: reviewGuesses(settings, theirs) }), 30);
+    return () => clearTimeout(t);
+  }, [settings, mine, theirs]);
+  return out;
+}
+
+function abSide(who: string, reviews: GuessReview[], digits: number): ReviewSideData {
+  const sum = summarizeGuessReview(reviews, digits);
+  const chips: ReviewSideData['chips'] = [
+    { text: `最佳猜法 ${sum.bestPicks}/${sum.guesses}`, title: '這一猜平均能刪掉的可能，跟當時最好的猜法一樣多', tone: sum.bestPicks > 0 ? 'good' : undefined },
+  ];
+  if (sum.solvedFrom === 1) chips.push({ text: '推到唯一解才猜', title: '猜之前只剩 1 種可能' });
+  else if (sum.solvedFrom !== null) {
+    chips.push({ text: `幸運猜中（剩 ${sum.solvedFrom} 種時）`, title: `猜中時還有 ${sum.solvedFrom} 種可能`, tone: 'lucky' });
+  }
+  return { who, score: sum.score, chips };
+}
+
+function AbRecord({ detail, oppName, settings }: { detail: GameDetail; oppName: string; settings: AbSettings }) {
+  const mine = useMemo(() => detail.me.guesses ?? [], [detail]);
+  const theirs = useMemo(() => detail.opp.guesses ?? [], [detail]);
+  const reviews = useAbReviews(settings, mine, theirs);
+  const byN = (list: GuessReview[] | undefined) => new Map((list ?? []).map((r) => [r.n, r]));
   return (
     <div className="ab-record">
+      {(mine.length > 0 || theirs.length > 0) && (
+        <ReviewScores
+          sides={reviews ? [abSide('你', reviews.me, settings.digits), abSide(oppName, reviews.opp, settings.digits)] : null}
+        />
+      )}
       <dl className="ab-codes">
         <div>
           <dt>你的密碼</dt>
@@ -476,8 +511,13 @@ function AbRecord({ detail, oppName }: { detail: GameDetail; oppName: string }) 
       </dl>
       <p className="hint">{detail.meFirst ? '這局你先猜。' : `這局${oppName}先猜。`}</p>
       <div className="ab-record-tables">
-        <GuessTable guesses={mine} label={`你猜${oppName}的密碼`} empty="你還沒猜就結束了。" />
-        <GuessTable guesses={theirs} label={`${oppName}猜你的密碼`} empty={`${oppName}還沒猜就結束了。`} />
+        <GuessTable guesses={mine} label={`你猜${oppName}的密碼`} empty="你還沒猜就結束了。" reviews={byN(reviews?.me)} />
+        <GuessTable
+          guesses={theirs}
+          label={`${oppName}猜你的密碼`}
+          empty={`${oppName}還沒猜就結束了。`}
+          reviews={byN(reviews?.opp)}
+        />
       </div>
     </div>
   );

@@ -202,3 +202,43 @@ test('review: history entries for plane games carry the review summary', () => {
   assert.ok(stats.score >= 0 && stats.score <= 100);
   assert.ok(typeof stats.lucky === 'number' && stats.lucky < 0.2);
 });
+
+test('ab review: counts what is left, rewards good guesses and spots a lucky finish', async () => {
+  const { reviewGuesses, summarizeGuessReview, abScore } = await import('../src/index.js');
+  const settings = { mode: 'ab' as const, digits: 3, repeat: false };
+  const secret = '345';
+  const play = (list: string[]) =>
+    list.map((g, n) => {
+      const r = abScore(secret, g);
+      return { g, a: r.a, b: r.b, n };
+    });
+
+  // 不重複的第一猜：每一種猜法都一樣好
+  const first = reviewGuesses(settings, play(['012']));
+  assert.equal(first[0].before, 720);
+  assert.equal(first[0].isBest, true);
+  assert.equal(first[0].q, 1);
+
+  // 剩下的數量要跟真的去數的一樣
+  const rv = reviewGuesses(settings, play(['012', '345']));
+  const left = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
+    .flatMap((a) => ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].flatMap((b) => ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].map((c) => a + b + c)))
+    .filter((c) => new Set(c).size === 3)
+    .filter((c) => {
+      const r = abScore(c, '012');
+      const t = abScore(secret, '012');
+      return r.a === t.a && r.b === t.b;
+    }).length;
+  assert.equal(rv[0].after, left);
+  assert.equal(rv[1].before, left);
+  assert.equal(rv[1].after, 0, '猜中了就是 0');
+  const sum = summarizeGuessReview(rv, 3);
+  assert.equal(sum.guesses, 2);
+  assert.equal(sum.solvedFrom, left, '猜中時還剩幾種');
+
+  // 明知不可能還猜：分數比較低
+  const silly = reviewGuesses(settings, play(['012', '012', '345']));
+  assert.equal(silly[1].consistent, false);
+  assert.ok(silly[1].q < 0.2, `重複猜同一組幾乎沒用：${silly[1].q}`);
+  assert.ok(summarizeGuessReview(silly, 3).score < summarizeGuessReview(rv, 3).score);
+});

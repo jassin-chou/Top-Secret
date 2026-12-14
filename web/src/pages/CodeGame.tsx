@@ -4,7 +4,7 @@
  *   CodeBattle  輪流猜對方的密碼
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { checkCode, opponentOf, randomCode, type AbSettings, type GameDoc, type Guess, type PrivateDoc } from '@planehunt/shared';
+import { checkCode, opponentOf, randomCode, type AbSettings, type GameDoc, type Guess, type PrivateDoc, type GuessReview } from '@planehunt/shared';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { useToast } from '../components/Toasts';
 import { useSessionState } from '../lib/util';
@@ -150,7 +150,34 @@ type Note = 'no' | 'yes';
 const NOTE_NEXT: Record<string, Note | undefined> = { none: 'no', no: 'yes', yes: undefined };
 const NOTE_LABEL: Record<string, string> = { none: '', no: '確定沒有', yes: '確定有' };
 
-export function GuessTable({ guesses, label, empty, highlight }: { guesses: Guess[]; label: string; empty: string; highlight?: number }) {
+/** 覆盤：「5040 → 72 種」，當時最好的猜法加 ★ */
+function GuessLeft({ r }: { r: GuessReview }) {
+  const fmt = (n: number) => n.toLocaleString('zh-TW');
+  return (
+    <span
+      className={`guess-left${r.isBest ? ' is-best' : ''}`}
+      title={r.isBest ? '當時最好的猜法之一' : `當時更好的猜法：${r.bestGuess}（平均剩 ${r.bestExpected.toFixed(1)} 種）`}
+    >
+      {r.isBest ? '★ ' : ''}
+      {fmt(r.before)} → {r.a === r.g.length ? '猜中' : `${fmt(r.after)} 種`}
+    </span>
+  );
+}
+
+export function GuessTable({
+  guesses,
+  label,
+  empty,
+  highlight,
+  reviews,
+}: {
+  guesses: Guess[];
+  label: string;
+  empty: string;
+  highlight?: number;
+  /** 對戰紀錄的覆盤：每一猜之前／之後還剩幾種可能（n → 覆盤） */
+  reviews?: Map<number, GuessReview>;
+}) {
   return (
     <div className="guess-table">
       <h3>{label}</h3>
@@ -165,6 +192,7 @@ export function GuessTable({ guesses, label, empty, highlight }: { guesses: Gues
               <span className={`guess-ab${g.a === 0 && g.b === 0 ? ' is-zero' : ''}`}>
                 <b>{g.a}</b>A<b>{g.b}</b>B
               </span>
+              {reviews?.get(g.n) && <GuessLeft r={reviews.get(g.n)!} />}
             </li>
           ))}
         </ol>
