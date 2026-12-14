@@ -6577,3 +6577,71 @@ button.medal-card:focus-visible {
     white-space: normal;
   }
 }
+
+/* ---------- 對戰紀錄分頁 ---------- */
+.history-list-top {
+  scroll-margin-top: 16px;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-top: 16px;
+}
+
+.pager-range {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.pager-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pager-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.pager select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 40px;
+  padding: 0.3em 2.4em 0.3em 1em;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ink-tint);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--step--1);
+  cursor: pointer;
+}
+
+.pager .game-filter-chevron {
+  right: 0.9em;
+}
+
+@media (max-width: 640px) {
+  .pager {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pager-nav {
+    justify-content: space-between;
+  }
+
+  .pager-range,
+  .pager-size {
+    align-self: center;
+  }
+}

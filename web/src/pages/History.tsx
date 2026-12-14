@@ -2,7 +2,8 @@
  * 對戰紀錄與帳號：#/history
  * 訪客也看得到這個分頁的紀錄；用 Google 登入後會永久保存、換裝置也看得到。
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { cachedHistory, syncHistory } from '../lib/historyCache';
 import { BOT_LEVEL_NAME, type GameMode, type HistoryEntry } from '@planehunt/shared';
 import type { Account, Backend } from '../net/backend';
 import { Avatar, GoogleButton } from '../components/Account';
@@ -87,15 +88,18 @@ export function HistoryPage({ backend, account, onSignIn, onSignOut, navigate, v
   const load = async () => {
     setError(null);
     try {
-      const res = await backend.call<{ entries: HistoryEntry[] }>('history');
-      setEntries(res.entries);
+      setEntries(await syncHistory(backend, uid));
     } catch (e) {
-      setError((e as Error).message);
+      // 連不上：至少先給看這台裝置上存的
+      const cached = cachedHistory(uid);
+      if (cached) setEntries(cached);
+      else setError((e as Error).message);
     }
   };
 
   useEffect(() => {
-    setEntries(null);
+    // 先顯示這台裝置上存的，背景再跟伺服器補新的
+    setEntries(cachedHistory(uid));
     void load();
     // 換帳號時重新讀取
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -107,6 +111,20 @@ export function HistoryPage({ backend, account, onSignIn, onSignOut, navigate, v
   const vsName =
     vs && (social?.friends.find((f) => f.uid === vs)?.name ?? versus.find((e) => e.vs === 'friend')?.oppName ?? '這位好友');
   const shown = useMemo(() => versus.filter((e) => filter === 'all' || e.mode === filter), [versus, filter]);
+
+  // 分頁：每頁幾筆記在這台裝置上
+  const [pageSize, setPageSize] = useLocalPageSize();
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(shown.length / pageSize));
+  const current = Math.min(page, pages);
+  const pageItems = shown.slice((current - 1) * pageSize, current * pageSize);
+  // 換玩法、換每頁筆數、換好友：回到第 1 頁
+  useEffect(() => setPage(1), [filter, pageSize, vs]);
+  const listTop = useRef<HTMLDivElement>(null);
+  const goPage = (p: number) => {
+    setPage(p);
+    listTop.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
 
   const signOut = async () => {
     setSigningOut(true);
@@ -188,11 +206,12 @@ export function HistoryPage({ backend, account, onSignIn, onSignOut, navigate, v
 
           <Tally entries={shown} />
 
+          <div ref={listTop} className="history-list-top" />
           {shown.length === 0 ? (
             <p className="muted">這個玩法還沒有紀錄。</p>
           ) : (
-            <ol className="history-list">
-              {shown.map((e) => (
+            <ol className="history-list" start={(current - 1) * pageSize + 1}>
+              {pageItems.map((e) => (
                 <li key={e.id}>
                   <a href={`#/history/${e.id}`} className={`history-item history-item--${e.result}`}>
                     <span className="history-stamp" aria-label={e.result === 'win' ? '贏' : '輸'}>
@@ -221,9 +240,112 @@ export function HistoryPage({ backend, account, onSignIn, onSignOut, navigate, v
               ))}
             </ol>
           )}
-          {entries.length >= 100 && <p className="hint">只顯示最近 100 局。</p>}
+          {shown.length > 0 && (
+            <Pager
+              page={current}
+              pages={pages}
+              total={shown.length}
+              pageSize={pageSize}
+              onPage={goPage}
+              onPageSize={setPageSize}
+            />
+          )}
         </>
       )}
     </section>
+  );
+}
+
+const PAGE_SIZES = [15, 50, 100] as const;
+const PAGE_SIZE_KEY = 'planehunt.historyPageSize';
+
+function useLocalPageSize(): [number, (n: number) => void] {
+  const [size, setSize] = useState<number>(() => {
+    try {
+      const n = Number(localStorage.getItem(PAGE_SIZE_KEY));
+      return (PAGE_SIZES as readonly number[]).includes(n) ? n : 15;
+    } catch {
+      return 15;
+    }
+  });
+  const set = (n: number) => {
+    setSize(n);
+    try {
+      localStorage.setItem(PAGE_SIZE_KEY, String(n));
+    } catch {
+      // 存不了就只在這次有效
+    }
+  };
+  return [size, set];
+}
+
+/** 分頁列：上一頁、第幾頁、下一頁，和每頁幾筆 */
+function Pager({
+  page,
+  pages,
+  total,
+  pageSize,
+  onPage,
+  onPageSize,
+}: {
+  page: number;
+  pages: number;
+  total: number;
+  pageSize: number;
+  onPage(p: number): void;
+  onPageSize(n: number): void;
+}) {
+  const from = (page - 1) * pageSize + 1;
+  const to = Math.min(total, page * pageSize);
+  return (
+    <nav className="pager" aria-label="對戰紀錄分頁">
+      <p className="pager-range">
+        第 {from}–{to} 局，共 {total} 局
+      </p>
+      {pages > 1 && (
+        <div className="pager-nav">
+          <button type="button" className="btn btn--outline btn--small" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+            上一頁
+          </button>
+          <label className="pager-page">
+            <span className="sr-only">跳到第幾頁</span>
+            <span className="game-filter-box">
+              <select value={page} onChange={(e) => onPage(Number(e.target.value))}>
+                {Array.from({ length: pages }, (_, i) => (
+                  <option key={i + 1} value={i + 1}>
+                    第 {i + 1} / {pages} 頁
+                  </option>
+                ))}
+              </select>
+              <Chevron />
+            </span>
+          </label>
+          <button type="button" className="btn btn--outline btn--small" disabled={page >= pages} onClick={() => onPage(page + 1)}>
+            下一頁
+          </button>
+        </div>
+      )}
+      <label className="pager-size">
+        每頁
+        <span className="game-filter-box">
+          <select value={pageSize} onChange={(e) => onPageSize(Number(e.target.value))}>
+            {PAGE_SIZES.map((n) => (
+              <option key={n} value={n}>
+                {n} 筆
+              </option>
+            ))}
+          </select>
+          <Chevron />
+        </span>
+      </label>
+    </nav>
+  );
+}
+
+function Chevron() {
+  return (
+    <svg className="game-filter-chevron" viewBox="0 0 12 8" aria-hidden="true">
+      <path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }

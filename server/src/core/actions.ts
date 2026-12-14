@@ -429,8 +429,18 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
     }
 
     case 'history': {
-      // 列表不帶逐步紀錄（點進去才拿），回應比較小
-      return { entries: (await store.listHistory(uid, HISTORY_LIMIT)).map(withoutDetail) };
+      // 列表不帶逐步紀錄（點進去才拿），回應比較小。
+      // since：瀏覽器已經存了這個時間以前的，只補更新的，再附上總數讓瀏覽器檢查有沒有缺
+      const since = Number(body.since);
+      if (Number.isFinite(since) && since > 0) {
+        const [entries, count] = await Promise.all([
+          store.listHistory(uid, { since, limit: HISTORY_LIMIT }),
+          store.countHistory(uid),
+        ]);
+        return { entries: entries.map(withoutDetail), count, full: false };
+      }
+      const entries = await store.listHistory(uid, { limit: HISTORY_LIMIT });
+      return { entries: entries.map(withoutDetail), count: entries.length, full: true };
     }
 
     case 'historyEntry': {
@@ -492,7 +502,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
           if (!(e instanceof GameError && e.code === 'NOT_FOUND')) throw e;
         }
       }
-      const old = await store.listHistory(from.uid, HISTORY_LIMIT);
+      const old = await store.listHistory(from.uid);
       await Promise.all(old.map((entry) => store.addHistory(uid, entry)));
       // 訪客時打的局也算進帳號的戰績（照時間先後，連勝才算得對）
       for (const entry of [...old].sort((a, b) => a.finishedAt - b.finishedAt)) await countGame(uid, entry);

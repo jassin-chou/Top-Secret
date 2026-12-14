@@ -101,7 +101,11 @@ export interface HistoryEntry {
   detail?: GameDetail;
 }
 
-export const HISTORY_LIMIT = 100;
+/**
+ * 一次最多送幾筆對戰紀錄給瀏覽器（只是保險：一般人打不到這麼多局；
+ * 列表不帶逐步紀錄，一筆不到 1KB，5000 筆也還在 Vercel 回應大小限制內）
+ */
+export const HISTORY_LIMIT = 5000;
 
 export function settingsSummary(s: Settings): string {
   if (s.mode === 'checkers') return `${s.players} 人、每人 ${s.pieces} 顆${s.superJump ? '，超級跳' : ''}${s.assist ? '' : '，自己跳'}`;

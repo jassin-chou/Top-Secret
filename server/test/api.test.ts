@@ -270,6 +270,24 @@ test('match history is written for both players and practice results can be save
   assert.equal((await c<Full>('historyEntry', { id: 'p-BAD234-1' })).entry.detail, undefined);
   await assert.rejects(c('record', { entry: { ...entry, mode: 'chess' } }), { code: 'BAD_REQUEST' });
   await assert.rejects(c('record', { entry: { ...entry, moves: -1 } }), { code: 'BAD_REQUEST' });
+
+  // 紀錄沒有 100 局上限；瀏覽器存了舊的，只跟伺服器要比 since 更新的，加上總數
+  type Paged = { entries: Array<{ id: string; finishedAt: number }>; count: number; full: boolean };
+  for (let i = 0; i < 105; i++) {
+    await c('record', { entry: { ...entry, gameId: `M${String(i).padStart(4, '0')}`, detail: undefined } });
+  }
+  const everything = await c<Paged>('history');
+  assert.equal(everything.full, true);
+  assert.equal(everything.entries.length, everything.count);
+  assert.ok(everything.count > 105, `全部都要拿得到：${everything.count}`);
+  const newest = everything.entries[0].finishedAt;
+  const nothingNew = await c<Paged>('history', { since: newest });
+  assert.equal(nothingNew.full, false);
+  assert.equal(nothingNew.entries.length, 0);
+  assert.equal(nothingNew.count, everything.count);
+  const older = everything.entries[10].finishedAt;
+  const some = await c<Paged>('history', { since: older });
+  assert.ok(some.entries.length >= 1 && some.entries.every((e) => e.finishedAt > older));
 });
 
 test('a guest who signs in to an existing account keeps their seat and history', async () => {
