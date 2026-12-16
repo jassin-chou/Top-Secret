@@ -50,7 +50,7 @@ export interface ShapeDef {
   cells: Cell[];
 }
 
-export type GameMode = 'plane' | 'ship' | 'ab' | 'range' | 'color' | 'checkers';
+export type GameMode = 'plane' | 'ship' | 'ab' | 'range' | 'color' | 'checkers' | 'gomoku';
 
 /** 飛機版：每人 planes 架一樣形狀的飛機，找齊所有機頭獲勝 */
 export interface PlaneSettings {
@@ -115,6 +115,24 @@ export interface CheckersSettings {
   assist: boolean;
 }
 
+/**
+ * 五子棋：兩人輪流在交叉點下黑白子，先連成五顆的人贏。先下的人拿黑子。
+ */
+export interface GomokuSettings {
+  mode: 'gomoku';
+  /** 棋盤幾路：15（標準）或 19（圍棋棋盤） */
+  size: number;
+  /** free：五顆以上都算贏；exact：剛好五顆才算（長連不算） */
+  rule: 'free' | 'exact';
+}
+
+/** 五子棋的一手：c 是下在哪一點（y * size + x） */
+export interface GomokuStone {
+  by: string;
+  c: number;
+  n: number;
+}
+
 /** 跳棋的一步：path 是走過的洞（起點、每次落點…終點） */
 export interface CheckersMove {
   by: string;
@@ -128,7 +146,7 @@ export type BoardSettings = PlaneSettings | ShipSettings;
 /** 各自藏密碼、互猜的玩法（幾A幾B、珠璣妙算） */
 export type CodeSettings = AbSettings | ColorSettings;
 
-export type Settings = BoardSettings | CodeSettings | RangeSettings | CheckersSettings;
+export type Settings = BoardSettings | CodeSettings | RangeSettings | CheckersSettings | GomokuSettings;
 
 /**
  * 一次猜測（幾A幾B、珠璣妙算、終極密碼共用）
@@ -208,6 +226,12 @@ export interface GameDoc {
   moves?: CheckersMove[] | null;
   /** 跳棋：每位玩家選的棋子顏色（PEG_PALETTE 的 key）；沒選過的照加入順序給預設色 */
   colors?: Record<string, string> | null;
+  /** 五子棋：這局下過的每一手（先下的人＝firstTurn 拿黑子） */
+  stones?: GomokuStone[] | null;
+  /** 五子棋：連成五顆的那一排（結束時標出來） */
+  winLine?: number[] | null;
+  /** 五子棋：這間房間棋盤下滿、平手重來過幾次（畫面用來提示「平手」） */
+  draws?: number;
   rematch: string[];
   round: number;
   seq: number;

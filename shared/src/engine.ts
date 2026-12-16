@@ -53,6 +53,7 @@ import {
   reachedTarget,
   seatsFor,
 } from './checkers.js';
+import { DEFAULT_GOMOKU, GOMOKU_SIZES, chooseGomokuMove, fiveFrom } from './gomoku.js';
 import { CHAT_GAP_MS, CHAT_KEEP, POKE_GAP_MS, POKE_LINE, cleanChatText, isQuickLine } from './chat.js';
 import { HOUSE_ID } from './types.js';
 import type { ChatMessage, CheckersSettings, GameDoc, GameRecord, GameView, Guess, Plane, Settings, Shot, ShotResult } from './types.js';
@@ -87,8 +88,16 @@ export function normalizeName(input: unknown): string {
 export function normalizeSettings(input: unknown): Settings {
   const s = (input ?? {}) as Record<string, unknown>;
   const mode = s.mode ?? 'plane';
-  if (mode !== 'plane' && mode !== 'ship' && mode !== 'ab' && mode !== 'range' && mode !== 'color' && mode !== 'checkers') {
-    throw new GameError('BAD_REQUEST', '遊戲模式只能是飛機版、海戰棋、幾A幾B、終極密碼、珠璣妙算或跳棋');
+  if (mode !== 'plane' && mode !== 'ship' && mode !== 'ab' && mode !== 'range' && mode !== 'color' && mode !== 'checkers' && mode !== 'gomoku') {
+    throw new GameError('BAD_REQUEST', '遊戲模式只能是飛機版、海戰棋、幾A幾B、終極密碼、珠璣妙算、跳棋或五子棋');
+  }
+
+  if (mode === 'gomoku') {
+    const size = (s.size as number | undefined) ?? DEFAULT_GOMOKU.size;
+    if (!(GOMOKU_SIZES as readonly number[]).includes(size)) throw new GameError('BAD_REQUEST', '五子棋的棋盤只能是 15 路或 19 路');
+    const rule = s.rule ?? DEFAULT_GOMOKU.rule;
+    if (rule !== 'free' && rule !== 'exact') throw new GameError('BAD_REQUEST', '五子棋的規則設定不正確');
+    return { mode: 'gomoku', size, rule };
   }
 
   if (mode === 'checkers') {
@@ -342,6 +351,60 @@ function startCheckers(rec: GameRecord, rng: Rng) {
   g.turn = g.firstTurn;
 }
 
+/** 五子棋不用準備：兩個人到齊就開始，先下的人拿黑子 */
+function startGomoku(rec: GameRecord, rng: Rng) {
+  const g = rec.pub;
+  if (g.settings.mode !== 'gomoku' || g.playerIds.length < 2) return;
+  for (const id of g.playerIds) g.players[id].ready = true;
+  g.stones = [];
+  g.winLine = null;
+  g.status = 'playing';
+  if (!g.firstTurn) g.firstTurn = g.playerIds[Math.floor(rng() * g.playerIds.length)];
+  g.turn = g.firstTurn;
+}
+
+/** 五子棋目前的棋盤：0 空、1 黑（先下的人）、2 白 */
+export function gomokuBoard(g: Pick<GameDoc, 'settings' | 'stones' | 'firstTurn'>): Uint8Array {
+  const size = g.settings.mode === 'gomoku' ? g.settings.size : 0;
+  const board = new Uint8Array(size * size);
+  for (const s of g.stones ?? []) board[s.c] = s.by === g.firstTurn ? 1 : 2;
+  return board;
+}
+
+/** 五子棋：下一顆子在 at（y * size + x） */
+export function placeStone(input: GameRecord, uid: string, at: number, now: number): GameRecord {
+  const rec = clone(input);
+  const g = rec.pub;
+  requirePlayer(g, uid);
+  if (g.settings.mode !== 'gomoku') throw new GameError('WRONG_PHASE', '這個玩法不是五子棋');
+  if (g.status !== 'playing') throw new GameError('WRONG_PHASE', '現在不能下棋');
+  if (g.turn !== uid) throw new GameError('NOT_YOUR_TURN', '還沒輪到你');
+  const { size, rule } = g.settings;
+  if (!Number.isInteger(at) || at < 0 || at >= size * size) throw new GameError('BAD_REQUEST', '要下在棋盤上');
+  const board = gomokuBoard(g);
+  if (board[at]) throw new GameError('BAD_REQUEST', '那裡已經有棋子了');
+
+  g.seq += 1;
+  g.stones = [...(g.stones ?? []), { by: uid, c: at, n: g.seq }];
+  board[at] = uid === g.firstTurn ? 1 : 2;
+  const line = fiveFrom(board, size, at, rule);
+  if (line) {
+    g.winLine = line;
+    finish(rec, uid, 'cleared');
+  } else if (g.stones.length >= size * size) {
+    // 棋盤下滿還沒人連五：平手，換人拿黑子重下一局（不算輸贏）
+    g.draws = (g.draws ?? 0) + 1;
+    g.round += 1;
+    g.firstTurn = opponentOf(g, g.firstTurn ?? uid) ?? uid;
+    g.stones = [];
+    g.turn = g.firstTurn;
+  } else {
+    g.turn = opponentOf(g, uid);
+  }
+  touch(rec, now);
+  return rec;
+}
+
 /** 輪流順序裡 uid 的下一位（跳過已經離開的人） */
 function nextPlayer(g: GameDoc, uid: string): string | null {
   const ids = g.playerIds;
@@ -463,6 +526,7 @@ function startIfFull(rec: GameRecord, rng: Rng) {
   g.status = 'placing';
   startRange(rec, rng);
   startCheckers(rec, rng);
+  startGomoku(rec, rng);
 }
 
 /**
@@ -557,6 +621,12 @@ export function runBotTurn(input: GameRecord, uid: string, seq: number, now: num
   if (g0.status !== 'playing' || g0.seq !== seq || !isOnlineBot(g0, g0.turn)) return input;
   const bot = g0.turn!;
   const settings = g0.settings;
+  if (settings.mode === 'gomoku') {
+    const board = gomokuBoard(g0);
+    const me = bot === g0.firstTurn ? 1 : 2;
+    const at = chooseGomokuMove(board, settings.size, me, 3 - me, g0.players[bot].bot ?? 'normal', settings.rule, rng);
+    return placeStone(input, bot, at, now);
+  }
   if (settings.mode !== 'checkers') return input;
   const occ = pegOccupancy(g0.playerIds.map((id) => g0.pegs?.[id] ?? []));
   const last = [...(g0.moves ?? [])].reverse().find((m) => m.by === bot)?.path;
@@ -741,8 +811,8 @@ function finish(rec: GameRecord, winner: string, reason: 'cleared' | 'forfeit') 
   g.endReason = reason;
   g.players[winner].wins += 1;
   g.rematch = [];
-  if (g.settings.mode === 'checkers') {
-    // 跳棋的棋子本來就是公開的，沒有要揭曉的東西
+  if (g.settings.mode === 'checkers' || g.settings.mode === 'gomoku') {
+    // 跳棋、五子棋的棋子本來就是公開的，沒有要揭曉的東西
   } else if (g.settings.mode === 'range') {
     const answer = Number(rec.priv[HOUSE_ID]?.secret);
     g.answer = Number.isInteger(answer) ? answer : null;
@@ -795,9 +865,12 @@ export function voteRematch(input: GameRecord, uid: string, now: number, rng: Rn
     g.seats = null;
     g.pegs = null;
     g.moves = null;
-    // 終極密碼：系統重新藏一個數字，直接開始（換另一個人先猜）；跳棋：重新擺好直接開始
+    g.stones = null;
+    g.winLine = null;
+    // 終極密碼：系統重新藏一個數字，直接開始（換另一個人先猜）；跳棋、五子棋：重新擺好直接開始
     startRange(rec, rng);
     startCheckers(rec, rng);
+    startGomoku(rec, rng);
   }
   touch(rec, now);
   return rec;

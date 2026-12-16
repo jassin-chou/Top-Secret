@@ -139,9 +139,38 @@ function checkersArt() {
   return `<svg width="460" height="460" viewBox="${-half} ${-half} ${half * 2} ${half * 2}">${dots}</svg>`;
 }
 
+function gomokuArt() {
+  // 11 路的一角：黑子斜著連成五顆，白子沒擋住
+  const n = 11;
+  const gap = 40;
+  const pad = 30;
+  const size = (n - 1) * gap + pad * 2;
+  const parts = [`<rect x="0" y="0" width="${size}" height="${size}" rx="18" fill="#f2dfb4" stroke="#c9a660" stroke-width="3"/>`];
+  for (let i = 0; i < n; i++) {
+    const v = pad + i * gap;
+    parts.push(`<line x1="${pad}" y1="${v}" x2="${size - pad}" y2="${v}" stroke="#8a6a35" stroke-width="2"/>`);
+    parts.push(`<line x1="${v}" y1="${pad}" x2="${v}" y2="${size - pad}" stroke="#8a6a35" stroke-width="2"/>`);
+  }
+  const at = (x, y) => [pad + x * gap, pad + y * gap];
+  const black = [[2, 8], [3, 7], [4, 6], [5, 5], [6, 4]];
+  const white = [[3, 6], [4, 7], [5, 6], [2, 7], [6, 5]];
+  for (const [x, y] of white) {
+    const [cx, cy] = at(x, y);
+    parts.push(`<circle cx="${cx}" cy="${cy}" r="17" fill="#fff" stroke="#6b6f7a" stroke-width="2.5"/>`);
+  }
+  for (const [x, y] of black) {
+    const [cx, cy] = at(x, y);
+    parts.push(`<circle cx="${cx}" cy="${cy}" r="17" fill="#1d1f26"/>`);
+  }
+  const [x1, y1] = at(2, 8);
+  const [x2, y2] = at(6, 4);
+  parts.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${RED}" stroke-width="7" stroke-linecap="round" opacity="0.85"/>`);
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${parts.join('')}</svg>`;
+}
+
 function homeArt() {
-  const chip = (t) => `<span style="padding:6px 24px;border:3px solid ${INK};border-radius:999px;font-size:30px;color:${INK};background:#fff">${t}</span>`;
-  return `<div style="display:grid;gap:10px;justify-items:start">${chip('尋機頭（飛機版）')}${chip('海戰棋')}${chip('幾A幾B')}${chip('終極密碼')}${chip('珠璣妙算')}${chip('跳棋')}</div>`;
+  const chip = (t) => `<span style="padding:4px 22px;border:3px solid ${INK};border-radius:999px;font-size:27px;color:${INK};background:#fff">${t}</span>`;
+  return `<div style="display:grid;gap:7px;justify-items:start">${chip('尋機頭（飛機版）')}${chip('海戰棋')}${chip('幾A幾B')}${chip('終極密碼')}${chip('珠璣妙算')}${chip('跳棋')}${chip('五子棋')}</div>`;
 }
 
 const PAGES = {
@@ -151,6 +180,7 @@ const PAGES = {
   range: { kicker: '朋友邀請你來對戰', title: '終極密碼', sub: '範圍越縮越小，誰喊中密碼誰就輸', art: rangeArt() },
   color: { kicker: '朋友邀請你來對戰', title: '珠璣妙算', sub: '藏好一排彩色珠子，先猜中就贏', art: colorArt() },
   checkers: { kicker: '朋友邀請你來下棋', title: '跳棋', sub: '2～3 人輪流跳，先把棋子全部<br>移到對面角落就贏', art: checkersArt() },
+  gomoku: { kicker: '朋友邀請你來下棋', title: '五子棋', sub: '輪流下黑白子，先把五顆<br>連成一直線就贏', art: gomokuArt() },
   home: { kicker: '跟朋友線上對戰', title: '絕對機密', sub: '藏好你的機密，看誰先破解對方', art: homeArt() },
 };
 

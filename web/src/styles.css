@@ -6645,3 +6645,244 @@ button.medal-card:focus-visible {
     align-self: center;
   }
 }
+
+/* ---------- 五子棋 ---------- */
+.gm-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 620px) minmax(220px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.gm-board-wrap {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+
+.gm-board {
+  display: block;
+  width: 100%;
+  max-width: 620px;
+  height: auto;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.gm-board.is-playable {
+  cursor: pointer;
+}
+
+.gm-board:focus {
+  outline: none;
+}
+
+.gm-board:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+.gm-wood {
+  fill: #f2dfb4;
+  stroke: #c9a660;
+  stroke-width: 0.06;
+}
+
+.gm-line {
+  stroke: #8a6a35;
+  stroke-width: 0.035;
+}
+
+.gm-frame {
+  fill: none;
+  stroke: #6e5226;
+  stroke-width: 0.06;
+}
+
+.gm-star {
+  fill: #6e5226;
+}
+
+.gm-coord text {
+  fill: #7a5d2c;
+  font-size: 0.34px;
+  font-family: inherit;
+}
+
+.gm-stone {
+  stroke-width: 0.04;
+}
+
+.gm-black {
+  fill: #1d1f26;
+  stroke: #000000;
+}
+
+.gm-white {
+  fill: #ffffff;
+  stroke: #6b6f7a;
+}
+
+.gm-ghost {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.gm-last {
+  fill: var(--red);
+  pointer-events: none;
+}
+
+.gm-win {
+  stroke: var(--red);
+  stroke-width: 0.16;
+  stroke-linecap: round;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.gm-no {
+  fill: #1d1f26;
+  font-size: 0.38px;
+  font-family: inherit;
+  pointer-events: none;
+}
+
+.gm-no.on-black {
+  fill: #ffffff;
+}
+
+.gm-cursor {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 0.07;
+  pointer-events: none;
+}
+
+.gm-confirm {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.gm-side {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.gm-players {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gm-players li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--grid);
+  border-radius: 12px;
+}
+
+.gm-players li.is-turn {
+  border-color: var(--ink);
+  background: var(--ink-tint);
+}
+
+.gm-players li.is-left {
+  opacity: 0.55;
+}
+
+.gm-player-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gm-player-count {
+  color: var(--muted);
+  font-size: var(--step--1);
+  white-space: nowrap;
+}
+
+.gm-dot {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.gm-dot.is-black {
+  background: #1d1f26;
+}
+
+.gm-dot.is-white {
+  background: #ffffff;
+  border: 1.5px solid #6b6f7a;
+}
+
+.gm-scoreline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  align-items: center;
+}
+
+.gm-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gm-score.is-left {
+  opacity: 0.55;
+}
+
+.gm-replay {
+  max-width: 620px;
+}
+
+.gm-example {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+.gm-example .gm-board {
+  max-width: 260px;
+}
+
+@media (max-width: 860px) {
+  .gm-stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .gm-players {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gm-players li {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .gm-player-count {
+    grid-column: 2 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  /* 手機：棋盤用滿寬度，左右留白縮小 */
+  .gm-board-wrap {
+    margin-inline: calc(-0.5 * var(--gutter));
+  }
+}

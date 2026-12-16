@@ -21,6 +21,9 @@ import {
   reviewGuesses,
   summarizeGuessReview,
   type AbSettings,
+  type GomokuDetail,
+  type GomokuSettings,
+  pointLabel,
   type Guess,
   type GuessReview,
   type Shot,
@@ -40,6 +43,7 @@ import { PegRow } from '../components/Pegs';
 import { CHECKER_COLORS, CheckersBoard } from '../components/CheckersBoard';
 import { PEG_PALETTE, pegColor } from '@planehunt/shared';
 import { homeCount, moveWords } from './CheckersGame';
+import { GomokuBoard } from '../components/GomokuBoard';
 import { OddsLayer, OddsTag, ReviewCard, ReviewScores, pct, usePlaneReviews, type ReviewSideData } from '../components/PlaneReview';
 
 interface Props {
@@ -125,6 +129,12 @@ export function GameRecordPage({ backend, id, navigate }: Props) {
         <p className="record-missing">這局是在「詳細紀錄」功能上線之前打的，只留下勝負和摘要，沒有逐步紀錄。</p>
       ) : isBoardSettings(d.settings) ? (
         <BoardReplay detail={d} settings={d.settings} myName={entry.myName || '你'} oppName={opp} />
+      ) : d.settings.mode === 'gomoku' ? (
+        d.gomoku ? (
+          <GomokuReplay detail={d.gomoku} settings={d.settings} meFirst={d.meFirst} oppName={opp} />
+        ) : (
+          <p className="record-missing">這局沒有留下逐步紀錄。</p>
+        )
       ) : d.settings.mode === 'checkers' ? (
         d.checkers ? (
           <CheckersReplay detail={d.checkers} settings={d.settings} />
@@ -145,6 +155,102 @@ export function GameRecordPage({ backend, id, navigate }: Props) {
 // ---------------------------------------------------------------------------
 
 /** 跳棋：從開局一步一步重播，每一步的路線用虛線畫出來 */
+/** 五子棋重播：照順序一手一手下；可以在棋子上標出第幾手 */
+function GomokuReplay({
+  detail,
+  settings,
+  meFirst,
+  oppName,
+}: {
+  detail: GomokuDetail;
+  settings: GomokuSettings;
+  meFirst: boolean;
+  oppName: string;
+}) {
+  const total = detail.stones.length;
+  const [step, setStep] = useState(total);
+  const [playing, setPlaying] = useState(false);
+  const [numbers, setNumbers] = useState(false);
+  useEffect(() => {
+    if (!playing) return;
+    if (step >= total) {
+      setPlaying(false);
+      return;
+    }
+    const t = setTimeout(() => setStep((s) => s + 1), 500);
+    return () => clearTimeout(t);
+  }, [playing, step, total]);
+  const go = (n: number) => {
+    setPlaying(false);
+    setStep(Math.max(0, Math.min(total, n)));
+  };
+  // 先下的人拿黑子
+  const isBlack = (me: boolean) => (me ? meFirst : !meFirst);
+  const shown = detail.stones.slice(0, step).map((s, i) => ({ c: s.c, black: isBlack(s.me), no: i + 1 }));
+  const current = step > 0 ? detail.stones[step - 1] : null;
+  const caption = current
+    ? `第 ${step} 手：${current.me ? '你' : shortName(oppName)}（${isBlack(current.me) ? '黑' : '白'}）下在 ${pointLabel(current.c, settings.size)}${
+        step === total && detail.winLine ? '，連成五顆！' : ''
+      }`
+    : `開局：${meFirst ? '你拿黑子先下' : `${shortName(oppName)}拿黑子先下`}`;
+
+  return (
+    <div className="replay">
+      {total > 0 && (
+        <div className="replay-controls">
+          <div className="replay-buttons">
+            <button type="button" className="btn btn--outline btn--small" onClick={() => go(0)} disabled={step === 0} aria-label="回到開局">
+              ⏮
+            </button>
+            <button type="button" className="btn btn--outline btn--small" onClick={() => go(step - 1)} disabled={step === 0} aria-label="上一步">
+              ◀
+            </button>
+            <button
+              type="button"
+              className="btn btn--small replay-play"
+              onClick={() => {
+                if (step >= total) setStep(0);
+                setPlaying((p) => !p);
+              }}
+            >
+              {playing ? '暫停' : step >= total ? '從頭播放' : '播放'}
+            </button>
+            <button type="button" className="btn btn--outline btn--small" onClick={() => go(step + 1)} disabled={step === total} aria-label="下一步">
+              ▶
+            </button>
+            <button type="button" className="btn btn--outline btn--small" onClick={() => go(total)} disabled={step === total} aria-label="跳到最後">
+              ⏭
+            </button>
+          </div>
+          <label className="replay-slider">
+            <span className="replay-count">
+              第 <b>{step}</b> / {total} 手
+            </span>
+            <input type="range" min={0} max={total} value={step} onChange={(e) => go(Number(e.target.value))} aria-label="拖曳到第幾手" />
+          </label>
+        </div>
+      )}
+      <p className="replay-caption" aria-live="polite">
+        {caption}
+      </p>
+      <label className="odds-toggle">
+        <input type="checkbox" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} />
+        在棋子上標出第幾手
+      </label>
+      <div className="gm-replay">
+        <GomokuBoard
+          size={settings.size}
+          stones={shown}
+          last={current?.c ?? null}
+          winLine={step === total ? (detail.winLine ?? null) : null}
+          numbers={numbers}
+          label={`第 ${step} 手的棋盤`}
+        />
+      </div>
+    </div>
+  );
+}
+
 function CheckersReplay({ detail, settings }: { detail: CheckersDetail; settings: CheckersSettings }) {
   const total = detail.moves.length;
   const [step, setStep] = useState(total);

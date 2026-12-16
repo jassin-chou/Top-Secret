@@ -26,6 +26,8 @@ import { CodeBattle, CodeSetup } from './CodeGame';
 import { ColorBattle, ColorSetup } from './ColorGame';
 import { RangeBattle } from './RangeGame';
 import { CheckersBattle } from './CheckersGame';
+import { GomokuBattle } from './GomokuGame';
+import { GomokuMini } from './Lobby';
 import { PegRow } from '../components/Pegs';
 import { MODE_NAME } from './Lobby';
 import { startEditRoom } from '../lib/editRoom';
@@ -267,7 +269,10 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
   return (
     <>
       {reconnecting}
-      {game.settings.mode === 'checkers' ? (
+      {game.settings.mode === 'gomoku' ? (
+        // 五子棋沒有準備階段：兩個人到齊就開始
+        <GomokuBattle game={game} me={me} uid={uid} act={act} onLeave={leave} roomLabel={roomLabel} />
+      ) : game.settings.mode === 'checkers' ? (
         // 跳棋也沒有準備階段：人到齊就開始
         <CheckersBattle game={game} me={me} uid={uid} act={act} botAct={quietAct} onLeave={leave} roomLabel={roomLabel} />
       ) : game.settings.mode === 'range' ? (
@@ -538,6 +543,19 @@ export function RuleSummary({ settings }: { settings: Settings }) {
         <p>
           <span className="rule-line">終極密碼：系統在 1～{settings.max} 藏一個數字</span>
           <span className="rule-line muted">輪流喊數字、範圍越縮越小，喊中密碼的人輸</span>
+        </p>
+      </div>
+    );
+  }
+  if (settings.mode === 'gomoku') {
+    return (
+      <div className="rule-summary">
+        <GomokuMini />
+        <p>
+          <span className="rule-line">五子棋：{settings.size} 路棋盤</span>
+          <span className="rule-line muted">
+            {settings.rule === 'exact' ? '標準規則：剛好五顆連成一線才算贏' : '自由規則：五顆以上連成一線就贏'}，先下的人拿黑子
+          </span>
         </p>
       </div>
     );

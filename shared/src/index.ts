@@ -4,6 +4,7 @@ export * from './plane.js';
 export * from './shapes.js';
 export * from './code.js';
 export * from './checkers.js';
+export * from './gomoku.js';
 export * from './bot.js';
 export * from './engine.js';
 export * from './history.js';

@@ -6,6 +6,9 @@ import {
   DEFAULT_COLOR,
   DEFAULT_CHECKERS,
   CHECKERS_PIECES,
+  DEFAULT_GOMOKU,
+  GOMOKU_SIZES,
+  type GomokuRule,
   DEFAULT_RANGE_MAX,
   MAX_COLORS,
   MAX_DIGITS,
@@ -68,6 +71,8 @@ interface Saved {
   ckPieces: number;
   ckSuper: boolean;
   ckAssist: boolean;
+  gmSize: number;
+  gmRule: GomokuRule;
 }
 
 const DEFAULT_COUNTS = [0, 0, 1, 2, 1, 1, 0]; // 經典艦隊：2、3、3、4、5
@@ -92,6 +97,8 @@ function loadSaved(): Saved {
     ckPieces: DEFAULT_CHECKERS.pieces,
     ckSuper: DEFAULT_CHECKERS.superJump,
     ckAssist: DEFAULT_CHECKERS.assist,
+    gmSize: DEFAULT_GOMOKU.size,
+    gmRule: DEFAULT_GOMOKU.rule,
   };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -99,7 +106,10 @@ function loadSaved(): Saved {
     const s = JSON.parse(raw) as Partial<Saved>;
     const okInt = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
     return {
-      mode: s.mode === 'ship' || s.mode === 'ab' || s.mode === 'range' || s.mode === 'color' || s.mode === 'checkers' ? s.mode : 'plane',
+      mode:
+        s.mode === 'ship' || s.mode === 'ab' || s.mode === 'range' || s.mode === 'color' || s.mode === 'checkers' || s.mode === 'gomoku'
+          ? s.mode
+          : 'plane',
       choice: s.choice === 'custom' || SHAPE_PRESETS.some((p) => p.id === s.choice) ? s.choice! : 'classic',
       custom: s.custom ? checkShape(s.custom)[0] : null,
       size: okInt(s.size, MIN_SIZE, MAX_SIZE) ? s.size! : 10,
@@ -120,6 +130,8 @@ function loadSaved(): Saved {
       ckPieces: (CHECKERS_PIECES as readonly number[]).includes(s.ckPieces as number) ? s.ckPieces! : DEFAULT_CHECKERS.pieces,
       ckSuper: typeof s.ckSuper === 'boolean' ? s.ckSuper : DEFAULT_CHECKERS.superJump,
       ckAssist: typeof s.ckAssist === 'boolean' ? s.ckAssist : DEFAULT_CHECKERS.assist,
+      gmSize: (GOMOKU_SIZES as readonly number[]).includes(s.gmSize as number) ? s.gmSize! : DEFAULT_GOMOKU.size,
+      gmRule: s.gmRule === 'exact' ? 'exact' : 'free',
     };
   } catch {
     return fallback;
@@ -167,6 +179,9 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
   const [ckSuper, setCkSuper] = useState(saved.ckSuper);
   const [ckAssist, setCkAssist] = useState(saved.ckAssist);
   const [superHelp, setSuperHelp] = useState(false);
+  // 五子棋
+  const [gmSize, setGmSize] = useState(saved.gmSize);
+  const [gmRule, setGmRule] = useState<GomokuRule>(saved.gmRule);
   // 自己的棋子顏色：記在這台裝置上，進房間後自動換成它
   const [pegPref, setPegPref] = useState(() => preferredPegColor() ?? 'ink');
   // 珠璣妙算
@@ -205,7 +220,10 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
   // ----- 狀態文字 -----
   let status: { text: string; error: boolean };
   let settings: Settings | null = null;
-  if (mode === 'checkers') {
+  if (mode === 'gomoku') {
+    status = { text: '', error: false };
+    settings = { mode: 'gomoku', size: gmSize, rule: gmRule };
+  } else if (mode === 'checkers') {
     status = {
       text: `${ckPlayers} 人對戰，每人 ${ckPieces} 顆棋子${ckSuper ? '，可以超級跳' : ''}${ckAssist ? '' : '，自己找跳法'}。${
         ckPlayers === 3 ? '開房後要等兩位朋友都進來才會開始；跟電腦練習會有兩台電腦。' : ''
@@ -278,6 +296,8 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
         ckPieces,
         ckSuper,
         ckAssist,
+        gmSize,
+        gmRule,
       };
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
     } catch {
@@ -378,6 +398,35 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
               <label className={`chip-option${!ckAssist ? ' is-on' : ''}`}>
                 <input type="radio" name="ck-assist" checked={!ckAssist} onChange={() => setCkAssist(false)} />
                 自己找跳法（動腦）：一跳一跳自己點
+              </label>
+            </div>
+          </fieldset>
+        </>
+      )}
+
+      {mode === 'gomoku' && (
+        <>
+          <fieldset className="setting">
+            <legend>棋盤大小</legend>
+            <div className="chips">
+              {GOMOKU_SIZES.map((n) => (
+                <label key={n} className={`chip-option${gmSize === n ? ' is-on' : ''}`}>
+                  <input type="radio" name="gm-size" value={n} checked={gmSize === n} onChange={() => setGmSize(n)} />
+                  {n} 路{n === 15 ? '（標準）' : '（圍棋棋盤，比較大）'}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="setting">
+            <legend>規則</legend>
+            <div className="chips">
+              <label className={`chip-option${gmRule === 'free' ? ' is-on' : ''}`}>
+                <input type="radio" name="gm-rule" checked={gmRule === 'free'} onChange={() => setGmRule('free')} />
+                自由：五顆以上連成一線就贏
+              </label>
+              <label className={`chip-option${gmRule === 'exact' ? ' is-on' : ''}`}>
+                <input type="radio" name="gm-rule" checked={gmRule === 'exact'} onChange={() => setGmRule('exact')} />
+                標準：剛好五顆才算，六顆以上不算
               </label>
             </div>
           </fieldset>
