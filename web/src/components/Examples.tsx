@@ -1,5 +1,6 @@
 import { CLASSIC_SHAPE, cellIndex, homeCells, shipShape, surroundingCells, type GameMode } from '@planehunt/shared';
 import { CHECKER_COLORS, CheckersBoard } from './CheckersBoard';
+import { GomokuBoard } from './GomokuBoard';
 import { Board } from './Board';
 import { EmptyHint, PencilMark, PlaneShape, ShipShape, ShotMark } from './marks';
 import { KeyPegs, PegRow } from './Pegs';
@@ -153,8 +154,30 @@ export function CheckersExample() {
   );
 }
 
+/** 五子棋：黑子斜著連成五顆（紅線），白子沒擋住 */
+export function GomokuExample() {
+  const size = 9;
+  const at = (x: number, y: number) => y * size + x;
+  const black = [at(2, 6), at(3, 5), at(4, 4), at(5, 3), at(6, 2)];
+  const white = [at(3, 4), at(4, 5), at(5, 4), at(2, 5)];
+  const order = [black[0], white[0], black[1], white[1], black[2], white[2], black[3], white[3], black[4]];
+  return (
+    <div className="gm-example">
+      <GomokuBoard
+        size={size}
+        stones={order.map((c, i) => ({ c, black: i % 2 === 0, no: i + 1 }))}
+        winLine={[...black].sort((p, q) => p - q)}
+        numbers
+        label="五子棋示意：黑子斜著連成五顆獲勝，數字是下的順序"
+      />
+      <p className="ck-example-note">黑子第 9 手斜著連成五顆（紅線）：橫、直、斜都算。數字是下的順序。</p>
+    </div>
+  );
+}
+
 export function ModeExample({ mode }: { mode: GameMode }) {
   if (mode === 'checkers') return <CheckersExample />;
+  if (mode === 'gomoku') return <GomokuExample />;
   if (mode === 'range') return <RangeExample />;
   if (mode === 'color') return <ColorExample />;
   if (mode === 'ab') return <AbExample />;

@@ -52,6 +52,13 @@ export interface GameDetail {
   answer?: number;
   /** 跳棋：每位玩家（照輪流順序）和每一步 */
   checkers?: CheckersDetail;
+  /** 五子棋：照順序的每一手（me：是不是我下的）和連成五顆的那一排 */
+  gomoku?: GomokuDetail;
+}
+
+export interface GomokuDetail {
+  stones: Array<{ me: boolean; c: number }>;
+  winLine?: number[];
 }
 
 /** 跳棋的逐步紀錄：p 是第幾位玩家（players 的索引） */
@@ -86,6 +93,8 @@ export interface HistoryEntry {
   pieces?: number;
   /** 飛機版、海戰棋：對手打下了我幾架飛機／幾艘船 */
   oppFound?: number;
+  /** 五子棋：我拿白子（後下） */
+  second?: boolean;
   /** 飛機版：我的第一砲就打中機頭 */
   firstShotHead?: boolean;
   /** 飛機版：賽後覆盤的摘要（給獎牌用；詳細的每一砲在紀錄頁再算） */
@@ -109,6 +118,7 @@ export const HISTORY_LIMIT = 5000;
 
 export function settingsSummary(s: Settings): string {
   if (s.mode === 'checkers') return `${s.players} 人、每人 ${s.pieces} 顆${s.superJump ? '，超級跳' : ''}${s.assist ? '' : '，自己跳'}`;
+  if (s.mode === 'gomoku') return `${s.size} 路，${s.rule === 'exact' ? '標準規則（長連不算）' : '自由規則'}`;
   if (s.mode === 'range') return `1～${s.max}`;
   if (s.mode === 'color') return `${s.pegs} 顆珠子、${s.colors} 種顏色${s.repeat ? '，顏色可重複' : ''}`;
   if (s.mode === 'ab') return `${s.digits} 位數${s.repeat ? '，數字可重複' : ''}`;
@@ -146,10 +156,13 @@ export function historyEntryFor(
       ? shots.length
       : g.settings.mode === 'checkers'
         ? (g.moves ?? []).filter((m) => m.by === uid).length
-        : (g.guesses?.[uid]?.length ?? 0),
+        : g.settings.mode === 'gomoku'
+          ? (g.stones ?? []).filter((s) => s.by === uid).length
+          : (g.guesses?.[uid]?.length ?? 0),
     finishedAt: g.updatedAt,
   };
   if (g.settings.mode === 'range' && survivedLastTwo(g, uid)) entry.closeCall = true;
+  if (g.settings.mode === 'gomoku' && g.firstTurn !== uid) entry.second = true;
   if (g.settings.mode === 'checkers') {
     entry.players = g.playerIds.length;
     entry.longestHop = Math.max(0, ...(g.moves ?? []).filter((m) => m.by === uid).map((m) => hopCount(m.path)));
@@ -188,7 +201,7 @@ function survivedLastTwo(g: GameDoc, uid: string): boolean {
 function side(rec: GameRecord, id: string): SideDetail {
   const g = rec.pub;
   const out: SideDetail = {};
-  if (g.settings.mode === 'checkers') return out; // 跳棋的步驟記在 detail.checkers
+  if (g.settings.mode === 'checkers' || g.settings.mode === 'gomoku') return out; // 步驟記在 detail.checkers／detail.gomoku
   if (g.settings.mode === 'range') {
     out.guesses = (g.guesses?.[id] ?? []).map(({ g: guess, a, b, n, lo, hi }) =>
       lo !== undefined && hi !== undefined ? { g: guess, a, b, n, lo, hi } : { g: guess, a, b, n },
@@ -210,6 +223,11 @@ export function gameDetail(rec: GameRecord, uid: string, opp: string): GameDetai
   if (rec.pub.settings.mode === 'range') {
     const answer = rec.pub.answer ?? Number(rec.priv[HOUSE_ID]?.secret);
     if (Number.isInteger(answer)) detail.answer = answer;
+  }
+  if (rec.pub.settings.mode === 'gomoku') {
+    const g = rec.pub;
+    detail.gomoku = { stones: (g.stones ?? []).map((s) => ({ me: s.by === uid, c: s.c })) };
+    if (g.winLine?.length) detail.gomoku.winLine = [...g.winLine];
   }
   if (rec.pub.settings.mode === 'checkers') {
     const g = rec.pub;
@@ -246,7 +264,7 @@ export function historyEntries(rec: GameRecord): Array<{ uid: string; entry: His
 
 // ---- 練習紀錄由瀏覽器送來，後端要逐欄檢查 ----
 
-const MODES: GameMode[] = ['plane', 'ship', 'ab', 'range', 'color', 'checkers'];
+const MODES: GameMode[] = ['plane', 'ship', 'ab', 'range', 'color', 'checkers', 'gomoku'];
 
 function str(v: unknown, max: number, field: string): string {
   if (typeof v !== 'string') throw new GameError('BAD_REQUEST', `${field} 格式不正確`);
@@ -285,6 +303,7 @@ export function normalizePracticeEntry(raw: unknown, now: number): HistoryEntry 
   };
   if (o.hits !== undefined && (mode === 'plane' || mode === 'ship')) entry.hits = count(o.hits, '命中數');
   if (mode === 'range' && o.closeCall === true) entry.closeCall = true;
+  if (mode === 'gomoku' && o.second === true) entry.second = true;
   if (mode === 'checkers') {
     if (o.longestHop !== undefined) entry.longestHop = count(o.longestHop, '連跳次數');
     if (o.players === 2 || o.players === 3) entry.players = o.players;
@@ -373,6 +392,11 @@ export function normalizeDetail(raw: unknown, mode: GameMode): GameDetail | null
     return null;
   }
   if (settings.mode !== mode) return null;
+  if (settings.mode === 'gomoku') {
+    const gomoku = normalizeGomoku(o.gomoku, settings.size);
+    if (!gomoku) return null;
+    return { settings, meFirst: o.meFirst === true, me: {}, opp: {}, gomoku };
+  }
   if (settings.mode === 'checkers') {
     const checkers = normalizeCheckers(o.checkers, settings.players);
     if (!checkers) return null;
@@ -387,6 +411,23 @@ export function normalizeDetail(raw: unknown, mode: GameMode): GameDetail | null
     detail.answer = o.answer;
   }
   return detail;
+}
+
+function normalizeGomoku(raw: unknown, size: number): GomokuDetail | null {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  if (!Array.isArray(o.stones) || o.stones.length > size * size) return null;
+  const seen = new Set<number>();
+  const stones: GomokuDetail['stones'] = [];
+  for (const s of o.stones as Array<Record<string, unknown>>) {
+    if (!isInt(s?.c, 0, size * size - 1) || seen.has(s.c as number)) return null;
+    seen.add(s.c as number);
+    stones.push({ me: s.me === true, c: s.c as number });
+  }
+  const out: GomokuDetail = { stones };
+  if (Array.isArray(o.winLine) && o.winLine.length >= 5 && o.winLine.length <= size && o.winLine.every((c) => isInt(c, 0, size * size - 1))) {
+    out.winLine = o.winLine as number[];
+  }
+  return out;
 }
 
 function normalizeCheckers(raw: unknown, count: number): CheckersDetail | null {

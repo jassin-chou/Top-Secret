@@ -35,6 +35,7 @@ export const MODE_NAME: Record<GameMode, string> = {
   range: '終極密碼',
   color: '珠璣妙算',
   checkers: '跳棋',
+  gomoku: '五子棋',
 };
 
 /** 步驟標題：返回、目前在第幾步 */
@@ -174,6 +175,39 @@ function CheckersMini() {
   );
 }
 
+/** 首頁卡片上的小五子棋：一排黑子連成五顆，旁邊夾著白子 */
+export function GomokuMini() {
+  const black = [
+    [8, 30],
+    [16, 23],
+    [24, 16],
+    [32, 9],
+    [40, 2],
+  ];
+  const white = [
+    [16, 9],
+    [24, 30],
+    [32, 23],
+  ];
+  return (
+    <svg className="mode-big-ck gm-mini" viewBox="0 -4 48 40" aria-hidden="true">
+      {[2, 9, 16, 23, 30].map((v) => (
+        <g key={v}>
+          <line x1="2" y1={v} x2="46" y2={v} stroke="var(--grid-strong)" strokeWidth="0.8" />
+          <line x1={v + 6} y1="-2" x2={v + 6} y2="34" stroke="var(--grid-strong)" strokeWidth="0.8" />
+        </g>
+      ))}
+      {white.map(([x, y], i) => (
+        <circle key={`w${i}`} cx={x} cy={y} r="3.4" fill="#ffffff" stroke="var(--ink)" strokeWidth="1.2" />
+      ))}
+      {black.map(([x, y], i) => (
+        <circle key={`b${i}`} cx={x} cy={y} r="3.6" fill="var(--ink-deep, #1b2a5e)" />
+      ))}
+      <line x1="8" y1="30" x2="40" y2="2" stroke="var(--red)" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 // ---------------------------------------------------------------------------
 
 /** 從好友頁按「挑戰」來的：選玩法／設定頁上方的提示 */
@@ -219,7 +253,7 @@ function EditBanner({ code, navigate }: { code: string; navigate(p: string): voi
 }
 
 /** 改房間玩法時：設定頁上方直接切換遊戲，不用先按返回 */
-const ALL_MODES: GameMode[] = ['plane', 'ship', 'ab', 'range', 'color', 'checkers'];
+const ALL_MODES: GameMode[] = ['plane', 'ship', 'ab', 'range', 'color', 'checkers', 'gomoku'];
 function ModeSwitch({ current, navigate }: { current: GameMode; navigate(p: string): void }) {
   return (
     <nav className="mode-switch" aria-label="換遊戲">
@@ -299,6 +333,11 @@ export function ModeStep({ navigate }: LobbyProps) {
       mode: 'checkers',
       desc: '六角星棋盤，2 人或 3 人一起玩。輪流走一步或一路連跳，先把棋子全部移到對面角落的人獲勝。',
       art: <CheckersMini />,
+    },
+    {
+      mode: 'gomoku',
+      desc: '兩人輪流在棋盤上下黑白子，先把五顆連成一直線（橫、直、斜都可以）的人獲勝。',
+      art: <GomokuMini />,
     },
   ];
 

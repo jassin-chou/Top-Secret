@@ -36,7 +36,7 @@ interface Data {
   me: MyStats;
 }
 
-const SCOPES: BoardScope[] = ['all', 'plane', 'ship', 'ab', 'range', 'color', 'checkers'];
+const SCOPES: BoardScope[] = ['all', 'plane', 'ship', 'ab', 'range', 'color', 'checkers', 'gomoku'];
 
 /** 名字後面的獎牌（伺服器已經決定好要顯示哪幾面），點一下看名稱和條件 */
 function MedalStrip({ ids, more = 0 }: { ids: MedalId[]; more?: number }) {

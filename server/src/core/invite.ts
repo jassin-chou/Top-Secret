@@ -16,6 +16,7 @@ export const MODE_TITLE: Record<GameMode, string> = {
   range: '終極密碼',
   color: '珠璣妙算',
   checkers: '跳棋',
+  gomoku: '五子棋',
 };
 
 const MODE_PITCH: Record<GameMode, string> = {
@@ -25,6 +26,7 @@ const MODE_PITCH: Record<GameMode, string> = {
   range: '系統藏好一個數字，輪流猜、範圍越縮越小，猜中的人就輸了',
   color: '藏一排彩色珠子、輪流猜顏色和位置，先猜中對方的人獲勝',
   checkers: '六角星棋盤，輪流走一步或連跳，先把棋子全部移到對面角落的人獲勝',
+  gomoku: '輪流下黑白子，先把五顆棋子連成一直線（橫、直、斜都可以）的人獲勝',
 };
 
 const SITE = '絕對機密 Top Secret';
@@ -36,6 +38,7 @@ export function inviteRules(g: GameDoc): string {
     const extra = [s.superJump ? '可以超級跳' : '', s.assist ? '' : '自己找跳法'].filter(Boolean).join('、');
     return `${s.players} 人跳棋，每人 ${s.pieces} 顆棋子${extra ? `（${extra}）` : ''}`;
   }
+  if (s.mode === 'gomoku') return `${s.size} 路棋盤，${s.rule === 'exact' ? '標準規則（剛好五顆才算）' : '自由規則（五顆以上都算）'}`;
   if (s.mode === 'range') return `密碼在 1～${s.max} 之間`;
   if (s.mode === 'color') return `${s.pegs} 顆珠子、${s.colors} 種顏色${s.repeat ? '（顏色可以重複）' : ''}`;
   if (s.mode === 'ab') return `${s.digits} 位數密碼${s.repeat ? '（數字可以重複）' : ''}`;

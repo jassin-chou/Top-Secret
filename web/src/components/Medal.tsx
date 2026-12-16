@@ -179,6 +179,23 @@ function iconPaths(icon: MedalIcon, c: string, bg: string): ReactNode {
           <circle cx="8" cy="8" r="1.3" fill={c} />
         </>
       );
+    case 'stones':
+      // 一黑一白兩顆棋子：五子棋
+      return (
+        <>
+          <circle cx="5.8" cy="9.2" r="4.2" fill={c} />
+          <circle cx="10.6" cy="6.4" r="4" fill={bg} stroke={c} strokeWidth={1.6} />
+        </>
+      );
+    case 'fiveRow':
+      // 五顆連成一線
+      return (
+        <>
+          {[2.4, 5.2, 8, 10.8, 13.6].map((v) => (
+            <circle key={v} cx={v} cy={16 - v} r={1.75} fill={c} />
+          ))}
+        </>
+      );
     case 'lens':
       // 放大鏡：覆盤、推理
       return (

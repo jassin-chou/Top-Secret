@@ -51,7 +51,7 @@ export interface PlayerStats {
   updatedAt: number;
 }
 
-export const MODES: GameMode[] = ['plane', 'ship', 'ab', 'range', 'color', 'checkers'];
+export const MODES: GameMode[] = ['plane', 'ship', 'ab', 'range', 'color', 'checkers', 'gomoku'];
 export const MIN_RANKED_GAMES = 3;
 /** 自己挑的展示獎牌最多幾面 */
 export const SHOWCASE_MAX = 4;
@@ -68,7 +68,7 @@ export function emptyStats(): PlayerStats {
     wins: 0,
     streak: 0,
     bestStreak: 0,
-    modes: { plane: emptyMode(), ship: emptyMode(), ab: emptyMode(), range: emptyMode(), color: emptyMode(), checkers: emptyMode() },
+    modes: { plane: emptyMode(), ship: emptyMode(), ab: emptyMode(), range: emptyMode(), color: emptyMode(), checkers: emptyMode(), gomoku: emptyMode() },
     opponents: [],
     botGames: 0,
     botWins: 0,
@@ -94,6 +94,7 @@ export function normalizeStats(raw: Partial<PlayerStats> | null | undefined): Pl
       range: { ...emptyMode(), ...raw.modes?.range },
       color: { ...emptyMode(), ...raw.modes?.color },
       checkers: { ...emptyMode(), ...raw.modes?.checkers },
+      gomoku: { ...emptyMode(), ...raw.modes?.gomoku },
     },
     opponents: raw.opponents ?? [],
     medals: raw.medals ?? {},
@@ -149,7 +150,9 @@ export type MedalIcon =
   | 'palette'
   | 'pentad'
   | 'lens'
-  | 'dice';
+  | 'dice'
+  | 'stones'
+  | 'fiveRow';
 
 /** 1 普通、2 稀有、3 史詩、4 傳說：排行榜上越稀有的排越前面 */
 export type MedalTier = 1 | 2 | 3 | 4;
@@ -231,6 +234,12 @@ const DEFS = [
     check: (s) => s.modes.range.bestStreak >= 5 },
   { id: 'color_general', name: '調色大師', desc: '珠璣妙算跟真人連贏 5 場', tier: 3, shape: 'shield', color: 'emerald', icon: 'palette',
     check: (s) => s.modes.color.bestStreak >= 5 },
+  { id: 'gomoku_white', name: '後發制人', desc: '五子棋跟真人對戰，拿白子（後下）贏一場', tier: 1, shape: 'round', color: 'silver', icon: 'stones',
+    check: (_s, e) => vsFriend(e) && e.mode === 'gomoku' && e.result === 'win' && e.second === true },
+  { id: 'gomoku_quick', name: '速戰速決', desc: '五子棋跟真人對戰，自己只下 10 手以內就連成五子', tier: 2, shape: 'star', color: 'ruby', icon: 'fiveRow',
+    check: (_s, e) => vsFriend(e) && e.mode === 'gomoku' && e.result === 'win' && e.endReason === 'cleared' && e.moves <= 10 },
+  { id: 'gomoku_general', name: '五子棋國手', desc: '五子棋跟真人連贏 5 場', tier: 3, shape: 'shield', color: 'midnight', icon: 'stones',
+    check: (s) => s.modes.gomoku.bestStreak >= 5 },
   { id: 'checkers_general', name: '跳棋國手', desc: '跳棋跟真人連贏 5 場', tier: 3, shape: 'shield', color: 'midnight', icon: 'hexstar',
     check: (s) => s.modes.checkers.bestStreak >= 5 },
   { id: 'pentathlon', name: '五項全能', desc: '尋機頭、海戰棋、幾A幾B、終極密碼、珠璣妙算都贏過真人', tier: 3, shape: 'diamond', color: 'gold', icon: 'pentad',

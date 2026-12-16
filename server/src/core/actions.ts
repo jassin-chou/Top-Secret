@@ -20,6 +20,7 @@ import {
   joinGame,
   leaveGame,
   makeGuess,
+  placeStone,
   moveChecker,
   setPegColor,
   addBot,
@@ -89,6 +90,7 @@ export const ACTIONS = [
   'fire',
   'guess',
   'move',
+  'stone',
   'pegColor',
   'settings',
   'addBot',
@@ -360,6 +362,14 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
       const rec = await mutate(id, (r) => makeGuess(r, uid, guess, now()));
       const last = rec.pub.lastGuess;
       return { ...viewFor(rec, uid), result: last ? { a: last.a, b: last.b } : null };
+    }
+
+    case 'stone': {
+      // 五子棋：下一顆子在 at（y * size + x）
+      const id = normalizeRoomCode(body.gameId);
+      const at = int(body.at, 'at');
+      const rec = await mutate(id, (r) => placeStone(r, uid, at, now()));
+      return viewFor(rec, uid);
     }
 
     case 'move': {

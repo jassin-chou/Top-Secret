@@ -691,7 +691,7 @@ try {
   await A.getByRole('heading', { name: '排行榜' }).waitFor();
   await A.getByRole('heading', { name: '登入 Google 才會上榜' }).waitFor();
   await A.locator('.medal-card.is-earned', { hasText: '初登場勝利' }).waitFor();
-  await A.getByText(/已獲得 \d+ \/ 36/).waitFor();
+  await A.getByText(/已獲得 \d+ \/ 39/).waitFor();
 
   step('排行榜：幾位（模擬的）Google 玩家互相打幾A幾B，名字用 Gmail 前綴');
   const G = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
@@ -789,14 +789,14 @@ try {
   if (overflow > 0) throw new Error(`手機版排行榜橫向溢出 ${overflow}px`);
 
   // ---------- 終極密碼：線上對戰（桌機 × 手機）----------
-  step('選玩法頁有六種玩法；打開「終極密碼怎麼玩」');
+  step('選玩法頁有七種玩法；打開「終極密碼怎麼玩」');
   const R1 = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   R1.on('pageerror', (e) => console.error('[R1 pageerror]', e.message));
   await R1.goto(BASE);
   await setNick(R1, '阿炸');
   await R1.getByRole('button', { name: /開新房間/ }).click();
   await R1.locator('.mode-big', { hasText: '跳棋' }).waitFor();
-  if ((await R1.locator('.mode-big').count()) !== 6) throw new Error('要有六種玩法');
+  if ((await R1.locator('.mode-big').count()) !== 7) throw new Error('要有七種玩法');
   await shot(R1, '25-modes');
   await R1.getByRole('button', { name: '終極密碼怎麼玩' }).click();
   await R1.getByRole('heading', { name: '終極密碼怎麼玩' }).waitFor();
@@ -1271,6 +1271,124 @@ try {
   await F1.getByText('還沒有好友').waitFor({ timeout: 10000 });
   await F1.context().close();
   await F2.context().close();
+
+  // ---------- 五子棋：桌機 × 手機 ----------
+  step('五子棋：「五子棋怎麼玩」有示意圖；開房間，LINE 預覽有自己的圖');
+  const gmPage = async (mobile, label) => {
+    const ctx = await browser.newContext(
+      mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 900 } },
+    );
+    const pg = await ctx.newPage();
+    pg.on('pageerror', (e) => console.error(`[${label} pageerror]`, e.message));
+    return pg;
+  };
+  const W1 = await gmPage(false, 'W1');
+  await W1.goto(BASE);
+  await setNick(W1, '黑白');
+  await W1.getByRole('button', { name: /開新房間/ }).click();
+  await W1.getByRole('button', { name: '五子棋怎麼玩' }).click();
+  await W1.getByRole('heading', { name: '五子棋怎麼玩' }).waitFor();
+  await W1.locator('.gm-example .gm-win').waitFor({ state: 'attached' });
+  await W1.getByRole('button', { name: '知道了' }).click();
+  await W1.locator('.mode-big', { hasText: '五子棋' }).click();
+  await W1.getByRole('heading', { name: '五子棋設定' }).waitFor();
+  await W1.getByRole('radio', { name: /15 路/ }).check();
+  await W1.getByRole('radio', { name: /自由/ }).check();
+  await W1.getByRole('button', { name: '開房間' }).click();
+  await W1.getByText('等朋友加入').first().waitFor();
+  const wcode = W1.url().split('#/r/')[1];
+  const wcard = await (await fetch(`${BASE}i/${wcode}`)).text();
+  if (!/property="og:title" content="黑白 邀請你玩「五子棋」/.test(wcard)) throw new Error('五子棋的預覽卡片標題不對');
+  if (!/og\/gomoku\.png/.test(wcard) || (await fetch(`${BASE}og/gomoku.png`)).status !== 200) throw new Error('五子棋要有自己的預覽圖');
+
+  step('手機的朋友點連結加入 → 兩個人到齊直接開始，先下的人拿黑子');
+  const W2 = await gmPage(true, 'W2');
+  await W2.goto(`${BASE}i/${wcode}?openExternalBrowser=1`);
+  await W2.getByText('黑白找你來玩五子棋').waitFor();
+  await W2.locator('.rule-summary', { hasText: '五子棋：15 路棋盤' }).waitFor();
+  await W2.getByLabel('先取個暱稱').fill('小棋');
+  await W2.getByRole('button', { name: '加入房間' }).click();
+  for (const pg of [W1, W2]) await pg.locator('.gm-board').waitFor();
+  /** 在 (x, y) 下一顆：桌機點一下；手機點兩下（第一下預覽、第二下確定） */
+  const gmPlace = async (pg, x, y) => {
+    await pg.locator('.gm-board.is-playable').waitFor({ timeout: 10000 });
+    const box = await pg.locator('.gm-board').boundingBox();
+    const u = box.width / 16;
+    const px = box.x + (1 + x) * u;
+    const py = box.y + (1 + y) * u;
+    const before = await pg.locator('.gm-board .gm-stone').count();
+    if (pg === W2) {
+      await pg.touchscreen.tap(px, py);
+      await pg.locator('.gm-confirm', { hasText: '下在' }).waitFor();
+      await pg.touchscreen.tap(px, py);
+    } else await pg.mouse.click(px, py);
+    await pg.waitForFunction((n) => document.querySelectorAll('.gm-board .gm-stone').length > n, before);
+  };
+  const blackName = await W1.locator('.gm-score', { has: W1.locator('.gm-dot.is-black') }).locator('.score-name').innerText();
+  const [blackPg, whitePg] = blackName === '黑白' ? [W1, W2] : [W2, W1];
+  for (const pg of [W1, W2]) await pg.locator('.gm-dot.is-black').first().waitFor();
+  // 黑子連 H 列 4 顆、白子在 3 列亂擺；手機那位第一手先截一張「預下」的圖
+  for (let k = 0; k < 4; k++) {
+    await gmPlace(blackPg, 5 + k, 7);
+    if (k === 0 && whitePg === W2) {
+      await whitePg.locator('.gm-board.is-playable').waitFor();
+      const box = await W2.locator('.gm-board').boundingBox();
+      await W2.touchscreen.tap(box.x + 4 * (box.width / 16), box.y + 3 * (box.width / 16));
+      await W2.locator('.gm-confirm').waitFor();
+      await shot(W2, '41b-gomoku-pending-mobile');
+      await W2.getByRole('button', { name: '取消' }).click();
+    }
+    await gmPlace(whitePg, 2 + k * 3, 2);
+  }
+  // 手機那位：點一下只是預覽，還沒下
+  if (blackPg === W2) {
+    const box = await W2.locator('.gm-board').boundingBox();
+    await W2.touchscreen.tap(box.x + 10 * (box.width / 16), box.y + 8 * (box.width / 16));
+    await W2.locator('.gm-confirm', { hasText: '下在 K8' }).waitFor();
+    if ((await W2.locator('.gm-board .gm-stone').count()) !== 8) throw new Error('手機點一下只能預覽，不能直接下');
+    await W2.getByRole('button', { name: '下在 K8' }).click();
+  } else {
+    await gmPlace(blackPg, 9, 7);
+  }
+
+  step('黑子連成五顆：紅線標出來、勝負彈窗；紀錄裡可以一手一手重播');
+  await blackPg.getByRole('dialog').getByText('你贏了').waitFor();
+  await whitePg.getByRole('dialog').waitFor();
+  await blackPg.locator('.gm-board .gm-win').waitFor({ state: 'attached' });
+  await shot(W1, '41-gomoku-finished');
+  await shot(W2, '41a-gomoku-finished-mobile');
+
+  step('再來一局：換人拿黑子');
+  await whitePg.getByRole('dialog').getByRole('button', { name: '再來一局' }).click();
+  await blackPg.getByRole('dialog').getByRole('button', { name: /想再來一局，接受/ }).click();
+  for (const pg of [W1, W2]) await pg.getByText('第 2 局').waitFor();
+  const black2 = await W1.locator('.gm-score', { has: W1.locator('.gm-dot.is-black') }).locator('.score-name').innerText();
+  if (black2 === blackName) throw new Error('再來一局要換人拿黑子');
+  if (await W1.locator('.gm-board .gm-stone').count()) throw new Error('新的一局棋盤要是空的');
+
+  await W1.getByRole('link', { name: '對戰紀錄' }).click();
+  await W1.getByLabel('玩法').selectOption({ label: '五子棋' });
+  await W1.locator('a.history-item', { hasText: '五子棋' }).first().click();
+  await W1.locator('.replay-count', { hasText: '第 9 / 9 手' }).waitFor();
+  await W1.locator('.replay-caption', { hasText: '連成五顆' }).waitFor();
+  await W1.getByLabel('在棋子上標出第幾手').check();
+  await W1.locator('.gm-replay .gm-no').first().waitFor({ state: 'attached' });
+  await W1.getByRole('button', { name: '回到開局' }).click();
+  if (await W1.locator('.gm-replay .gm-stone').count()) throw new Error('開局棋盤要是空的');
+  await shot(W1, '42-gomoku-record');
+  await W1.context().close();
+  await W2.context().close();
+
+  step('五子棋跟電腦練習：下一手，電腦會接著下');
+  const W3 = await gmPage(false, 'W3');
+  await W3.goto(`${BASE}#/new/gomoku`);
+  await setNick(W3, '練棋');
+  await W3.getByRole('button', { name: '跟電腦練習' }).click();
+  await W3.locator('.gm-board').waitFor();
+  const firstCount = await W3.locator('.gm-board .gm-stone').count();
+  await gmPlace(W3, 3, 3);
+  await W3.waitForFunction((n) => document.querySelectorAll('.gm-board .gm-stone').length >= n + 2, firstCount, { timeout: 10000 });
+  await W3.context().close();
 
   step('對戰紀錄沒有 100 局上限：分頁，每頁 15／50／100 筆；新的一局會補進來');
   const ctxH = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

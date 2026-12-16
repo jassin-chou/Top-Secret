@@ -9,6 +9,9 @@ import {
   GameError,
   chooseBotGuess,
   chooseCheckersMove,
+  placeStone,
+  gomokuBoard,
+  chooseGomokuMove,
   moveChecker,
   pegOccupancy,
   chooseBotShot,
@@ -158,7 +161,7 @@ function save(g: PracticeGame) {
 function botPrepare(rec: GameRecord): GameRecord {
   if (rec.pub.status !== 'placing' || rec.pub.players[BOT]?.ready) return rec;
   const { settings } = rec.pub;
-  if (settings.mode === 'range' || settings.mode === 'checkers') return rec; // 終極密碼、跳棋不用準備
+  if (settings.mode === 'range' || settings.mode === 'checkers' || settings.mode === 'gomoku') return rec; // 終極密碼、跳棋、五子棋不用準備
   if (isCodeSettings(settings)) return setSecret(rec, BOT, randomCode(settings), Date.now());
   const planes = randomPlacement(settings)?.planes;
   if (!planes) throw new GameError('INTERNAL', '電腦找不到位置擺飛機');
@@ -179,6 +182,15 @@ function schedule(id: string) {
       const cur = games.get(id);
       if (!cur || cur.rec.pub.status !== 'playing' || !isBot(cur.rec.pub.turn)) return;
       const { settings } = cur.rec.pub;
+      if (settings.mode === 'gomoku') {
+        const g = cur.rec.pub;
+        const bot = g.turn!;
+        const board = gomokuBoard(g);
+        const me = bot === g.firstTurn ? 1 : 2;
+        const at = chooseGomokuMove(board, settings.size, me, 3 - me, cur.level, settings.rule);
+        save({ ...cur, rec: placeStone(cur.rec, bot, at, Date.now()) });
+        return;
+      }
       if (settings.mode === 'checkers') {
         const g = cur.rec.pub;
         const bot = g.turn!;
@@ -275,6 +287,11 @@ export function createPracticeBackend(): Backend {
           const g = requireGame(body.gameId);
           const path = Array.isArray(body.path) ? (body.path as unknown[]).map(Number) : null;
           return done({ ...g, rec: moveChecker(g.rec, PRACTICE_ME, Number(body.from), Number(body.to), now, path) });
+        }
+
+        case 'stone': {
+          const g = requireGame(body.gameId);
+          return done({ ...g, rec: placeStone(g.rec, PRACTICE_ME, Number(body.at), now) });
         }
 
         case 'unready': {
