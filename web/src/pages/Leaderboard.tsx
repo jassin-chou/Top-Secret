@@ -1,5 +1,5 @@
 /**
- * 排行榜與獎牌：#/leaderboard
+ * 排行榜與獎牌：#/leaderboard、#/medals
  * - 只計算跟真人的對戰；用 Google 登入、打滿 MIN_RANKED_GAMES 場才會上榜
  * - 名字是 Gmail 的 @ 前面那段，後面接著獎牌：
  *   固定最多顯示 4 面：登入的人可以自己挑，沒挑過就自動顯示最稀有的 4 面；
@@ -23,9 +23,12 @@ import { Medal } from '../components/Medal';
 import { useToast } from '../components/Toasts';
 import { GameFilter } from '../components/GameFilter';
 import type { LeaderRowView, MyStats } from '../lib/api';
-import { MODE_NAME } from './Lobby';
+import { MODE_NAME } from '../lib/modes';
+import { useTheme } from '../theme/theme';
 
 interface Props {
+  /** 新版把排行榜和獎牌分成兩頁；經典版一頁全部顯示 */
+  page: 'leaderboard' | 'medals';
   backend: Backend;
   account: Account | null;
   onSignIn(): Promise<Account | null>;
@@ -62,7 +65,10 @@ function when(ts: number) {
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
 }
 
-export function LeaderboardPage({ backend, account, onSignIn }: Props) {
+export function LeaderboardPage({ page, backend, account, onSignIn }: Props) {
+  const onePage = useTheme().theme === 'classic';
+  const showRank = onePage || page === 'leaderboard';
+  const showMedals = onePage || page === 'medals';
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [scope, setScope] = useState<BoardScope>('all');
@@ -119,135 +125,141 @@ export function LeaderboardPage({ backend, account, onSignIn }: Props) {
 
   return (
     <section className="leaderboard">
-      <header className="history-head">
-        <h1 className="room-title">排行榜</h1>
-        <p className="hint lb-intro">只算跟真人的對戰，跟電腦練習不算。用 Google 登入、跟真人打滿 {MIN_RANKED_GAMES} 場（各玩法合計）就會上榜。</p>
-      </header>
+      {showRank && (
+        <>
+          <header className="history-head">
+            <h1 className="room-title">排行榜</h1>
+            <p className="hint lb-intro">只算跟真人的對戰，跟電腦練習不算。用 Google 登入、跟真人打滿 {MIN_RANKED_GAMES} 場（各玩法合計）就會上榜。</p>
+          </header>
 
-      {guest && (
-        <div className="account-card account-card--guest">
-          <div>
-            <h2>登入 Google 才會上榜</h2>
-            <p>排行榜上的名字會用你 Gmail 的 @ 前面那段。訪客打的局，登入後也會一起算進去。</p>
-          </div>
-          <GoogleButton onSignIn={onSignIn} />
-        </div>
-      )}
-
-      <GameFilter value={scope} options={SCOPES} onChange={setScope} />
-
-      {error ? (
-        <div className="history-empty">
-          <p>{error}</p>
-          <button type="button" className="btn btn--outline" onClick={load}>
-            再試一次
-          </button>
-        </div>
-      ) : !data ? (
-        <p className="loading">讀取排行榜中…</p>
-      ) : rows.length === 0 ? (
-        <p className="history-empty">
-          {scope === 'all'
-            ? `還沒有人上榜。找朋友打滿 ${MIN_RANKED_GAMES} 場，你就是第一名！`
-            : `上榜的人裡還沒有人跟真人玩過${MODE_NAME[scope]}。`}
-        </p>
-      ) : (
-        <ol className="lb-list">
-          {rows.map((r, i) => (
-            // 不同信箱可能有一樣的前綴（例如 amy@gmail.com、amy@公司網域），用順序當 key
-            <li key={i} className={`lb-row${r.me ? ' is-me' : ''}`}>
-              <span className={`lb-rank${r.rank <= 3 ? ` lb-rank--${r.rank}` : ''}`} aria-label={`第 ${r.rank} 名`}>
-                {r.rank}
-              </span>
-              <span className="lb-who">
-                <span className="lb-name">
-                  {r.name}
-                  {r.me && <span className="lb-you">你</span>}
-                </span>
-                <MedalStrip ids={r.medals} more={r.more} />
-              </span>
-              <span className="lb-record">
-                {r.wins} 勝 {r.games - r.wins} 敗
-              </span>
-              <span className="lb-rate">
-                {r.rate}
-                <small>%</small>
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-
-      <section className="medal-book" aria-labelledby="medal-book-title">
-        <header className="medal-book-head">
-          <h2 id="medal-book-title">獎牌</h2>
-          <span className="muted">
-            已獲得 {earned.size} / {MEDALS.length}
-          </span>
-        </header>
-
-        {guest ? (
-          <p className="hint">登入 Google 後，可以自己挑最多 {SHOWCASE_MAX} 面獎牌，顯示在排行榜的名字後面。</p>
-        ) : (
-          me &&
-          (picking ? (
-            <ShowcaseEditor
-              name={me.name ?? '你'}
-              picked={picked}
-              busy={saving}
-              onRemove={(id) => setPicked(picked.filter((p) => p !== id))}
-              onSave={() => saveShowcase(picked)}
-              onAuto={() => saveShowcase(null)}
-              onCancel={() => setPicking(false)}
-            />
-          ) : (
-            <div className="showcase-now">
-              <span className="showcase-now-label">排行榜上顯示</span>
-              <span className="showcase-now-medals">
-                <span className="lb-name">{me.name}</span>
-                <MedalStrip ids={shownMedals(me).medals} more={shownMedals(me).more} />
-              </span>
-              <span className="muted">
-                {me.showcase ? `（自己挑的 ${me.showcase.length} 面）` : `（自動顯示最稀有的 ${DEFAULT_SHOWN} 面）`}
-              </span>
-              {earned.size > 0 && (
-                <button type="button" className="btn btn--outline btn--small" onClick={startPicking}>
-                  選擇展示的獎牌
-                </button>
-              )}
+          {guest && (
+            <div className="account-card account-card--guest">
+              <div>
+                <h2>登入 Google 才會上榜</h2>
+                <p>排行榜上的名字會用你 Gmail 的 @ 前面那段。訪客打的局，登入後也會一起算進去。</p>
+              </div>
+              <GoogleButton onSignIn={onSignIn} />
             </div>
-          ))
-        )}
+          )}
 
-        <ul className="medal-grid">
-          {MEDALS.map((m) => {
-            const got = me?.medals[m.id];
-            const order = picked.indexOf(m.id);
-            const body = (
-              <>
-                {picking && order >= 0 && <span className="medal-card-pick">{order + 1}</span>}
-                <Medal id={m.id} size={56} locked={!got} label={false} />
-                <span className="medal-card-name">{m.name}</span>
-                <span className="medal-card-tier">{TIER_NAME[m.tier]}</span>
-                <span className="medal-card-desc">{m.desc}</span>
-                {got && <span className="medal-card-date">{when(got.at)} 獲得</span>}
-              </>
-            );
-            const cls = `medal-card medal-card--t${m.tier}${got ? ' is-earned' : ''}${picking && order >= 0 ? ' is-picked' : ''}`;
-            return (
-              <li key={m.id}>
-                {picking && got ? (
-                  <button type="button" className={cls} aria-pressed={order >= 0} onClick={() => togglePick(m.id)}>
-                    {body}
+          <GameFilter value={scope} options={SCOPES} onChange={setScope} />
+
+          {error ? (
+            <div className="history-empty">
+              <p>{error}</p>
+              <button type="button" className="btn btn--outline" onClick={load}>
+                再試一次
+              </button>
+            </div>
+          ) : !data ? (
+            <p className="loading">讀取排行榜中…</p>
+          ) : rows.length === 0 ? (
+            <p className="history-empty">
+              {scope === 'all'
+                ? `還沒有人上榜。找朋友打滿 ${MIN_RANKED_GAMES} 場，你就是第一名！`
+                : `上榜的人裡還沒有人跟真人玩過${MODE_NAME[scope]}。`}
+            </p>
+          ) : (
+            <ol className="lb-list">
+              {rows.map((r, i) => (
+                // 不同信箱可能有一樣的前綴（例如 amy@gmail.com、amy@公司網域），用順序當 key
+                <li key={i} className={`lb-row${r.me ? ' is-me' : ''}`}>
+                  <span className={`lb-rank${r.rank <= 3 ? ` lb-rank--${r.rank}` : ''}`} aria-label={`第 ${r.rank} 名`}>
+                    {r.rank}
+                  </span>
+                  <span className="lb-who">
+                    <span className="lb-name">
+                      {r.name}
+                      {r.me && <span className="lb-you">你</span>}
+                    </span>
+                    <MedalStrip ids={r.medals} more={r.more} />
+                  </span>
+                  <span className="lb-record">
+                    {r.wins} 勝 {r.games - r.wins} 敗
+                  </span>
+                  <span className="lb-rate">
+                    {r.rate}
+                    <small>%</small>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      )}
+
+      {showMedals && (
+        <section className="medal-book" aria-labelledby="medal-book-title">
+          <header className="medal-book-head">
+            <h2 id="medal-book-title">獎牌</h2>
+            <span className="muted">
+              已獲得 {earned.size} / {MEDALS.length}
+            </span>
+          </header>
+
+          {guest ? (
+            <p className="hint">登入 Google 後，可以自己挑最多 {SHOWCASE_MAX} 面獎牌，顯示在排行榜的名字後面。</p>
+          ) : (
+            me &&
+            (picking ? (
+              <ShowcaseEditor
+                name={me.name ?? '你'}
+                picked={picked}
+                busy={saving}
+                onRemove={(id) => setPicked(picked.filter((p) => p !== id))}
+                onSave={() => saveShowcase(picked)}
+                onAuto={() => saveShowcase(null)}
+                onCancel={() => setPicking(false)}
+              />
+            ) : (
+              <div className="showcase-now">
+                <span className="showcase-now-label">排行榜上顯示</span>
+                <span className="showcase-now-medals">
+                  <span className="lb-name">{me.name}</span>
+                  <MedalStrip ids={shownMedals(me).medals} more={shownMedals(me).more} />
+                </span>
+                <span className="muted">
+                  {me.showcase ? `（自己挑的 ${me.showcase.length} 面）` : `（自動顯示最稀有的 ${DEFAULT_SHOWN} 面）`}
+                </span>
+                {earned.size > 0 && (
+                  <button type="button" className="btn btn--outline btn--small" onClick={startPicking}>
+                    選擇展示的獎牌
                   </button>
-                ) : (
-                  <div className={cls}>{body}</div>
                 )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+              </div>
+            ))
+          )}
+
+          <ul className="medal-grid">
+            {MEDALS.map((m) => {
+              const got = me?.medals[m.id];
+              const order = picked.indexOf(m.id);
+              const body = (
+                <>
+                  {picking && order >= 0 && <span className="medal-card-pick">{order + 1}</span>}
+                  <Medal id={m.id} size={56} locked={!got} label={false} />
+                  <span className="medal-card-name">{m.name}</span>
+                  <span className="medal-card-tier">{TIER_NAME[m.tier]}</span>
+                  <span className="medal-card-desc">{m.desc}</span>
+                  {got && <span className="medal-card-date">{when(got.at)} 獲得</span>}
+                </>
+              );
+              const cls = `medal-card medal-card--t${m.tier}${got ? ' is-earned' : ''}${picking && order >= 0 ? ' is-picked' : ''}`;
+              return (
+                <li key={m.id}>
+                  {picking && got ? (
+                    <button type="button" className={cls} aria-pressed={order >= 0} onClick={() => togglePick(m.id)}>
+                      {body}
+                    </button>
+                  ) : (
+                    <div className={cls}>{body}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </section>
   );
 }

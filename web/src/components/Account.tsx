@@ -70,3 +70,21 @@ export function GoogleButton({
     </button>
   );
 }
+
+/** 登出：處理忙碌狀態與提示訊息 */
+export function useSignOut(onSignOut: () => Promise<void>) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const signOut = async () => {
+    setBusy(true);
+    try {
+      await onSignOut();
+      toast('已登出，現在是訪客身分', 'info');
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, signOut };
+}

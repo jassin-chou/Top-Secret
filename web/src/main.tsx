@@ -1,14 +1,20 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource/huninn'; // 粉圓體（justfont 開源圓體），跟著網站一起部署，不依賴 Google Fonts
 import App from './App';
 import './styles.css';
 import { guardDomAgainstExtensions } from './lib/domGuard';
+import { ThemeProvider, applyTheme, savedTheme } from './theme/theme';
 
 guardDomAgainstExtensions();
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+// 先把選用的風格載好再畫，才不會閃一下另一種畫面
+const theme = savedTheme();
+void applyTheme(theme).then(() =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ThemeProvider initial={theme}>
+        <App />
+      </ThemeProvider>
+    </StrictMode>,
+  ),
 );

@@ -33,7 +33,8 @@ export type Route =
   | { page: 'history'; vs?: string }
   | { page: 'friends' }
   | { page: 'record'; id: string }
-  | { page: 'leaderboard' };
+  | { page: 'leaderboard' }
+  | { page: 'medals' };
 
 /**
  * 網址（hash）對應的畫面：
@@ -44,7 +45,8 @@ export type Route =
  *   #/r/房號      線上房間；#/p/代碼 跟電腦練習
  *   #/history     對戰紀錄與帳號
  *   #/history/編號 一局的詳細紀錄（重播）
- *   #/leaderboard 排行榜與獎牌
+ *   #/leaderboard 排行榜（經典版連獎牌也在這頁）
+ *   #/medals      獎牌（新版獨立一頁）
  *   #/friends     好友
  *   #/history/vs/好友uid  跟某位好友的對戰紀錄
  */
@@ -61,6 +63,7 @@ export function parseRoute(hash: string): Route {
   if (record) return { page: 'record', id: record[1] };
   if (/^#\/history\b/.test(hash)) return { page: 'history' };
   if (/^#\/leaderboard\b/.test(hash)) return { page: 'leaderboard' };
+  if (/^#\/medals\b/.test(hash)) return { page: 'medals' };
   if (/^#\/friends\b/.test(hash)) return { page: 'friends' };
   return { page: 'start' };
 }
@@ -208,4 +211,17 @@ export function useSessionState<T>(key: string, initial: T): [T, (v: T) => void]
     }
   };
   return [value, set];
+}
+
+/** 畫面符不符合某個寬度之類的條件（跟 CSS 的 @media 一樣），會隨著視窗改變更新 */
+export function useMedia(query: string): boolean {
+  const [match, setMatch] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const m = window.matchMedia(query);
+    const onChange = () => setMatch(m.matches);
+    onChange();
+    m.addEventListener('change', onChange);
+    return () => m.removeEventListener('change', onChange);
+  }, [query]);
+  return match;
 }

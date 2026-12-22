@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { colLabel, coordLabel, type Cell } from '@planehunt/shared';
+import { BoardPaper } from './marks';
 
 export type PointerKind = 'mouse' | 'touch' | 'pen' | 'keyboard';
 
@@ -31,7 +32,7 @@ function labelMetrics(size: number) {
 }
 
 /**
- * 方格紙棋盤。座標系統以「格」為單位：(0,0) 是左上角那格的左上角。
+ * 方格棋盤。座標系統以「格」為單位：(0,0) 是左上角那格的左上角。
  * children 直接以格為單位繪製（例如 <rect x={3} y={4} width={1} height={1} />）。
  */
 export function Board({
@@ -107,13 +108,6 @@ export function Board({
     }
   };
 
-  const lines = [];
-  for (let i = 0; i <= size; i++) {
-    const edge = i === 0 || i === size;
-    lines.push(<line key={`h${i}`} x1={0} y1={i} x2={size} y2={i} className={edge ? 'grid-edge' : 'grid-line'} />);
-    lines.push(<line key={`v${i}`} x1={i} y1={0} x2={i} y2={size} className={edge ? 'grid-edge' : 'grid-line'} />);
-  }
-
   const { margin: LABEL, font } = labelMetrics(size);
   const labels = [];
   for (let i = 0; i < size; i++) {
@@ -161,8 +155,7 @@ export function Board({
           pointerFocus.current = false;
         }}
       >
-        <rect x={0} y={0} width={size} height={size} className="grid-paper" />
-        {lines}
+        <BoardPaper size={size} />
         {labels}
         <g className="board-layers">{children}</g>
         {showCursor && (

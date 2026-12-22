@@ -18,11 +18,11 @@ import {
   type PrivateDoc,
 } from '@planehunt/shared';
 import { Board, type ActivateInfo } from '../components/Board';
-import { PokeButton } from '../components/Chat';
+import { PokeButton } from '../components/chat';
 import { PieceShape } from '../components/marks';
 import { ShapePreview } from '../components/ShapePreview';
 import { ShipIcon } from '../components/Fleet';
-import { ConfirmButton } from '../components/ConfirmButton';
+import { RoomHead } from '../components/room/RoomHead';
 import { useToast } from '../components/Toasts';
 import { useCoarsePointer } from '../lib/util';
 import type { Act } from './Room';
@@ -181,16 +181,7 @@ export function Placement({ game, me, uid, act, onLeave, roomLabel }: Props) {
 
   return (
     <section className="placement">
-      <header className="room-head">
-        <div>
-          <h1 className="room-title">{isShip ? '佈置你的艦隊' : '藏好你的飛機'}</h1>
-          <p className="room-sub">
-            <span>第 {game.round} 局</span>
-            <span>{roomLabel}</span>
-          </p>
-        </div>
-        <ConfirmButton label="離開房間" confirmLabel="確定離開？對手會直接獲勝" onConfirm={onLeave} />
-      </header>
+      <RoomHead game={game} ids={[uid]} roomLabel={roomLabel} onLeave={onLeave} title={isShip ? '佈置你的艦隊' : '藏好你的飛機'} />
 
       <div className="placement-grid">
         <div className="placement-board">

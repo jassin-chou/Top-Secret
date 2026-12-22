@@ -1,0 +1,104 @@
+/**
+ * 新版首頁左上角的玩家卡片：動物頭像、暱稱、獎牌進度。
+ * 點了打開「我的」：改暱稱、Google 帳號、換外觀。
+ */
+import { useState } from 'react';
+import { MEDALS } from '@planehunt/shared';
+import type { MyStats } from '../../lib/api';
+import type { LobbyProps } from '../../pages/Lobby';
+import { ThemePicker } from '../../theme/ThemePicker';
+import { APP_NAME } from '../../lib/util';
+import { GoogleButton, useSignOut } from '../Account';
+import { Animal } from '../Animal';
+import { Icon } from '../Icon';
+import { Logo } from '../Logo';
+import { Modal } from '../Modal';
+import { useNickname } from '../Nickname';
+
+type Props = Pick<LobbyProps, 'account' | 'onSignIn' | 'onSignOut'> & { stats: MyStats | null };
+
+export function PlayerCard({ account, onSignIn, onSignOut, stats }: Props) {
+  const { name, ask } = useNickname();
+  const [open, setOpen] = useState(false);
+  const earned = stats ? Object.keys(stats.medals).length : 0;
+
+  return (
+    <div className="player">
+      <button type="button" className="player-card" aria-haspopup="dialog" aria-label={name ? `${name}，打開我的設定` : '打開我的設定'} onClick={() => setOpen(true)}>
+        {name && account ? (
+          <Animal id={account.uid} className="player-face" />
+        ) : (
+          <span className="player-face player-logo">
+            <Logo />
+          </span>
+        )}
+        <span className="player-who">
+          <span className="player-name">{name || APP_NAME}</span>
+          <span className="player-medals">
+            <span className="meter" aria-hidden="true">
+              <span style={{ width: `${(earned / MEDALS.length) * 100}%` }} />
+            </span>
+            獎牌 {earned}/{MEDALS.length}
+          </span>
+        </span>
+      </button>
+
+      <div className="player-pills">
+        {account?.guest ? (
+          <GoogleButton onSignIn={onSignIn} className="pill pill--button" label="登入" />
+        ) : (
+          stats && (
+            <>
+              {stats.streak > 1 && (
+                <span className="pill">
+                  <Icon name="streak" className="icon icon--streak" />
+                  {stats.streak} 連勝
+                </span>
+              )}
+              <span className="pill">
+                <Icon name="rank" className="icon icon--wins" />
+                {stats.wins} 勝
+              </span>
+            </>
+          )
+        )}
+      </div>
+
+      <Modal open={open} title="我的" className="me-modal" onClose={() => setOpen(false)}>
+        <div className="me-row">
+          <span className="me-label">暱稱</span>
+          <span className="me-value">{name || '還沒取'}</span>
+          <button
+            type="button"
+            className="btn btn--outline btn--small"
+            onClick={() => {
+              setOpen(false);
+              ask();
+            }}
+          >
+            {name ? '改暱稱' : '取暱稱'}
+          </button>
+        </div>
+        {account && <AccountRow account={account} onSignIn={onSignIn} onSignOut={onSignOut} />}
+        <ThemePicker />
+      </Modal>
+    </div>
+  );
+}
+
+function AccountRow({ account, onSignIn, onSignOut }: Omit<Props, 'stats' | 'account'> & { account: NonNullable<Props['account']> }) {
+  const { busy, signOut } = useSignOut(onSignOut);
+  return (
+    <div className="me-row">
+      <span className="me-label">帳號</span>
+      <span className="me-value">{account.guest ? '訪客' : (account.email ?? account.name ?? 'Google 帳號')}</span>
+      {account.guest ? (
+        <GoogleButton onSignIn={onSignIn} className="btn btn--outline btn--small btn--google" label="登入" />
+      ) : (
+        <button type="button" className="btn btn--outline btn--small" disabled={busy} onClick={signOut}>
+          登出
+        </button>
+      )}
+    </div>
+  );
+}

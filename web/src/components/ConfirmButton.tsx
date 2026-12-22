@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 /** 第一次點擊先變成「確定？」，3 秒內再點一次才執行（避免誤觸，也不用跳出 alert） */
 export function ConfirmButton({
@@ -8,6 +8,7 @@ export function ConfirmButton({
   className = 'btn btn--quiet',
   needConfirm = true,
   disabled,
+  icon,
 }: {
   label: string;
   confirmLabel: string;
@@ -15,6 +16,7 @@ export function ConfirmButton({
   className?: string;
   needConfirm?: boolean;
   disabled?: boolean;
+  icon?: ReactNode;
 }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => {
@@ -35,6 +37,7 @@ export function ConfirmButton({
         } else setArmed(true);
       }}
     >
+      {!armed && icon}
       {armed ? confirmLabel : label}
     </button>
   );

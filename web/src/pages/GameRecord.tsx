@@ -34,7 +34,7 @@ import { Board } from '../components/Board';
 import { PieceShape, ShotMark } from '../components/marks';
 import { Legend } from '../components/Legend';
 import { shortName } from '../components/TurnBanner';
-import { MODE_NAME } from './Lobby';
+import { MODE_NAME } from '../lib/modes';
 import { resultText } from './Battle';
 import { GuessTable } from './CodeGame';
 import { ColorGuessTable } from './ColorGame';

@@ -13,7 +13,8 @@ import {
   type Settings,
 } from '@planehunt/shared';
 import { ShapePreview } from '../components/ShapePreview';
-import { ChatWidget } from '../components/Chat';
+import { ChatWidget } from '../components/chat';
+import { RoomSlots } from '../components/room/slots';
 import { FleetPreview } from '../components/Fleet';
 import type { Backend, ConnectionState } from '../net/backend';
 import { copyText, inviteLink, prettyCode } from '../lib/util';
@@ -27,9 +28,9 @@ import { ColorBattle, ColorSetup } from './ColorGame';
 import { RangeBattle } from './RangeGame';
 import { CheckersBattle } from './CheckersGame';
 import { GomokuBattle } from './GomokuGame';
-import { GomokuMini } from './Lobby';
+import { GomokuMini } from '../components/ModeArt';
 import { PegRow } from '../components/Pegs';
-import { MODE_NAME } from './Lobby';
+import { MODE_NAME } from '../lib/modes';
 import { startEditRoom } from '../lib/editRoom';
 import { InviteFriends } from '../components/Invites';
 import { PegColorPicker, preferredPegColor, savePegColor } from '../components/PegColorPicker';
@@ -267,7 +268,7 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
 
   const chatOn = game.playerIds.length >= 2;
   return (
-    <>
+    <RoomSlots>
       {reconnecting}
       {game.settings.mode === 'gomoku' ? (
         // 五子棋沒有準備階段：兩個人到齊就開始
@@ -296,7 +297,7 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
         <Battle game={game} me={me} uid={uid} act={act} onLeave={leave} roomLabel={roomLabel} />
       )}
       {chatOn && <ChatWidget game={game} uid={uid} act={act} />}
-    </>
+    </RoomSlots>
   );
 }
 
