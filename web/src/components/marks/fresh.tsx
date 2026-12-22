@@ -1,7 +1,7 @@
 /** 新版的棋盤與記號：圓角的格子、整塊填色的飛機和船 */
 import { useMemo } from 'react';
 import { planeCells, type Cell } from '@planehunt/shared';
-import type { CellProps, HighlightProps, PlaneShapeProps, PlaneVariant, ShipShapeProps, ShotProps } from './types';
+import type { CellProps, HighlightProps, PlaneShapeProps, ShipShapeProps, ShotProps } from './types';
 
 const GAP = 0.05;
 const TILE = 1 - GAP * 2;
@@ -62,21 +62,11 @@ function Blob({ cells, className }: { cells: Cell[]; className: string }) {
   );
 }
 
-/** 飛機和船共用：先畫一層帶框線的當外框，再蓋上本體 */
-function Piece({ cells, kind, variant }: { cells: Cell[]; kind: 'plane' | 'ship'; variant: PlaneVariant }) {
-  return (
-    <>
-      <Blob cells={cells} className={`blob-edge blob-edge--${kind}`} />
-      <Blob cells={cells} className={`blob blob--${kind} blob--${variant}`} />
-    </>
-  );
-}
-
 export function PlaneShape({ plane, shape, variant = 'mine', headLabel = true }: PlaneShapeProps) {
   const cells = planeCells(plane, shape);
   return (
     <g className={`piece piece--${variant}`}>
-      <Piece cells={cells} kind="plane" variant={variant} />
+      <Blob cells={cells} className="blob blob--plane" />
       <Nose cell={cells[0]} label={headLabel} />
     </g>
   );
@@ -86,7 +76,7 @@ export function ShipShape({ plane, shape, variant = 'mine' }: ShipShapeProps) {
   const cells = planeCells(plane, shape);
   return (
     <g className={`piece piece--${variant} piece--ship`}>
-      <Piece cells={cells} kind="ship" variant={variant} />
+      <Blob cells={cells} className="blob blob--ship" />
       {cells.map((c) => (
         <circle key={`${c.x},${c.y}`} cx={c.x + 0.5} cy={c.y + 0.5} r={0.13} className="porthole" />
       ))}
@@ -94,12 +84,15 @@ export function ShipShape({ plane, shape, variant = 'mine' }: ShipShapeProps) {
   );
 }
 
-/** 開火結果：整格換顏色。灰色叉叉＝沒打中、綠色圈圈＝打中、紅底白字＝機頭 */
-export function ShotMark({ shot, fresh = false }: ShotProps) {
+/**
+ * 開火結果：整格換顏色。灰色叉叉＝沒打中、綠色圈圈＝打中、紅底白字＝機頭。
+ * 已經畫出飛機或船的地方，打中只畫黃色圈圈，整架看起來才是完整的一塊。
+ */
+export function ShotMark({ shot, fresh = false, onPiece = false }: ShotProps) {
   const { x, y } = shot;
   const r = shot.r === 'hit' || shot.r === 'sunk' ? 'body' : shot.r;
   return (
-    <g className={`hit hit--${r}${fresh ? ' is-fresh' : ''}`}>
+    <g className={`hit hit--${r}${onPiece ? ' is-on-piece' : ''}${fresh ? ' is-fresh' : ''}`}>
       <rect x={x + GAP} y={y + GAP} width={TILE} height={TILE} rx={0.24} className="hit-tile" />
       {r === 'miss' && <path d={`M${x + 0.34} ${y + 0.34}l.32 .32m0 -.32l-.32 .32`} className="hit-cross" />}
       {r === 'body' && <circle cx={x + 0.5} cy={y + 0.5} r={0.2} className="hit-ring" />}
@@ -123,6 +116,15 @@ export function PencilMark({ cell }: CellProps) {
 }
 
 /** 瞄準位置、對手最新一發、不能打的格子 */
-export function Highlight({ cell, kind = 'aim' }: HighlightProps) {
-  return <rect x={cell.x + GAP} y={cell.y + GAP} width={TILE} height={TILE} rx={0.24} className={`glow glow--${kind}`} />;
+export function Highlight({ cell, kind = 'aim', onPiece = false }: HighlightProps) {
+  return (
+    <rect
+      x={cell.x + GAP}
+      y={cell.y + GAP}
+      width={TILE}
+      height={TILE}
+      rx={0.24}
+      className={`glow glow--${kind}${onPiece ? ' is-on-piece' : ''}`}
+    />
+  );
 }

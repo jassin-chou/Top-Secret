@@ -33,10 +33,10 @@ export function Legend({ mode = 'plane', showPencil = true }: { mode?: GameMode;
           <li>
             <Swatch wide>
               <ShipShape plane={{ x: 0, y: 0, dir: 'left' }} shape={shipShape(2)} variant="sunk" />
-              <ShotMark shot={{ x: 0, y: 0, r: 'hit', n: 0 }} />
-              <ShotMark shot={{ x: 1, y: 0, r: 'sunk', n: 0 }} />
+              <ShotMark shot={{ x: 0, y: 0, r: 'hit', n: 0 }} onPiece />
+              <ShotMark shot={{ x: 1, y: 0, r: 'sunk', n: 0 }} onPiece />
             </Swatch>
-            擊沉（整艘船框起來）
+            擊沉（整艘船標出來）
           </li>
         </>
       ) : (

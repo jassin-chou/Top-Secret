@@ -32,10 +32,12 @@
   --navy: #1f2a3c;
   --orange: #f0761b;
   --yellow: #f6a516;
-  --coral-soft: #fbdcd9;
   --blue: #4377d1;
   /* 「打中」永遠是綠色，才不會跟紅色的機頭搞混 */
   --hit: #12a594;
+  /* 打在畫出來的飛機、船上的圈圈 */
+  --ring: #ffcf5c;
+  --sunk: #cf4a4a;
 
   /* 次要按鈕的底色：放在背景上是白色，放進白色卡片裡是淺色（見 controls.css 的卡片） */
   --soft: #ffffff;

@@ -170,6 +170,21 @@
     font-weight: 800;
   }
 
+  /* 顯示機率時飛機變淡、機頭只留一圈，底下的數字才看得到 */
+  .odds-layer ~ .piece .blob {
+    opacity: 0.3;
+  }
+
+  .odds-layer ~ .piece .nose rect {
+    fill: none;
+    stroke: var(--brand-shade);
+    stroke-width: 0.07;
+  }
+
+  .odds-layer ~ .piece .nose text {
+    display: none;
+  }
+
   .review-card h2,
   .review-score {
     color: var(--navy);
