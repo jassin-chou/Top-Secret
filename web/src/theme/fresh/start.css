@@ -296,6 +296,11 @@
 
   /* ---------- 「我的」彈窗 ---------- */
 
+  /* 每一列一樣寬，右邊的按鈕才會對齊 */
+  .me-modal .modal-body {
+    justify-items: stretch;
+  }
+
   .me-row {
     display: grid;
     grid-template-columns: 3em minmax(0, 1fr) auto;
@@ -314,6 +319,76 @@
     font-weight: 700;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .me-avatar {
+    width: 52px;
+    height: 52px;
+  }
+
+  .me-error {
+    grid-column: 1 / -1;
+  }
+
+  .me-actions {
+    display: flex;
+    justify-self: end;
+    gap: 8px;
+  }
+
+  /* ---------- 調整頭貼 ---------- */
+
+  .crop-modal .modal-body {
+    justify-items: center;
+  }
+
+  .crop-modal .modal-head,
+  .crop-modal .crop-zoom,
+  .crop-modal .btn--wide {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .crop-frame {
+    position: relative;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--well);
+    box-shadow: 0 0 0 4px var(--brand);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .crop-frame:active {
+    cursor: grabbing;
+  }
+
+  .crop-frame:focus-visible {
+    outline: 3px solid var(--navy);
+    outline-offset: 6px;
+  }
+
+  .crop-frame img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: none;
+    transform-origin: 0 0;
+    pointer-events: none;
+  }
+
+  .crop-zoom {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 700;
+  }
+
+  .crop-zoom input {
+    flex: 1;
+    height: 32px;
+    accent-color: var(--fill);
   }
 
   /* ---------- 大畫面 ---------- */

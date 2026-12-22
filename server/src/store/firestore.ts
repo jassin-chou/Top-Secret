@@ -14,7 +14,7 @@ import {
   type SocialDoc,
 } from '@planehunt/shared';
 import { adminApp } from '../firebase-admin.js';
-import type { GameStore } from './types.js';
+import type { GameStore, StoredAvatar } from './types.js';
 
 /** 房間在最後一次動作後保留多久（可搭配 Firestore TTL 政策自動刪除 expireAt 過期的文件） */
 const KEEP_MS = 2 * 24 * 60 * 60 * 1000;
@@ -25,6 +25,7 @@ const KEEP_MS = 2 * 24 * 60 * 60 * 1000;
  *   games/{roomCode}/private/{uid}   該玩家的飛機位置（security rules 只允許本人讀取）
  *   users/{uid}/history/{entryId}    對戰紀錄（只透過後端讀寫）
  *   players/{uid}                    戰績、獎牌、排行榜名字（只透過後端讀寫）
+ *   avatars/{uid}                    自己上傳的頭貼圖檔（只透過後端讀寫；瀏覽器從 /api/avatar/<代號> 拿圖）
  *   social/{uid}                     好友、好友申請、遊戲邀請（security rules 只允許本人讀取，前端即時監聽）
  *   presence/{uid}                   最後上線時間（只透過後端讀寫）
  * 所有寫入都由後端以 Admin SDK 進行，前端沒有任何寫入權限。
@@ -103,6 +104,20 @@ export class FirestoreStore implements GameStore {
       tx.set(ref, next);
       return next;
     });
+  }
+
+  private avatarRef(uid: string) {
+    return this.db.collection('avatars').doc(uid);
+  }
+
+  async getAvatar(uid: string): Promise<StoredAvatar | null> {
+    const snap = await this.avatarRef(uid).get();
+    return snap.exists ? (snap.data() as StoredAvatar) : null;
+  }
+
+  async setAvatar(uid: string, avatar: StoredAvatar | null): Promise<void> {
+    if (avatar) await this.avatarRef(uid).set({ version: avatar.version, image: Buffer.from(avatar.image) });
+    else await this.avatarRef(uid).delete();
   }
 
   async listRankedPlayers(): Promise<Array<{ uid: string; stats: PlayerStats }>> {

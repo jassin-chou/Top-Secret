@@ -1,5 +1,11 @@
 import type { GameRecord, HistoryEntry, PlayerStats, Presence, SocialDoc } from '@planehunt/shared';
 
+/** 自己上傳的頭貼（小張的 JPEG） */
+export interface StoredAvatar {
+  version: string;
+  image: Uint8Array;
+}
+
 export interface GameStore {
   /** 建立新房間；房號已存在時回傳 false */
   create(rec: GameRecord): Promise<boolean>;
@@ -24,6 +30,10 @@ export interface GameStore {
   getStats(uid: string): Promise<PlayerStats | null>;
   /** 原子性地更新戰績（fn 必須是純函式） */
   updateStats(uid: string, fn: (s: PlayerStats | null) => PlayerStats): Promise<PlayerStats>;
+  /** 頭貼的圖檔；沒有上傳過回傳 null（目前是哪一張記在戰績的 avatar 欄位） */
+  getAvatar(uid: string): Promise<StoredAvatar | null>;
+  /** 換頭貼；null 是刪掉 */
+  setAvatar(uid: string, avatar: StoredAvatar | null): Promise<void>;
   /** 所有用 Google 登入過的玩家（排行榜用） */
   listRankedPlayers(): Promise<Array<{ uid: string; stats: PlayerStats }>>;
 

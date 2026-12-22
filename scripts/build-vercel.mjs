@@ -177,6 +177,8 @@ await writeFile(
       routes: [
         // Vite 產生的檔名帶雜湊，可以放心長期快取
         { src: '^/assets/(.*)$', headers: { 'cache-control': 'public, max-age=31536000, immutable' }, continue: true },
+        // 頭貼圖檔 /api/avatar/<代號>（要放在下面那條的前面）
+        { src: '^/api/avatar/([\\w.-]+)$', dest: '/api?action=avatar&id=$1' },
         // /api/create → api.func，動作名稱放在 ?action=
         { src: '^/api/([^/]+)/?$', dest: '/api?action=$1' },
         // 邀請連結 /i/<房號>：伺服器產生帶預覽卡片（og:title 等）的頁面，再轉進房間
