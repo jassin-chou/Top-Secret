@@ -16,6 +16,7 @@ import { PRACTICE_ME, practiceBackend, setPracticeRecorder } from './net/practic
 import { FriendsPage } from './pages/Friends';
 import { InviteToasts } from './components/Invites';
 import { SocialProvider } from './lib/social';
+import { AppearanceDialog } from './theme/AppearanceDialog';
 
 export default function App() {
   const [backend, setBackend] = useState<Backend | null>(null);
@@ -135,6 +136,7 @@ export default function App() {
             >
               {body}
             </Shell>
+            <AppearanceDialog />
           </SocialProvider>
         </NicknameProvider>
       </MainBackend.Provider>

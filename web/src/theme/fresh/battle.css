@@ -149,7 +149,7 @@
 
   .log-item--body::before,
   .log-item--hit::before {
-    background: var(--brand);
+    background: var(--hit);
   }
 
   .log-at {

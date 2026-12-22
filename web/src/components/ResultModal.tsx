@@ -10,7 +10,7 @@ import { useTheme } from '../theme/theme';
 import { PRACTICE_ME } from '../net/practiceBackend';
 import type { Act } from '../pages/Room';
 import { PokeButton } from './chat';
-import { Medal } from './Medal';
+import { Medal } from './medal';
 
 interface Props {
   game: GameDoc;

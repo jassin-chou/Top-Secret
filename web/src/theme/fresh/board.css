@@ -43,32 +43,20 @@
     stroke: none;
   }
 
-  .face {
-    fill: var(--navy);
-  }
-
-  .face path {
-    fill: none;
-    stroke: var(--navy);
-    stroke-width: 0.06;
-    stroke-linecap: round;
-  }
-
-  .face-tile {
+  .nose rect {
     fill: #ffffff;
   }
 
-  .piece--ship .face,
+  .nose text {
+    fill: var(--ink);
+    font-family: var(--font);
+    font-size: 0.5px;
+    font-weight: 800;
+  }
+
   .porthole {
     fill: #ffffff;
-  }
-
-  .piece--ship .face path {
-    stroke: #ffffff;
-  }
-
-  .porthole {
-    opacity: 0.55;
+    opacity: 0.6;
   }
 
   /* 還沒放下：半透明；放不下：紅色 */
@@ -94,14 +82,9 @@
     stroke-linejoin: round;
   }
 
-  .piece--sunk .face,
-  .piece--reveal .face {
+  .piece--sunk .nose text,
+  .piece--reveal .nose text {
     fill: var(--red);
-  }
-
-  .piece--sunk .face path,
-  .piece--reveal .face path {
-    stroke: var(--red);
   }
 
   .piece--sunk .porthole,
@@ -116,7 +99,7 @@
   }
 
   .hit--body .hit-tile {
-    fill: var(--brand);
+    fill: var(--hit);
   }
 
   .hit--head .hit-tile {
@@ -179,7 +162,7 @@
   }
 
   .glow--aim {
-    fill: rgba(18, 165, 148, 0.25);
+    fill: var(--brand-glow);
     stroke: var(--brand);
   }
 
@@ -303,7 +286,7 @@
   /* ---------- 跳棋 ---------- */
 
   .ck-hole {
-    fill: #c3d5d3;
+    fill: var(--grid-strong);
   }
 
   .ck-cell.is-pickable .ck-peg {

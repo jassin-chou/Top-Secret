@@ -194,26 +194,46 @@ try {
   await A.mouse.move(pt.x, pt.y);
   await shot(A, 'n09-ship-desktop');
 
-  step('換外觀：玩家卡片 → 經典；重新整理還記得；經典版首頁也能換回來');
+  step('換外觀：玩家卡片 → 換外觀 → 換主色，馬上變色，重新整理還記得');
+  const openAppearance = async (page) => {
+    await page.locator('.player-card').click();
+    await page.getByRole('dialog', { name: '我的' }).getByRole('button', { name: '換外觀' }).click();
+    return page.getByRole('dialog', { name: '換外觀' });
+  };
+  const brand = (page) => page.locator('.hero').evaluate((el) => getComputedStyle(el).backgroundColor);
   await B.goto(BASE);
-  await B.locator('.player-card').click();
+  const teal = await brand(B);
+  let looks = await openAppearance(B);
+  await looks.locator('.accent-swatch').nth(3).click();
+  const purple = await brand(B);
+  must(purple !== teal, '選了主色，畫面要馬上變色');
   await B.waitForTimeout(300);
-  await shot(B, 'n10-me');
-  await B.locator('.theme-option', { hasText: '經典' }).click();
-  await B.locator('.topbar').waitFor();
+  await shot(B, 'n10-appearance');
+  await looks.getByLabel('自己調').fill('20');
+  must(!(await brand(B)).includes(purple), '拉色相也要變色');
+  await looks.locator('.accent-swatch').nth(3).click();
+  await B.reload();
+  await B.locator('.hero').waitFor();
+  must((await brand(B)) === purple, '主色要記在這台裝置');
+
+  step('換成經典版：彈窗留著、沒有主色可以選；重新整理還記得，也換得回來');
+  looks = await openAppearance(B);
+  await looks.locator('.theme-option', { hasText: '經典' }).click();
   await themeIs(B, 'classic');
+  await B.locator('.topbar').waitFor();
+  must((await looks.locator('.accent-picker').count()) === 0, '經典版沒有主色可以選');
+  await looks.getByRole('button', { name: '關閉' }).click();
   await B.reload();
   await B.locator('.topbar').waitFor();
   must((await B.locator('.dock').count()) === 0, '經典版不該有下方選單');
   await B.getByRole('button', { name: '換外觀' }).click();
-  await B.locator('.theme-option', { hasText: '新版' }).click();
-  await B.locator('.dock').waitFor();
+  await looks.locator('.theme-option', { hasText: '新版' }).click();
   await themeIs(B, 'fresh');
+  await looks.locator('.accent-picker').waitFor();
 
   step('一邊新版、一邊經典版，可以在同一個房間玩');
-  await B.locator('.player-card').click();
-  await B.locator('.theme-option', { hasText: '經典' }).click();
-  await B.locator('.topbar').waitFor();
+  await looks.locator('.theme-option', { hasText: '經典' }).click();
+  await themeIs(B, 'classic');
   await A.goto(BASE);
   await A.locator('.game-tile', { hasText: '五子棋' }).click();
   await A.getByRole('button', { name: '開房間' }).click();

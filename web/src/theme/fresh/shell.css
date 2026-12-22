@@ -95,7 +95,7 @@
     border-radius: 21px;
     background: var(--brand);
     color: #ffffff;
-    box-shadow: 0 8px 16px rgba(18, 165, 148, 0.35);
+    box-shadow: 0 8px 16px var(--brand-glow);
   }
 
   .dock-item.is-active .icon {

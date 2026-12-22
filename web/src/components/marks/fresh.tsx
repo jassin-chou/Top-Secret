@@ -1,4 +1,4 @@
-/** 新版的棋盤與記號：圓圓的格子、有表情的飛機和船 */
+/** 新版的棋盤與記號：圓角的格子、整塊填色的飛機和船 */
 import { useMemo } from 'react';
 import { planeCells, type Cell } from '@planehunt/shared';
 import type { CellProps, HighlightProps, PlaneShapeProps, PlaneVariant, ShipShapeProps, ShotProps } from './types';
@@ -27,26 +27,18 @@ export function BoardPaper({ size }: { size: number }) {
   );
 }
 
-const EYE = 0.075;
-
-/** 小小的臉：兩顆眼睛加微笑，永遠正著看 */
-function Face({ x, y }: Cell) {
+/** 機頭：白色圓角小方塊，需要認出機頭的地方再寫上「頭」 */
+function Nose({ cell: { x, y }, label }: CellProps & { label: boolean }) {
+  const inset = label ? 0.13 : 0.24;
   return (
-    <g className="face">
-      <circle cx={x + 0.34} cy={y + 0.45} r={EYE} />
-      <circle cx={x + 0.66} cy={y + 0.45} r={EYE} />
-      <path d={`M${x + 0.42} ${y + 0.62}q.08 .09 .16 0`} />
+    <g className="nose">
+      <rect x={x + inset} y={y + inset} width={1 - inset * 2} height={1 - inset * 2} rx={label ? 0.24 : 0.18} />
+      {label && (
+        <text x={x + 0.5} y={y + 0.68} textAnchor="middle">
+          頭
+        </text>
+      )}
     </g>
-  );
-}
-
-/** 機頭：白色圓角方塊加一張臉 */
-function FaceTile({ x, y }: Cell) {
-  return (
-    <>
-      <rect x={x + 0.09} y={y + 0.09} width={0.82} height={0.82} rx={0.28} className="face-tile" />
-      <Face x={x} y={y} />
-    </>
   );
 }
 
@@ -80,12 +72,12 @@ function Piece({ cells, kind, variant }: { cells: Cell[]; kind: 'plane' | 'ship'
   );
 }
 
-export function PlaneShape({ plane, shape, variant = 'mine' }: PlaneShapeProps) {
+export function PlaneShape({ plane, shape, variant = 'mine', headLabel = true }: PlaneShapeProps) {
   const cells = planeCells(plane, shape);
   return (
     <g className={`piece piece--${variant}`}>
       <Piece cells={cells} kind="plane" variant={variant} />
-      <FaceTile x={cells[0].x} y={cells[0].y} />
+      <Nose cell={cells[0]} label={headLabel} />
     </g>
   );
 }
@@ -95,8 +87,7 @@ export function ShipShape({ plane, shape, variant = 'mine' }: ShipShapeProps) {
   return (
     <g className={`piece piece--${variant} piece--ship`}>
       <Piece cells={cells} kind="ship" variant={variant} />
-      <Face x={cells[0].x} y={cells[0].y} />
-      {cells.slice(1).map((c) => (
+      {cells.map((c) => (
         <circle key={`${c.x},${c.y}`} cx={c.x + 0.5} cy={c.y + 0.5} r={0.13} className="porthole" />
       ))}
     </g>

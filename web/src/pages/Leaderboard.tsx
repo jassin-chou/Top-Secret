@@ -19,7 +19,7 @@ import {
 } from '@planehunt/shared';
 import type { Account, Backend } from '../net/backend';
 import { GoogleButton } from '../components/Account';
-import { Medal } from '../components/Medal';
+import { Medal } from '../components/medal';
 import { useToast } from '../components/Toasts';
 import { GameFilter } from '../components/GameFilter';
 import type { LeaderRowView, MyStats } from '../lib/api';

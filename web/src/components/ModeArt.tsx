@@ -1,4 +1,4 @@
-/** 每種玩法的小圖。經典版是筆畫的示意圖，新版是有表情的插圖 */
+/** 每種玩法的小圖。經典版是筆畫的示意圖，新版是填色的插圖 */
 import type { ReactNode } from 'react';
 import { CLASSIC_SHAPE, type GameMode } from '@planehunt/shared';
 import { themed } from '../theme/theme';

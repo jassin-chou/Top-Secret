@@ -163,7 +163,7 @@
     padding: 0;
     border-radius: 28px;
     background: var(--brand);
-    box-shadow: 0 8px 20px rgba(18, 94, 84, 0.2);
+    box-shadow: 0 8px 20px var(--shadow-deep);
     color: #ffffff;
   }
 
@@ -175,11 +175,11 @@
   }
 
   .hero-tile {
-    fill: #2fb7a6;
+    fill: var(--brand-light);
   }
 
   .hero-miss {
-    fill: #0d8f80;
+    fill: var(--brand-dark);
   }
 
   .hero-cross {

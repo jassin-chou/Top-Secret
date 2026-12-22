@@ -1,40 +1,24 @@
-/**
- * 獎牌圖示（SVG）：形狀 × 顏色 × 圖案 組合出每一面獎牌。
- * 跟網站一樣是平塗的原子筆風格：普通是描邊，稀有多一圈內框，
- * 史詩整面蓋滿像印章，傳說再多一圈雙線外框。
- */
+/** 獎牌的外形（40×40）和中間的圖案（16×16）：兩種風格共用，只有上色的方式不同 */
 import type { ReactNode } from 'react';
-import { medalById, type MedalColor, type MedalIcon, type MedalShape } from '@planehunt/shared';
+import type { MedalIcon, MedalShape } from '@planehunt/shared';
 
-/**
- * 每個顏色只有一個「墨水色」，跟網站的原子筆、紅印章同一套：
- * 平塗、單色描邊，不用漸層和反光。
- */
-const INK: Record<MedalColor, string> = {
-  bronze: '#a8612f',
-  silver: '#5d626a',
-  gold: '#b7860b',
-  ruby: '#cf2338',
-  sapphire: '#223f94',
-  teal: '#1c7a80',
-  amethyst: '#6f52a8',
-  emerald: '#1d8a4e',
-  rose: '#c2507a',
-  obsidian: '#1d2431',
-  midnight: '#182e70',
-};
-
-/** 把墨水色調淡成紙上的淡色（混白） */
-function tint(hex: string, amount = 0.88): string {
-  const n = parseInt(hex.slice(1), 16);
-  const mix = (c: number) => Math.round(c + (255 - c) * amount);
-  return `rgb(${mix(n >> 16)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`;
+/** 一面獎牌怎麼上色 */
+export interface Paint {
+  /** 主體 */
+  fill: string;
+  /** 緞帶尾巴、皇冠底座 */
+  dark: string;
+  /** 外框 */
+  edge: string;
+  /** 內圈（不畫就是 null） */
+  ring: string | null;
+  /** 外框粗細：不給就用每種形狀原本的粗細；畫多一圈外框時會用粗線再描一次 */
+  width?: number;
 }
 
-/** 外形（40×40）；body 是主體，extra 是畫在主體後面的裝飾（例如緞帶尾巴） */
-function shapeParts(shape: MedalShape, fill: string, dark: string, edge: string, ring: string | null, sw?: number): { body: ReactNode; back?: ReactNode } {
-  /** sw：外框粗細；畫傳說的雙線外框時會用粗線再描一次 */
-  const w = (base: number) => sw ?? base;
+/** 外形。body 是主體，back 是畫在主體後面的裝飾（例如緞帶尾巴） */
+function shapeParts(shape: MedalShape, { fill, dark, edge, ring, width }: Paint): { body: ReactNode; back?: ReactNode } {
+  const w = (base: number) => width ?? base;
   const common = { fill, stroke: edge, strokeWidth: w(1.6), strokeLinejoin: 'round' as const };
   const inner = ring ? { fill: 'none', stroke: ring, strokeWidth: 1, strokeOpacity: 0.7 } : null;
   switch (shape) {
@@ -119,6 +103,29 @@ function shapeParts(shape: MedalShape, fill: string, dark: string, edge: string,
         ),
       };
   }
+}
+
+/** 整個外形：先畫後面的裝飾，再畫主體 */
+export function MedalBody({ shape, paint }: { shape: MedalShape; paint: Paint }) {
+  const { back, body } = shapeParts(shape, paint);
+  return (
+    <>
+      {back}
+      {body}
+    </>
+  );
+}
+
+/** 圖案放在外形裡的位置：星形中間比較窄，縮小一點、往下一點；皇冠和緞帶也各有自己的中心 */
+const ICON_BOX: Partial<Record<MedalShape, string>> = {
+  star: 'translate(14 14.4) scale(.75)',
+  crown: 'translate(13 18) scale(.875)',
+  ribbon: 'translate(13 9.5) scale(.875)',
+};
+
+/** 中間的圖案。color 是圖案的顏色，bg 是挖空的地方要露出的底色 */
+export function MedalGlyph({ shape, icon, color, bg }: { shape: MedalShape; icon: MedalIcon; color: string; bg: string }) {
+  return <g transform={ICON_BOX[shape] ?? 'translate(12 12)'}>{iconPaths(icon, color, bg)}</g>;
 }
 
 /** 中間的圖案（畫在 16×16 的格子裡） */
@@ -321,58 +328,4 @@ function iconPaths(icon: MedalIcon, c: string, bg: string): ReactNode {
         </>
       );
   }
-}
-
-interface Props {
-  id: string;
-  size?: number;
-  /** 還沒拿到：灰階顯示 */
-  locked?: boolean;
-  /** 不在旁邊顯示文字時，讀螢幕軟體會念出名稱 */
-  label?: boolean;
-}
-
-export function Medal({ id, size = 22, locked = false, label = true }: Props) {
-  const m = medalById(id);
-  if (!m) return null;
-  const ink = INK[m.color];
-  // 普通、稀有：淡色底＋墨水描邊（稀有多一圈內框）；史詩、傳說：整個蓋滿，像紅印章
-  const solid = m.tier >= 3;
-  const fill = solid ? ink : tint(ink);
-  const iconColor = solid ? '#ffffff' : ink;
-  const ring = m.tier === 1 ? null : solid ? '#ffffff' : ink;
-  const { body, back } = shapeParts(m.shape, fill, solid ? ink : tint(ink, 0.6), ink, ring);
-  // 傳說：外面再多一圈墨水線（中間留一條白縫），像雙線框的印章
-  const legend = m.tier === 4;
-  const outer = legend ? shapeParts(m.shape, ink, ink, ink, null, 6.4) : null;
-  const gap = legend ? shapeParts(m.shape, '#ffffff', '#ffffff', '#ffffff', null, 3.6) : null;
-  // 星形中間比較窄，圖案縮小一點、往下一點
-  const iconBox = m.shape === 'star' ? 'translate(14 14.4) scale(.75)' : m.shape === 'crown' ? 'translate(13 18) scale(.875)' : m.shape === 'ribbon' ? 'translate(13 9.5) scale(.875)' : 'translate(12 12)';
-  return (
-    <svg
-      className={`medal medal--t${m.tier}${locked ? ' is-locked' : ''}`}
-      viewBox="0 0 40 40"
-      width={size}
-      height={size}
-      role={label ? 'img' : undefined}
-      aria-label={label ? `${m.name}：${m.desc}` : undefined}
-      aria-hidden={label ? undefined : true}
-      focusable="false"
-    >
-      {label && <title>{`${m.name}：${m.desc}`}</title>}
-      <g transform={legend ? 'translate(2.4 2.4) scale(.88)' : undefined}>
-        {outer && (
-          <>
-            {outer.back}
-            {outer.body}
-            {gap!.back}
-            {gap!.body}
-          </>
-        )}
-        {back}
-        {body}
-        <g transform={iconBox}>{iconPaths(m.icon, iconColor, fill)}</g>
-      </g>
-    </svg>
-  );
 }

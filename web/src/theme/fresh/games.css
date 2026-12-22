@@ -39,7 +39,7 @@
 
   .code-tile.is-letter {
     background: var(--brand);
-    box-shadow: inset 0 -4px 0 #0d8f80;
+    box-shadow: inset 0 -4px 0 var(--brand-dark);
     color: #ffffff;
   }
 

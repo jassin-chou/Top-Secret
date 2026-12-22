@@ -4,12 +4,13 @@ import { PlaneExample } from '../../components/Examples';
 import { ShipIcon } from '../../components/Fleet';
 import { ShapePreview } from '../../components/ShapePreview';
 import { APP_NAME, APP_NAME_EN } from '../../lib/util';
-import { AppearanceButton } from '../../theme/AppearanceButton';
+import { useTheme } from '../../theme/theme';
 import type { LobbyProps } from '../Lobby';
 import { useStart } from './useStart';
 
 export function ClassicStart({ navigate }: LobbyProps) {
   const { go } = useStart(navigate);
+  const { setPicking } = useTheme();
 
   return (
     <section className="step step--start">
@@ -50,7 +51,11 @@ export function ClassicStart({ navigate }: LobbyProps) {
           <span className="choice-desc">輸入朋友給你的 6 碼房號</span>
         </button>
       </div>
-      <AppearanceButton />
+      <div className="appearance-row">
+        <button type="button" className="btn btn--quiet btn--small" onClick={() => setPicking(true)}>
+          換外觀
+        </button>
+      </div>
     </section>
   );
 }

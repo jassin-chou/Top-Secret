@@ -255,6 +255,12 @@
     box-shadow: none;
   }
 
+  /* 還沒拿到的獎牌已經畫成淺灰色，不用再疊一層透明 */
+  .medal.is-locked {
+    filter: none;
+    opacity: 1;
+  }
+
   .medal-card-name,
   .medal-card.is-earned .medal-card-name {
     color: var(--navy);

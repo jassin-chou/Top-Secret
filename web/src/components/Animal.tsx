@@ -7,7 +7,7 @@ import { isPracticeBot, type GameDoc } from '@planehunt/shared';
 
 const HEAD = <ellipse cx="29" cy="34.5" rx="12.8" ry="10.2" />;
 const EYES = <path d="M24 33v.6M34 33v.6" strokeWidth="3" />;
-const SMILE = <path d="M26.8 37.6q2.2 1.9 4.4 0" />;
+const NOSE = <path d="M28.4 37.4h1.2" strokeWidth="3" />;
 
 const ANIMALS: Array<{ name: string; color: string; art: ReactNode }> = [
   {
@@ -18,7 +18,7 @@ const ANIMALS: Array<{ name: string; color: string; art: ReactNode }> = [
         <path d="M23 26C19.5 19 19 12 22 11s5.5 6 6 13.500M35 26c3.5-7 4-14 1-15s-5.5 6-6 13.5" />
         {HEAD}
         {EYES}
-        {SMILE}
+        {NOSE}
       </>
     ),
   },
@@ -30,7 +30,7 @@ const ANIMALS: Array<{ name: string; color: string; art: ReactNode }> = [
         <path d="M18.5 29 17.5 17l8 6.500M39.5 29l1-12-8 6.5" />
         {HEAD}
         {EYES}
-        {SMILE}
+        {NOSE}
         <path d="M9.5 33l5 .8M9.5 39l5-1.200M48.5 33l-5 .8M48.5 39l-5-1.2" strokeWidth="1.8" />
       </>
     ),
@@ -93,7 +93,7 @@ const ANIMALS: Array<{ name: string; color: string; art: ReactNode }> = [
         <path d="M17.5 30.500a5.5 5.5 0 1 1 9.5-5.500M40.5 30.500a5.5 5.5 0 1 0-9.5-5.5" />
         <path d="M27 24.700q2-.4 4 0M17.2 30.500C15 38 20 44.5 29 44.500S43 38 40.8 30.5" />
         <path d="M22 26v.5M36 26v.5" strokeWidth="3" />
-        <path d="M22.5 37q6.5 4.5 13 0" />
+        <path d="M27.2 33v.4M30.8 33v.4" />
       </>
     ),
   },
@@ -119,7 +119,7 @@ const ROBOT = {
       <path d="M29 18v-6M29 10.500v.2M10.5 28v6M47.5 28v6" />
       <rect x="15" y="18" width="28" height="24" rx="8" />
       <path d="M23.5 28v1.200M34.5 28v1.2" strokeWidth="3" />
-      <path d="M25.5 35q3.5 2.6 7 0" />
+      <path d="M25 36h8" />
     </>
   ),
 };

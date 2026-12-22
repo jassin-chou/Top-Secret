@@ -1,12 +1,12 @@
 /**
  * 新版首頁左上角的玩家卡片：動物頭像、暱稱、獎牌進度。
- * 點了打開「我的」：改暱稱、Google 帳號、換外觀。
+ * 點了打開「我的」：改暱稱、Google 帳號、換外觀（風格和主色）。
  */
 import { useState } from 'react';
 import { MEDALS } from '@planehunt/shared';
 import type { MyStats } from '../../lib/api';
 import type { LobbyProps } from '../../pages/Lobby';
-import { ThemePicker } from '../../theme/ThemePicker';
+import { THEMES, useTheme } from '../../theme/theme';
 import { APP_NAME } from '../../lib/util';
 import { GoogleButton, useSignOut } from '../Account';
 import { Animal } from '../Animal';
@@ -19,6 +19,7 @@ type Props = Pick<LobbyProps, 'account' | 'onSignIn' | 'onSignOut'> & { stats: M
 
 export function PlayerCard({ account, onSignIn, onSignOut, stats }: Props) {
   const { name, ask } = useNickname();
+  const { theme, setPicking } = useTheme();
   const [open, setOpen] = useState(false);
   const earned = stats ? Object.keys(stats.medals).length : 0;
 
@@ -80,7 +81,20 @@ export function PlayerCard({ account, onSignIn, onSignOut, stats }: Props) {
           </button>
         </div>
         {account && <AccountRow account={account} onSignIn={onSignIn} onSignOut={onSignOut} />}
-        <ThemePicker />
+        <div className="me-row">
+          <span className="me-label">外觀</span>
+          <span className="me-value">{THEMES[theme].name}</span>
+          <button
+            type="button"
+            className="btn btn--outline btn--small"
+            onClick={() => {
+              setOpen(false);
+              setPicking(true);
+            }}
+          >
+            換外觀
+          </button>
+        </div>
       </Modal>
     </div>
   );

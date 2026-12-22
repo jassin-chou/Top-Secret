@@ -102,7 +102,7 @@ function HeroArt({ w, h, cell, x, y }: { w: number; h: number; cell: number; x: 
         </g>
       ))}
       <g transform={`translate(${x} ${y}) scale(${cell})`}>
-        <PlaneArt body="#ffffff" window="#12a594" />
+        <PlaneArt body="#ffffff" window="var(--brand)" />
       </g>
     </svg>
   );

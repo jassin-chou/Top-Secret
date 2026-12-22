@@ -464,8 +464,7 @@ function BoardReplay({
       : null;
 
   const hidden = `${oppName}藏${mode === 'ship' ? '船' : '飛機'}的位置`;
-  const colorNote =
-    theme === 'classic' ? `紅色虛線是${hidden}；藍色是你的。` : `粉紅色是${hidden}；${mode === 'ship' ? '藍色' : '綠色'}是你的。`;
+  const colorNote = theme === 'classic' ? `紅色虛線是${hidden}；藍色是你的。` : `粉紅色是${hidden}。`;
 
   return (
     <div className="replay">
