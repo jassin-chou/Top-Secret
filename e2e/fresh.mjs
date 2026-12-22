@@ -196,6 +196,27 @@ try {
   await A.mouse.move(pt.x, pt.y);
   await shot(A, 'n09-ship-desktop');
 
+  step('手機跳棋「自己找跳法」：跳到一半的按鈕不用往下滑就按得到');
+  await B.goto(`${BASE}#/new/checkers`);
+  await B.getByRole('radio', { name: /2 人/ }).check();
+  await B.getByRole('radio', { name: /自己找跳法/ }).check();
+  await B.getByRole('button', { name: '跟電腦練習' }).click();
+  await B.locator('.banner--mine').waitFor({ timeout: 10000 });
+  await B.locator('.ck-cell[data-cell="117"]').tap();
+  await B.locator('.ck-cell[data-cell="106"]').tap();
+  await B.getByRole('button', { name: '停在這裡' }).waitFor();
+  await B.evaluate(() => scrollTo(0, 0));
+  const spot = async (sel) => B.locator(sel).evaluate((el) => el.getBoundingClientRect().toJSON());
+  const bar = await spot('.ck-chain-actions');
+  must(bar.top >= (await spot('.ck-board-wrap')).bottom, '按鈕不能蓋住棋盤');
+  must(bar.bottom <= (await spot('.dock--room .is-active .dock-icon')).top, '按鈕不能被工具列蓋住');
+  await B.getByRole('button', { name: '退一跳' }).tap();
+  must((await B.locator('.ck-chain-actions').count()) === 0, '退回起點後按鈕要收起來');
+  await B.locator('.ck-cell[data-cell="106"]').tap();
+  await shot(B, 'n09b-checkers-jump');
+  await B.getByRole('button', { name: '停在這裡' }).tap();
+  await B.locator('.ck-cell[data-cell="106"] .ck-peg').waitFor();
+
   step('換外觀：玩家卡片 → 換外觀 → 換主色，馬上變色，重新整理還記得');
   const openAppearance = async (page) => {
     await page.locator('.player-card').click();

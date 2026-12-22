@@ -5187,6 +5187,42 @@ button.medal-card:focus-visible {
   gap: 8px;
 }
 
+/* 手機、平板：說明排在棋盤下面，按鈕改成浮在畫面下方，不用往下滑 */
+@media (max-width: 860px) {
+  .ck-chain-actions {
+    --bar-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    position: fixed;
+    left: 50%;
+    bottom: var(--bar-bottom);
+    z-index: 14;
+    transform: translateX(-50%);
+    flex-wrap: nowrap;
+    width: min(500px, calc(100vw - 32px));
+    box-sizing: border-box;
+    padding: 8px;
+    border: 1.5px solid var(--grid);
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow: 0 6px 20px rgba(31, 42, 60, 0.18);
+  }
+
+  .ck-chain-actions .btn {
+    flex: 1 1 0;
+    min-height: 46px;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+
+  .ck-chain-actions .btn:first-child {
+    flex-grow: 1.5;
+  }
+
+  /* 「跳不到那個洞」這類提示往上移，不要蓋住按鈕 */
+  body:has(.ck-chain-actions) .toasts {
+    bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 /* 設定標題旁邊的小說明連結（例如「超級跳是什麼？」） */
 .setting-legend-row {
   display: flex;
