@@ -1,5 +1,9 @@
-/** 新版：昭源環方（開源圓體，有粗細）＋ fresh/ 底下的樣式 */
-import '@fontsource-variable/chiron-goround-tc';
+/**
+ * 新版：昭源環方（開源圓體）＋ fresh/ 底下的樣式。
+ * 只放一般（500）和粗體（800）兩種粗細：可變字型一次包含所有粗細，下載量是兩倍多
+ */
+import '@fontsource/chiron-goround-tc/500.css';
+import '@fontsource/chiron-goround-tc/800.css';
 import './fresh/tokens.css';
 import './fresh/controls.css';
 import './fresh/shell.css';

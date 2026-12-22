@@ -93,7 +93,7 @@ export function FreshBattle(props: BattleProps) {
         </div>
         <div className="fbattle-side">
           <div className="card">
-            <BattleLog battle={b} uid={uid} />
+            <BattleLog battle={b} uid={uid} oppName={b.oppShort} />
           </div>
           {wide && <Slot name="chat" className="card fbattle-chat" />}
         </div>

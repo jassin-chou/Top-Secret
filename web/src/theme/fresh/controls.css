@@ -43,7 +43,9 @@
   .edit-banner,
   .modal,
   .chat-panel,
-  .invite-toast {
+  .invite-toast,
+  .friend-row,
+  .range-battle > .range-log {
     --soft: var(--well);
     --soft-brand: var(--ink-tint);
     border: 0;

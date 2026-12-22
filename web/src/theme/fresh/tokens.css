@@ -51,7 +51,7 @@
   /* 主要按鈕、選到的選項：比文字的綠色亮一點 */
   --fill: #0d8375;
   --radius: 20px;
-  --font: 'Chiron GoRound TC Variable', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  --font: 'Chiron GoRound TC', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
 }
 
 :root[data-ui='fresh'] body {

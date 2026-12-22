@@ -128,7 +128,7 @@
     gap: 6px;
     padding: 3px 0;
     border: 0;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     line-height: 1.5;
   }
 
@@ -216,6 +216,38 @@
     }
   }
 
+  /* ---------- 中間寬度（平板橫放、小筆電）：兩欄 ---------- */
+
+  @media (min-width: 861px) and (max-width: 1119px) {
+    .fbattle {
+      grid-template-columns: minmax(0, 1fr) 300px;
+      align-items: start;
+      gap: 14px 18px;
+      max-width: 920px;
+    }
+
+    .fbattle > .room-head,
+    .fbattle-status,
+    .fbattle > .headhit-note,
+    .fbattle-foot {
+      grid-column: 1 / -1;
+    }
+
+    .fbattle-enemy .board {
+      max-width: max(400px, calc(100dvh - 290px));
+      margin-inline: auto;
+    }
+
+    .fbattle-low {
+      grid-area: 3 / 2;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .fbattle-mine {
+      padding: 12px 12px 0;
+    }
+  }
+
   /* ---------- 大畫面：三欄 ---------- */
 
   @media (min-width: 1120px) {
@@ -278,6 +310,10 @@
 
     .fbattle-side .card {
       padding: 16px 18px;
+    }
+
+    .fbattle-side .log-item {
+      font-size: 0.875rem;
     }
 
     .fbattle-side .log ol {

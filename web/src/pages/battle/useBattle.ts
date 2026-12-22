@@ -186,6 +186,7 @@ export function useBattle({ game, me, uid, act }: BattleProps) {
   return {
     opp,
     oppName,
+    oppShort,
     settings,
     size,
     mode,

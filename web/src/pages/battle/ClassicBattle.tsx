@@ -117,7 +117,7 @@ export function ClassicBattle(props: BattleProps) {
             </>
           )}
 
-          <BattleLog battle={b} uid={uid} />
+          <BattleLog battle={b} uid={uid} oppName={oppName} />
         </aside>
       </div>
 

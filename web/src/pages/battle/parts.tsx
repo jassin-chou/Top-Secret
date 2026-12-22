@@ -62,8 +62,8 @@ export function MyBoard({ battle: b, game }: { battle: BattleState; game: Battle
   );
 }
 
-/** 戰況紀錄：最近幾發 */
-export function BattleLog({ battle: b, uid }: { battle: BattleState; uid: string }) {
+/** 戰況紀錄：最近幾發。oppName 是列表裡怎麼稱呼對手（位置小的時候用短的） */
+export function BattleLog({ battle: b, uid, oppName }: { battle: BattleState; uid: string; oppName: string }) {
   return (
     <div className="log">
       <h3>戰況紀錄</h3>
@@ -73,7 +73,7 @@ export function BattleLog({ battle: b, uid }: { battle: BattleState; uid: string
         <ol>
           {b.log.map((s) => (
             <li key={s.n} className={`log-item log-item--${s.r}`}>
-              <span className="log-who">{s.by === uid ? '你' : b.oppName}</span>
+              <span className="log-who">{s.by === uid ? '你' : oppName}</span>
               <span className="log-at">{coordLabel(s.x, s.y)}</span>
               <span className="log-res">{resultText(s, b.settings, s.by !== uid)}</span>
             </li>

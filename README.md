@@ -1,6 +1,6 @@
 # 絕對機密 Top Secret
 
-藏好你的機密，跟朋友線上輪流猜，看誰先破解對方。有六種玩法：
+藏好你的機密，跟朋友線上輪流猜，看誰先破解對方。有七種玩法：
 
 - **飛機版**：各自在方格裡藏飛機，輪流猜格子開火，先找出對方所有機頭的人獲勝
 - **海戰棋**：各自擺好艦隊，先擊沉對方整支艦隊的人獲勝
@@ -165,19 +165,23 @@ plane-hunt/
 │  └─ test/                API 整合測試（兩位玩家打完整一局）
 ├─ web/                    React 前端
 │  ├─ src/net/             連線層：localBackend（SSE）／firebaseBackend（Firestore）／practiceBackend（跟電腦練習）
-│  ├─ src/pages/           首頁、房間、擺放、對戰
-│  ├─ src/pages/Lobby      大廳：暱稱 → 開新房間或加入 → 選玩法 → 設定
+│  ├─ src/theme/           介面風格：切換（theme.tsx）、新版的樣式（fresh/*.css）
+│  ├─ src/pages/start/     首頁（經典版、新版各一份畫面，邏輯共用）
+│  ├─ src/pages/battle/    飛機版、海戰棋的對戰（useBattle 是邏輯，ClassicBattle／FreshBattle 是畫面）
+│  ├─ src/pages/Lobby      大廳：選玩法 → 設定；輸入房號加入
 │  ├─ src/pages/CreateRoom 各玩法的設定細項
 │  ├─ src/pages/CodeGame   幾A幾B 的設密碼與猜數字畫面
 │  ├─ src/pages/ColorGame  珠璣妙算的藏珠子與猜顏色畫面
 │  ├─ src/pages/RangeGame  終極密碼的對戰畫面
 │  ├─ src/pages/CheckersGame 跳棋的對戰畫面（棋盤在 components/CheckersBoard）
 │  ├─ src/pages/GomokuGame 五子棋的對戰畫面（棋盤在 components/GomokuBoard）
-│  └─ src/components/      方格紙棋盤（SVG）、飛機、開火標記、畫飛機編輯器
+│  ├─ src/components/shell/ 外框：經典版的上方選單、新版的下方選單與玩家卡片
+│  ├─ src/components/marks/ 棋盤、飛機、船、開火標記（classic.tsx／fresh.tsx 兩種畫法）
+│  └─ src/components/      其他共用元件
 ├─ scripts/build-vercel.mjs  產生 Vercel 部署檔（.vercel/output）
 ├─ vercel.json             Vercel 專案設定（安裝與建置指令）
 ├─ DEPLOY.md               一步一步部署上線
-├─ e2e/play.mjs            瀏覽器端對端測試（選用）
+├─ e2e/                    瀏覽器端對端測試（選用）：play.mjs 測經典版、fresh.mjs 測新版與換外觀
 ├─ firestore.rules         Firestore 安全規則（部署時貼到 Firebase 主控台）
 └─ firebase.json           模擬器設定
 ```
@@ -194,7 +198,7 @@ plane-hunt/
 | `npm run typecheck` | 三個套件的 TypeScript 型別檢查 |
 | `npm run build` | 建置前端（`web/dist`，本機模式） |
 | `npm run vercel-build` | 產生 Vercel 部署檔（`.vercel/output`）；Vercel 部署時會自動執行，需要的環境變數見 DEPLOY.md |
-| `npm run e2e` | 開兩個瀏覽器實際打一局並截圖到 `e2e/screens/`（要先 `npm run dev`，並安裝 `npm i -D playwright && npx playwright install chromium`） |
+| `npm run e2e` | 開瀏覽器實際玩過每種遊戲（經典版、新版各跑一次）並截圖到 `e2e/screens/`（要先 `npm run dev`，並安裝 `npm i -D playwright && npx playwright install chromium`） |
 
 ---
 
@@ -304,9 +308,24 @@ plane-hunt/
 - 訪客也會累積戰績和獎牌，登入 Google 後一起帶進帳號
 - 跟電腦有關的獎牌（勤奮練習生、電腦剋星、人機大戰冠軍）是用瀏覽器回報的練習結果算的，懂程式的人可以造假；它們不影響勝率和排名
 
+### 介面風格（換外觀）
+
+有兩種外觀，玩家自己選，記在自己的裝置上；同一個房間裡兩個人可以用不同的外觀。
+
+- **新版**（預設）：淡綠底、白色圓角卡片、下方選單；首頁直接選遊戲和輸入房號。點玩家卡片可以換外觀
+- **經典**：方格紙和原子筆、上方選單。首頁下方有「換外觀」
+
+改畫面時的分工：
+
+- 遊戲規則、連線、每一頁的邏輯都只有一份。邏輯放在 `use…` 開頭的函式，畫面只負責排版
+- 只差顏色、字體、圓角的地方共用元件：共用樣式在 `web/src/styles.css`（同時也是經典版的樣子），新版在 `web/src/theme/fresh/` 用同名變數和 `:root[data-ui='fresh']` 蓋過去
+- 版面真的不同的地方各寫一個元件，用 `themed({ classic, fresh })` 合成一個（例：`Shell`、`StartStep`、`Battle`、`ChatWidget`、`RoomHead`、`components/marks`）
+- 每種風格的字體和樣式只在選用時才下載（`theme/classic.ts`、`theme/fresh.ts`）
+- 加新遊戲時兩種外觀都要看過：新遊戲要加 `components/ModeArt.tsx`（經典小圖）和 `components/GameArt.tsx`（新版插圖）
+
 ### 共通規則
 
-- 聊天：雙方都進房後，右下角有聊天按鈕，可以按快捷句（太慢了！、我會贏喔！、好險！、厲害！、哈哈哈、可惡！）或自己打字（最多 40 字）。對方說話時畫面上方會跳出泡泡；可以勾選「隱藏對方打的字」
+- 聊天：雙方都進房後就能聊天（經典版在右下角或底部；新版在下方工具列，電腦的飛機版、海戰棋固定在右邊），可以按快捷句（太慢了！、我會贏喔！、好險！、厲害！、哈哈哈、可惡！）或自己打字（最多 40 字）。對方說話時畫面上方會跳出泡泡；可以勾選「隱藏對方打的字」
 - 「太慢了！」＝戳對方一下：輪到對方、或自己已經擺好／設好密碼在等對方時，色帶旁邊會出現這個按鈕。對方的畫面會晃一下、手機會震動；同一個人 5 秒內只能戳一次，每則訊息至少隔 1 秒
 - 跟電腦練習時，電腦也會回你的話；輪到你超過 30 秒，電腦會戳你（每回合最多一次）
 
@@ -325,7 +344,7 @@ plane-hunt/
 
 要調整的話，改這幾個地方：預設飛機形狀在 `shared/src/shapes.ts` 的 `SHAPE_PRESETS`（用 `H` / `#` / `.` 畫），預設艦隊在同一個檔案的 `FLEET_PRESETS`，棋盤與數量範圍在 `shared/src/plane.ts` 的 `MIN_SIZE`、`MAX_SIZE`、`MAX_PLANES`。改完跑 `npm test`，前後端會一起套用。
 
-字型使用 justfont 的開源圓體「粉圓」（`@fontsource/huninn`），字型檔會跟著網站一起部署，不需要連到 Google Fonts。
+字型：經典版用 justfont 的開源圓體「粉圓」（`@fontsource/huninn`），新版用「昭源環方」（`@fontsource/chiron-goround-tc`，OFL 授權）。字型檔會跟著網站一起部署，不需要連到 Google Fonts。
 
 ---
 

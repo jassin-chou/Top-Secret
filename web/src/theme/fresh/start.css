@@ -20,6 +20,7 @@
 
   .player-card {
     display: flex;
+    flex: 0 1 auto;
     align-items: center;
     gap: 12px;
     min-width: 0;
@@ -329,6 +330,10 @@
       gap: 14px;
     }
 
+    .player-card {
+      flex: none;
+    }
+
     .player-pills {
       flex-direction: row;
       align-items: center;
@@ -342,8 +347,9 @@
       box-sizing: border-box;
     }
 
+    /* 跟著視窗高度，整頁不用捲就看得完 */
     .hero {
-      height: 546px;
+      height: clamp(420px, calc(100dvh - 250px), 546px);
       border-radius: 36px;
     }
 

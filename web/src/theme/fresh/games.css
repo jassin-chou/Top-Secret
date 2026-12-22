@@ -112,6 +112,14 @@
     box-sizing: border-box;
   }
 
+  .range-battle > .range-log {
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 18px 22px;
+    box-sizing: border-box;
+  }
+
   .range-num,
   .range-mini {
     border: 0;
@@ -129,6 +137,13 @@
 
   .range-mini {
     border-radius: 14px;
+  }
+
+  /* 「61～100」要整串放得下 */
+  .range-field {
+    padding-inline: 10px;
+    font-size: var(--step-2);
+    letter-spacing: 0.06em;
   }
 
   .range-track-bar {
