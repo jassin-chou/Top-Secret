@@ -19,6 +19,7 @@ import {
 } from '@planehunt/shared';
 import type { Account, Backend } from '../net/backend';
 import { GoogleButton } from '../components/Account';
+import { ListAvatar } from '../components/avatar/Avatar';
 import { Medal } from '../components/medal';
 import { useToast } from '../components/Toasts';
 import { GameFilter } from '../components/GameFilter';
@@ -161,12 +162,12 @@ export function LeaderboardPage({ page, backend, account, onSignIn }: Props) {
             </p>
           ) : (
             <ol className="lb-list">
-              {rows.map((r, i) => (
-                // 不同信箱可能有一樣的前綴（例如 amy@gmail.com、amy@公司網域），用順序當 key
-                <li key={i} className={`lb-row${r.me ? ' is-me' : ''}`}>
+              {rows.map((r) => (
+                <li key={r.uid} className={`lb-row${r.me ? ' is-me' : ''}`}>
                   <span className={`lb-rank${r.rank <= 3 ? ` lb-rank--${r.rank}` : ''}`} aria-label={`第 ${r.rank} 名`}>
                     {r.rank}
                   </span>
+                  <ListAvatar id={r.uid} photo={r.avatar} />
                   <span className="lb-who">
                     <span className="lb-name">
                       {r.name}

@@ -1,13 +1,14 @@
-/** 新版的玩家頭像：有上傳頭貼就用照片，沒有就是小動物，電腦是機器人 */
+/** 玩家頭像（只有新版外觀有）：有上傳頭貼就用照片，沒有就是小動物，電腦是機器人 */
 import { useState } from 'react';
 import { isPracticeBot, type GameDoc } from '@planehunt/shared';
 import { avatarUrl } from '../../lib/avatar';
+import { themed } from '../../theme/theme';
 import { ROBOT, animalOf, tableAnimal, type Drawing } from './animals';
 
 /** 照片疊在小動物上面；讀不到就拿掉，露出小動物 */
 function Photo({ src }: { src: string }) {
   const [failed, setFailed] = useState(false);
-  return failed ? null : <img src={src} alt="" draggable={false} onError={() => setFailed(true)} />;
+  return failed ? null : <img src={src} alt="" loading="lazy" draggable={false} onError={() => setFailed(true)} />;
 }
 
 function Face({ drawing, photo, className = '' }: { drawing: Drawing; photo?: string | null; className?: string }) {
@@ -21,10 +22,20 @@ function Face({ drawing, photo, className = '' }: { drawing: Drawing; photo?: st
   );
 }
 
-/** 某個人的頭像（不在對局裡的時候用）；photo 是頭貼的代號 */
-export function Avatar({ id, photo, className }: { id: string; photo: string | null; className?: string }) {
+interface AvatarProps {
+  id: string;
+  /** 頭貼的代號 */
+  photo: string | null;
+  className?: string;
+}
+
+/** 某個人的頭像（不在對局裡的時候用） */
+export function Avatar({ id, photo, className }: AvatarProps) {
   return <Face drawing={animalOf(id)} photo={photo} className={className} />;
 }
+
+/** 排行榜、好友這種兩種外觀共用的頁面用：經典版沒有頭像 */
+export const ListAvatar = themed<AvatarProps>({ classic: () => null, fresh: Avatar });
 
 /** 對局裡的頭像：電腦是機器人；同一桌不會有兩隻一樣的動物 */
 export function PlayerAvatar({ game, id }: { game: GameDoc; id: string }) {

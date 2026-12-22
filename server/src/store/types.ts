@@ -48,7 +48,8 @@ export interface GameStore {
     fn: (a: SocialDoc, b: SocialDoc) => { a: SocialDoc; b: SocialDoc },
   ): Promise<{ a: SocialDoc; b: SocialDoc }>;
   updateSocial(uid: string, fn: (s: SocialDoc) => SocialDoc): Promise<SocialDoc>;
-  setPresence(uid: string, p: Presence): Promise<void>;
+  /** 只改有給的欄位（心跳和換頭貼各寫各的） */
+  setPresence(uid: string, patch: Presence): Promise<void>;
   getPresence(uids: string[]): Promise<Record<string, Presence>>;
 }
 

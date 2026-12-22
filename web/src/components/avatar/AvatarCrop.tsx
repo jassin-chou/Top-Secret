@@ -119,7 +119,7 @@ export function AvatarCrop({ img, busy, error, onUse, onClose }: Props) {
           {error}
         </span>
       )}
-      <p className="hint">同一個房間的人會看到這張頭貼。</p>
+      <p className="hint">其他玩家都看得到，也會出現在排行榜上。</p>
     </Modal>
   );
 }

@@ -9,6 +9,7 @@ import { useState, type FormEvent } from 'react';
 import type { SocialView } from '@planehunt/shared';
 import type { Account, Backend } from '../net/backend';
 import { GoogleButton } from '../components/Account';
+import { ListAvatar } from '../components/avatar/Avatar';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { useToast } from '../components/Toasts';
 import { InviteList } from '../components/Invites';
@@ -137,6 +138,7 @@ export function FriendsPage({ backend, account, onSignIn, navigate }: Props) {
           <ul className="friend-list">
             {view.incoming.map((r) => (
               <li key={r.uid} className="friend-row">
+                <ListAvatar id={r.uid} photo={r.avatar} />
                 <span className="friend-name">{r.name}</span>
                 <span className="friend-state muted">想加你好友</span>
                 <div className="friend-actions">
@@ -171,6 +173,7 @@ export function FriendsPage({ backend, account, onSignIn, navigate }: Props) {
           <ul className="friend-list">
             {view.friends.map((f) => (
               <li key={f.uid} className={`friend-row is-${f.state}`}>
+                <ListAvatar id={f.uid} photo={f.avatar} />
                 <span className="friend-dot" aria-hidden="true" />
                 <span className="friend-name">{f.name}</span>
                 <span className="friend-state">{stateText(f)}</span>
@@ -199,6 +202,7 @@ export function FriendsPage({ backend, account, onSignIn, navigate }: Props) {
           <ul className="friend-list">
             {view.outgoing.map((r) => (
               <li key={r.uid} className="friend-row">
+                <ListAvatar id={r.uid} photo={r.avatar} />
                 <span className="friend-name">{r.name}</span>
                 <span className="friend-state muted">已送出申請</span>
                 <div className="friend-actions">

@@ -8,6 +8,7 @@ import { useContext, useState } from 'react';
 import type { GameInvite, SocialView } from '@planehunt/shared';
 import { MainBackend } from '../lib/api';
 import { stateText, useSocial } from '../lib/social';
+import { ListAvatar } from './avatar/Avatar';
 import { useToast } from './Toasts';
 
 function useInviteActions(navigate: (p: string) => void) {
@@ -30,10 +31,12 @@ function useInviteActions(navigate: (p: string) => void) {
 
 export function InviteList({ invites, navigate }: { invites: GameInvite[]; navigate(p: string): void }) {
   const { join, dismiss } = useInviteActions(navigate);
+  const { view } = useSocial();
   return (
     <ul className="friend-list">
       {invites.map((inv) => (
         <li key={inv.id} className="friend-row">
+          <ListAvatar id={inv.from} photo={view?.friends.find((f) => f.uid === inv.from)?.avatar ?? null} />
           <span className="friend-name">{inv.fromName}</span>
           <span className="friend-state">
             邀請你玩 {inv.game}（{inv.detail}）
@@ -117,6 +120,7 @@ export function InviteFriends({ gameId, inRoom, navigate }: { gameId: string; in
         <ul className="friend-list friend-list--compact">
           {friends.map((f) => (
             <li key={f.uid} className={`friend-row is-${f.state}`}>
+              <ListAvatar id={f.uid} photo={f.avatar} />
               <span className="friend-dot" aria-hidden="true" />
               <span className="friend-name">{f.name}</span>
               <span className="friend-state">{stateText(f)}</span>

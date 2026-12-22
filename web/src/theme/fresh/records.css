@@ -212,6 +212,10 @@
       var(--lift);
   }
 
+  .lb-row {
+    grid-template-columns: 44px auto minmax(0, 1fr) auto 4.2rem;
+  }
+
   .lb-rank {
     font-weight: 800;
   }
@@ -310,6 +314,33 @@
     font-weight: 800;
   }
 
+  /* 頭像在最左邊，線上燈號疊在頭像的右下角 */
+  .friend-row,
+  .friend-row:not(:has(.friend-dot)) {
+    grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto;
+  }
+
+  .friend-row .avatar,
+  .friend-dot {
+    grid-area: 1 / 1;
+  }
+
+  .friend-dot {
+    z-index: 1;
+    place-self: end;
+    width: 14px;
+    height: 14px;
+    box-sizing: border-box;
+  }
+
+  .friend-row .friend-dot {
+    border-color: #ffffff;
+  }
+
+  .friend-row.is-offline .friend-dot {
+    background: #b9c4cd;
+  }
+
   .friends-section h2,
   .invite-friends h2 {
     color: var(--navy);
@@ -326,7 +357,52 @@
     padding: 28px;
   }
 
+  /* 窄畫面：名字和狀態疊成兩行，頭像在左邊佔兩行，按鈕自己一行 */
+  @media (max-width: 720px) {
+    .friend-row,
+    .friend-row:not(:has(.friend-dot)) {
+      grid-template-columns: auto minmax(0, 1fr);
+      row-gap: 2px;
+    }
+
+    .friend-row .avatar,
+    .friend-dot {
+      grid-row: 1 / span 2;
+    }
+
+    .friend-row .friend-name,
+    .friend-row:not(:has(.friend-dot)) .friend-state {
+      grid-column: 2;
+    }
+
+    .friend-row .friend-actions {
+      margin-top: 8px;
+    }
+  }
+
   @media (max-width: 640px) {
+    .lb-row {
+      grid-template-columns: 30px auto minmax(0, 1fr) auto;
+    }
+
+    .lb-rank,
+    .lb-row .avatar {
+      grid-row: 1 / span 2;
+    }
+
+    .lb-row .avatar {
+      width: 40px;
+      height: 40px;
+    }
+
+    .lb-record {
+      grid-column: 3;
+    }
+
+    .lb-rate {
+      grid-column: 4;
+    }
+
     .medal-book-head h2 {
       font-size: 1.375rem;
     }

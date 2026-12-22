@@ -178,24 +178,35 @@ function clone(s: SocialDoc): SocialDoc {
   return JSON.parse(JSON.stringify(normalizeSocial(s))) as SocialDoc;
 }
 
-/** 線上狀態 */
+/** 好友清單會一直重新讀的東西，放在同一份文件裡，一位好友只要讀一次 */
 export interface Presence {
-  lastSeen: number;
+  lastSeen?: number;
   /** 正在對戰（自己回報的：在房間裡、而且遊戲已經開始） */
-  playing: boolean;
+  playing?: boolean;
+  /** 頭貼的代號（跟戰績裡的一樣，見 avatar.ts） */
+  avatar?: string | null;
 }
 
 export type OnlineState = 'playing' | 'online' | 'offline';
 
 export function onlineState(p: Presence | null | undefined, now: number): OnlineState {
-  if (!p || now - p.lastSeen > ONLINE_WINDOW_MS) return 'offline';
+  if (!p?.lastSeen || now - p.lastSeen > ONLINE_WINDOW_MS) return 'offline';
   return p.playing ? 'playing' : 'online';
+}
+
+/** 好友申請裡的人（別人送來的、我送出的） */
+export interface RequestView {
+  uid: string;
+  name: string;
+  avatar: string | null;
+  at: number;
 }
 
 /** 前端拿到的好友清單（含線上狀態） */
 export interface FriendView {
   uid: string;
   name: string;
+  avatar: string | null;
   since: number;
   state: OnlineState;
   lastSeen: number | null;
@@ -204,7 +215,7 @@ export interface FriendView {
 export interface SocialView {
   me: { uid: string; name: string } | null;
   friends: FriendView[];
-  incoming: Array<{ uid: string; name: string; at: number }>;
-  outgoing: Array<{ uid: string; name: string; at: number }>;
+  incoming: RequestView[];
+  outgoing: RequestView[];
   invites: GameInvite[];
 }

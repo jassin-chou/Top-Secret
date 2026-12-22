@@ -20,6 +20,8 @@ export type MyStats = Omit<PlayerStats, 'opponents' | 'medals'> & {
 
 export interface LeaderRowView {
   rank: number;
+  uid: string;
+  avatar: string | null;
   name: string;
   games: number;
   wins: number;

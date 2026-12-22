@@ -188,7 +188,11 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
     }
   };
 
-  const setAvatarKey = (avatar: string | null) => store.updateStats(uid, (s) => ({ ...normalizeStats(s), avatar }));
+  const setAvatarKey = async (avatar: string | null) => {
+    await store.updateStats(uid, (s) => ({ ...normalizeStats(s), avatar }));
+    await store.setPresence(uid, { avatar });
+    return { avatar };
+  };
 
   /** 好友功能要用 Google 登入（訪客沒有固定身分）；回傳自己的 ID（排行榜名字） */
   const requireGoogle = async (): Promise<{ uid: string; name: string }> => {
@@ -208,7 +212,9 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
   const socialView = async (me: { uid: string; name: string } | null, s: SocialDoc): Promise<SocialView> => {
     const t = now();
     const ids = Object.keys(s.friends);
-    const presence = await store.getPresence(ids);
+    const presence = await store.getPresence([...ids, ...Object.keys(s.incoming), ...Object.keys(s.outgoing)]);
+    const avatarOf = (id: string) => presence[id]?.avatar ?? null;
+    const requests = (m: SocialDoc['incoming']) => Object.entries(m).map(([id, v]) => ({ uid: id, name: v.name, avatar: avatarOf(id), at: v.at }));
     const order = { playing: 1, online: 0, offline: 2 } as const;
     return {
       me,
@@ -216,14 +222,15 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
         .map((id) => ({
           uid: id,
           name: s.friends[id].name,
+          avatar: avatarOf(id),
           since: s.friends[id].at,
           state: onlineState(presence[id], t),
           lastSeen: presence[id]?.lastSeen ?? null,
         }))
         // 線上的排前面，再來是對戰中、離線的照最後上線時間
         .sort((a, b) => order[a.state] - order[b.state] || (b.lastSeen ?? 0) - (a.lastSeen ?? 0) || a.name.localeCompare(b.name)),
-      incoming: Object.entries(s.incoming).map(([id, v]) => ({ uid: id, name: v.name, at: v.at })),
-      outgoing: Object.entries(s.outgoing).map(([id, v]) => ({ uid: id, name: v.name, at: v.at })),
+      incoming: requests(s.incoming),
+      outgoing: requests(s.outgoing),
       invites: liveInvites(s, t),
     };
   };
@@ -477,6 +484,8 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
     case 'profile': {
       // 登入 Google 後由前端呼叫一次：讓自己出現在排行榜上
       const s = await syncProfile();
+      // 好友清單讀的是 presence 裡的頭貼，順便對齊（好友頁有頭貼之前就上傳的人，那裡還沒有）
+      if (s.avatar) await store.setPresence(uid, { avatar: s.avatar });
       return { google: s.google, name: s.name };
     }
 
@@ -491,15 +500,15 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
       // 訪客關掉分頁就換一個身分，存了也用不到，所以要先登入
       if (!deps.me?.google) throw new GameError('NOT_SIGNED_IN', '登入 Google 才能上傳頭貼');
       if (body.image === null) {
-        await setAvatarKey(null);
+        const done = await setAvatarKey(null);
         await store.setAvatar(uid, null);
-        return { avatar: null };
+        return done;
       }
       const image = decodeAvatar(body.image);
       const version = now().toString(36);
       // 先存圖再改代號：別人看到新代號的時候，圖一定已經在了
       await store.setAvatar(uid, { version, image });
-      return { avatar: (await setAvatarKey(avatarKey(uid, version))).avatar };
+      return setAvatarKey(avatarKey(uid, version));
     }
 
     case 'leaderboard': {

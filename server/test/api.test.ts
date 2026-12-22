@@ -745,3 +745,45 @@ test('頭貼：訪客在房間裡登入 Google，座位換成帳號的頭貼', a
   await me('merge', { guestToken, gameId: room });
   assert.equal((await me('state', { gameId: room })).game.players[uid].avatar, avatar);
 });
+
+test('頭貼：排行榜和好友清單看得到；換掉、刪掉也跟著變，心跳不會把它洗掉', async () => {
+  type Requests = Array<{ uid: string; avatar: string | null }>;
+  type Social = { friends: Array<{ uid: string; avatar: string | null; state: string }>; incoming: Requests; outgoing: Requests };
+  const ann = client('token-avlist-ann-ann-ann|ann.avlist@gmail.com');
+  const bob = client('token-avlist-bob-bob-bob|bob.avlist@gmail.com');
+  const { uid: annUid } = await ann<{ uid: string }>('whoami');
+  const { uid: bobUid } = await bob<{ uid: string }>('whoami');
+  await bob('profile');
+  const { avatar } = await ann<{ avatar: string }>('avatar', { image: fakeJpeg() });
+
+  // 好友申請裡就看得到；沒上傳的人是 null
+  await ann('friendAdd', { name: 'bob.avlist' });
+  assert.deepEqual((await bob<Social>('social')).incoming.map((r) => [r.uid, r.avatar]), [[annUid, avatar]]);
+  assert.deepEqual((await ann<Social>('social')).outgoing.map((r) => [r.uid, r.avatar]), [[bobUid, null]]);
+
+  // 只上傳過頭貼、還沒送過心跳的人是離線；送心跳之後頭貼還在
+  await bob('friendRespond', { uid: annUid, accept: true });
+  assert.equal((await bob<Social>('social')).friends[0].state, 'offline');
+  await ann('heartbeat', { playing: false });
+  assert.deepEqual((await bob<Social>('social')).friends.map((f) => [f.avatar, f.state]), [[avatar, 'online']]);
+
+  // 排行榜（打滿 3 場才上榜）
+  for (let i = 0; i < 3; i++) {
+    const room = (await ann('create', { name: '安', settings: { mode: 'ab', digits: 3 } })).game.id;
+    await bob('join', { gameId: room, name: '鮑' });
+    await bob('leave', { gameId: room });
+  }
+  type Board = { boards: { all: Array<{ uid: string; avatar: string | null }> } };
+  const row = async (uid: string) => (await bob<Board>('leaderboard')).boards.all.find((r) => r.uid === uid);
+  assert.equal((await row(annUid))?.avatar, avatar);
+  assert.equal((await row(bobUid))?.avatar, null);
+
+  // 好友頁有頭貼之前就上傳的人：下次開網頁時補上
+  await store.setPresence(annUid, { avatar: null });
+  await ann('profile');
+  assert.equal((await bob<Social>('social')).friends[0].avatar, avatar);
+
+  await ann('avatar', { image: null });
+  assert.equal((await bob<Social>('social')).friends[0].avatar, null);
+  assert.equal((await row(annUid))?.avatar, null);
+});
