@@ -778,10 +778,10 @@ test('頭貼：排行榜和好友清單看得到；換掉、刪掉也跟著變�
   assert.equal((await row(annUid))?.avatar, avatar);
   assert.equal((await row(bobUid))?.avatar, null);
 
-  // 好友頁有頭貼之前就上傳的人：下次開網頁時補上
-  await store.setPresence(annUid, { avatar: null });
-  await ann('profile');
-  assert.equal((await bob<Social>('social')).friends[0].avatar, avatar);
+  // 好友頁有頭貼之前就上傳的人：本人不用再開網頁，好友一看就補上；線上狀態不受影響，而且只補一次
+  await store.setPresence(annUid, { avatar: undefined });
+  assert.deepEqual((await bob<Social>('social')).friends.map((f) => [f.avatar, f.state]), [[avatar, 'online']]);
+  assert.equal((await store.getPresence([annUid]))[annUid].avatar, avatar);
 
   await ann('avatar', { image: null });
   assert.equal((await bob<Social>('social')).friends[0].avatar, null);

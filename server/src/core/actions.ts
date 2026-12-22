@@ -208,11 +208,28 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
     return id;
   };
 
+  /**
+   * 這些人的線上狀態和頭貼。頭貼這一欄是後來才加的：
+   * 還沒有的人從戰績讀一次補上，之後就不用再多讀。
+   */
+  const presenceOf = async (ids: string[]) => {
+    const presence = await store.getPresence(ids);
+    const missing = ids.filter((id) => presence[id]?.avatar === undefined);
+    await Promise.all(
+      missing.map(async (id) => {
+        const { avatar } = normalizeStats(await store.getStats(id));
+        await store.setPresence(id, { avatar });
+        presence[id] = { ...presence[id], avatar };
+      }),
+    );
+    return presence;
+  };
+
   /** 前端好友頁要的資料：好友清單（含線上狀態）、申請、邀請 */
   const socialView = async (me: { uid: string; name: string } | null, s: SocialDoc): Promise<SocialView> => {
     const t = now();
     const ids = Object.keys(s.friends);
-    const presence = await store.getPresence([...ids, ...Object.keys(s.incoming), ...Object.keys(s.outgoing)]);
+    const presence = await presenceOf([...ids, ...Object.keys(s.incoming), ...Object.keys(s.outgoing)]);
     const avatarOf = (id: string) => presence[id]?.avatar ?? null;
     const requests = (m: SocialDoc['incoming']) => Object.entries(m).map(([id, v]) => ({ uid: id, name: v.name, avatar: avatarOf(id), at: v.at }));
     const order = { playing: 1, online: 0, offline: 2 } as const;
@@ -484,8 +501,6 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
     case 'profile': {
       // 登入 Google 後由前端呼叫一次：讓自己出現在排行榜上
       const s = await syncProfile();
-      // 好友清單讀的是 presence 裡的頭貼，順便對齊（好友頁有頭貼之前就上傳的人，那裡還沒有）
-      if (s.avatar) await store.setPresence(uid, { avatar: s.avatar });
       return { google: s.google, name: s.name };
     }
 
