@@ -5,6 +5,7 @@ import { themed } from '../../theme/theme';
 import { ConfirmButton } from '../ConfirmButton';
 import { PlayerAnimal } from '../Animal';
 import { Icon } from '../Icon';
+import { shortName } from '../TurnBanner';
 
 interface Props {
   game: GameDoc;
@@ -75,7 +76,7 @@ function FreshRoomHead(props: Props) {
         <PlayerAnimal game={game} id={id} />
         {piece?.of(id)}
       </span>
-      <span className="seat-name">{nameOf(id, i)}</span>
+      <span className="seat-name">{shortName(nameOf(id, i))}</span>
       {ids.length > 2 && <span className="seat-wins">{winsOf(id)}</span>}
     </span>
   );

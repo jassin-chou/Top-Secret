@@ -1,1 +1,323 @@
-:root[data-ui='fresh'] {}
+/* 對戰紀錄、重播、排行榜、獎牌、好友 */
+
+:root[data-ui='fresh'] {
+  .history,
+  .leaderboard,
+  .friends,
+  .record {
+    padding-top: 0;
+    gap: 16px;
+  }
+
+  /* ---------- 帳號卡 ---------- */
+
+  .account-card {
+    padding: 18px 22px;
+  }
+
+  .account-card h2,
+  .account-who strong {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .avatar {
+    border: 0;
+    background: var(--ink-tint);
+    font-weight: 800;
+  }
+
+  /* ---------- 對戰紀錄 ---------- */
+
+  .tally-board {
+    border: 0;
+    border-radius: 26px;
+    background: #ffffff;
+    box-shadow: var(--lift);
+  }
+
+  .tally-board > div + div {
+    border-color: var(--grid);
+  }
+
+  .tally-board dd {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .tally-board dd.is-win {
+    color: var(--ink);
+  }
+
+  .history-list,
+  .lb-list,
+  .friend-list {
+    display: grid;
+    gap: 10px;
+    border: 0;
+  }
+
+  .history-item,
+  .lb-row,
+  .friend-row {
+    border: 0;
+    border-radius: 22px;
+    background: #ffffff;
+    box-shadow: var(--lift);
+    padding: 14px 18px;
+    margin: 0;
+  }
+
+  a.history-item:hover {
+    background: #ffffff;
+    box-shadow: var(--lift-high);
+  }
+
+  .history-stamp {
+    border: 0;
+    border-radius: 16px;
+    background: var(--brand);
+    box-shadow: none;
+    color: #ffffff;
+    font-weight: 800;
+    transform: none;
+  }
+
+  .history-item--lose .history-stamp {
+    background: #dfe6ea;
+    color: #56657a;
+  }
+
+  .history-mode {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .history-tag {
+    background: var(--well);
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  /* ---------- 重播 ---------- */
+
+  .record-head {
+    box-shadow: none;
+  }
+
+  .replay,
+  .ab-record {
+    padding: 22px;
+  }
+
+  .replay-caption {
+    border: 0;
+    border-radius: 16px;
+    background: var(--well);
+    font-weight: 700;
+  }
+
+  .replay-caption--head,
+  .replay-caption--sunk {
+    background: var(--red);
+    color: #ffffff;
+  }
+
+  .replay-log .log-item {
+    border: 0;
+    border-radius: 12px;
+    padding: 6px 10px;
+  }
+
+  .replay-log .log-item:hover {
+    background: var(--well);
+  }
+
+  .replay-log .log-item.is-current {
+    background: #fff1cf;
+  }
+
+  .replay-count b,
+  .ab-codes dd {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .replay .review-card,
+  .ab-record .review-card {
+    background: var(--well);
+    box-shadow: none;
+  }
+
+  .replay-board figcaption {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  /* 機頭機率：跟格子一樣圓角 */
+  .odds-cell,
+  .odds-best,
+  .odds-chosen {
+    rx: 0.24px;
+  }
+
+  .odds-chosen {
+    stroke: var(--navy);
+    stroke-dasharray: none;
+  }
+
+  .odds-text {
+    font-weight: 800;
+  }
+
+  .review-card h2,
+  .review-score {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .review-score b {
+    font-weight: 800;
+  }
+
+  .review-bar span {
+    background: var(--brand);
+  }
+
+  .review-chips li {
+    font-weight: 700;
+  }
+
+  /* ---------- 排行榜 ---------- */
+
+  .lb-row.is-me {
+    background: #ffffff;
+    box-shadow:
+      inset 0 0 0 3px var(--brand),
+      var(--lift);
+  }
+
+  .lb-rank {
+    font-weight: 800;
+  }
+
+  .lb-rank--1,
+  .lb-rank--2,
+  .lb-rank--3 {
+    border: 0;
+    border-radius: 14px;
+    box-shadow: none;
+  }
+
+  .lb-rank--1 {
+    background: #ffd25e;
+    color: #5a3b00;
+  }
+
+  .lb-rank--2 {
+    background: #dbe4ea;
+    color: #3d4b60;
+  }
+
+  .lb-rank--3 {
+    background: #f0c9a4;
+    color: #6b3a10;
+  }
+
+  .lb-name,
+  .lb-rate {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  /* ---------- 獎牌 ---------- */
+
+  .medal-book-head {
+    border: 0;
+  }
+
+  .medal-book-head h2 {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .medal-card,
+  .medal-card.is-earned {
+    border: 0;
+    border-radius: 24px;
+    background: #ffffff;
+    box-shadow: var(--lift);
+  }
+
+  .medal-card:not(.is-earned) {
+    background: rgba(255, 255, 255, 0.55);
+    box-shadow: none;
+  }
+
+  .medal-card-name,
+  .medal-card.is-earned .medal-card-name {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .medal-card.is-picked {
+    background: #ffffff;
+    box-shadow: inset 0 0 0 3px var(--brand);
+  }
+
+  .showcase-now-medals {
+    border: 0;
+    background: #ffffff;
+    box-shadow: var(--lift);
+  }
+
+  .showcase-editor {
+    padding: 20px;
+  }
+
+  /* ---------- 好友 ---------- */
+
+  .my-id,
+  .add-friend {
+    padding: 20px 22px;
+  }
+
+  .my-id-value,
+  .friend-name {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .friends-section h2,
+  .invite-friends h2 {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .friend-list--compact .friend-row {
+    background: var(--well);
+    box-shadow: none;
+  }
+
+  .history-empty,
+  .record-missing {
+    padding: 28px;
+  }
+
+  @media (max-width: 640px) {
+    .history-item,
+    .lb-row,
+    .friend-row {
+      padding: 12px 14px;
+    }
+
+    .medal-grid {
+      gap: 10px;
+    }
+
+    .replay,
+    .ab-record {
+      padding: 16px 14px;
+    }
+  }
+}

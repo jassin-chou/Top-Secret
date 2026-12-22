@@ -1,1 +1,297 @@
-:root[data-ui='fresh'] {}
+/* 飛機版、海戰棋的對戰畫面（FreshBattle） */
+
+:root[data-ui='fresh'] {
+  .fbattle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    max-width: 580px;
+    margin: 0 auto;
+  }
+
+  .fbattle .room-head {
+    padding: 0;
+  }
+
+  /* 回合提示和找到的機頭排在同一行，下面才是其他提醒 */
+  .fbattle-status {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .fbattle-status > .result-actions {
+    grid-column: 1 / -1;
+  }
+
+  .heads {
+    display: inline-flex;
+    gap: 5px;
+  }
+
+  .heads > span {
+    width: 24px;
+    height: 24px;
+    border-radius: 9px;
+    background: #e0e9eb;
+    color: #ffffff;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    line-height: 24px;
+    text-align: center;
+  }
+
+  .heads > .is-found {
+    background: var(--red);
+  }
+
+  .fbattle-status > .heads {
+    padding: 9px 13px;
+    border-radius: 99px;
+    background: #ffffff;
+    box-shadow: var(--lift);
+  }
+
+  .fbattle-enemy {
+    padding: 8px 14px 14px 8px;
+    box-shadow: var(--lift-high);
+  }
+
+  .fbattle-enemy > .hint {
+    margin: 10px 0 0 8px;
+  }
+
+  .fbattle .fleet-status {
+    margin: 8px 0 0 8px;
+    padding: 0;
+    border: 0;
+  }
+
+  /* 手機：自己的棋盤和戰況合成一張卡片，左右並排 */
+  .fbattle-low {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    border-radius: 26px;
+    background: #ffffff;
+    box-shadow: var(--lift);
+  }
+
+  .fbattle-low .card {
+    background: none;
+    box-shadow: none;
+  }
+
+  .fbattle-mine {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    padding: 12px 6px 12px 12px;
+  }
+
+  .fbattle-mine h2,
+  .log h3 {
+    font-size: 1rem;
+  }
+
+  .fbattle-mine .board {
+    max-width: none;
+  }
+
+  .fbattle-mine .heads > span {
+    width: 18px;
+    height: 18px;
+    border-radius: 7px;
+    font-size: 0.625rem;
+    line-height: 18px;
+  }
+
+  .fbattle-side .card {
+    padding: 12px;
+  }
+
+  .fbattle-foot {
+    display: grid;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  .shape-ref {
+    padding: 0;
+    border: 0;
+  }
+
+  /* ---------- 戰況 ---------- */
+
+  .log-item {
+    display: flex;
+    gap: 6px;
+    padding: 3px 0;
+    border: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  .log-item::before {
+    content: '';
+    flex: none;
+    align-self: center;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #93a1b3;
+  }
+
+  .log-item--head::before,
+  .log-item--sunk::before {
+    background: var(--red);
+  }
+
+  .log-item--body::before,
+  .log-item--hit::before {
+    background: var(--brand);
+  }
+
+  .log-at {
+    font-weight: 800;
+    color: var(--navy);
+  }
+
+  .log-who {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .log-item .log-res {
+    color: var(--navy);
+  }
+
+  .log-item--head .log-res,
+  .log-item--sunk .log-res {
+    color: var(--red);
+    font-weight: 800;
+  }
+
+  /* 自己的艦隊只留小船圖，名字在對手那邊看得到 */
+  .fbattle-mine .fleet-status {
+    margin: 0;
+  }
+
+  .fbattle-mine .fleet-status ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .fbattle-mine .fleet-status li span {
+    display: none;
+  }
+
+  .fleet-status {
+    max-width: none;
+  }
+
+  /* 手機：對手的艦隊也只留小船圖，排成一行，自己的棋盤才不會被擠下去 */
+  @media (max-width: 640px) {
+    .fbattle-enemy .fleet-status ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+    }
+
+    .fbattle-enemy .fleet-status li span {
+      display: none;
+    }
+  }
+
+  .fleet-status ul {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  }
+
+  @media (max-width: 1119px) {
+    .fbattle-side .log ol {
+      max-height: 176px;
+      overflow-y: auto;
+    }
+  }
+
+  /* ---------- 大畫面：三欄 ---------- */
+
+  @media (min-width: 1120px) {
+    .fbattle {
+      grid-template-columns: minmax(0, 580px) minmax(0, 300px) minmax(0, 300px);
+      grid-template-rows: auto auto auto 1fr;
+      align-items: start;
+      justify-content: center;
+      gap: 16px 24px;
+      max-width: none;
+    }
+
+    .fbattle > .room-head {
+      grid-area: 1 / 2 / auto / span 2;
+    }
+
+    .fbattle-status {
+      grid-area: 1 / 1;
+    }
+
+    /* 棋盤跟著視窗高度縮放，不會被下方工具列蓋住 */
+    .fbattle-enemy .board {
+      max-width: max(400px, calc(100dvh - 250px));
+      margin-inline: auto;
+    }
+
+    .fbattle-enemy {
+      grid-area: 2 / 1 / span 3 / auto;
+      padding: 14px 22px 22px 14px;
+      border-radius: 32px;
+    }
+
+    .fbattle-low {
+      display: contents;
+    }
+
+    .fbattle-low .card {
+      background: #ffffff;
+      box-shadow: var(--lift);
+    }
+
+    .fbattle-mine {
+      grid-area: 2 / 2;
+      gap: 12px;
+      padding: 16px;
+    }
+
+    .fbattle-mine h2,
+    .log h3 {
+      font-size: 1.125rem;
+    }
+
+    .fbattle-side {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-area: 2 / 3 / span 3 / auto;
+      align-content: start;
+      gap: 16px;
+    }
+
+    .fbattle-side .card {
+      padding: 16px 18px;
+    }
+
+    .fbattle-side .log ol {
+      max-height: 170px;
+      overflow-y: auto;
+    }
+
+    /* 提醒放在中間欄，棋盤才不會被往下推 */
+    .fbattle > .headhit-note {
+      grid-area: 3 / 2;
+    }
+
+    .fbattle-foot {
+      grid-area: 4 / 2;
+    }
+  }
+}

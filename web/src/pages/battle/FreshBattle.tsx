@@ -3,7 +3,6 @@
  *   手機：對手棋盤、自己的棋盤加戰況，一個畫面看完；工具在下方工具列
  *   電腦：對手棋盤 | 自己的棋盤 | 戰況與聊天
  */
-import { PokeButton } from '../../components/chat';
 import { FleetStatus } from '../../components/Fleet';
 import { Legend } from '../../components/Legend';
 import { RoomHead } from '../../components/room/RoomHead';
@@ -47,12 +46,13 @@ function boardHint(b: BattleState, coarse: boolean): string {
   if (b.finished) return b.enemyReveal.length ? `粉紅色的是${b.oppName}藏${b.noun}的位置。` : '';
   if (b.markMode) return `點格子做記號，標出你覺得沒有${b.noun}的地方。`;
   if (coarse && !b.myShots.length) return '點一下瞄準，再點同一格就開火。';
+  if (b.headHit) return ''; // 這時候有黃色的提醒，不用重複
   const pending = b.autoMark ? b.deduced.filter((d) => !d.known && d.options.length > 1).length : 0;
   return pending ? `還有 ${pending} 架推不出方向，多打幾砲就會框出來。` : '';
 }
 
 export function FreshBattle(props: BattleProps) {
-  const { game, uid, act, onLeave, roomLabel } = props;
+  const { game, uid, onLeave, roomLabel } = props;
   const b = useBattle(props);
   const coarse = useCoarsePointer();
   const wide = useMedia(WIDE);
@@ -63,10 +63,9 @@ export function FreshBattle(props: BattleProps) {
     <section className="fbattle">
       <RoomHead game={game} ids={[uid, opp]} roomLabel={roomLabel} onLeave={onLeave} />
       <div className="fbattle-status">
-        <TurnBanner {...b.turn} eventKey={game.last?.n} action={<PokeButton game={game} uid={uid} act={act} inline />} />
+        <TurnBanner {...b.turn} eventKey={game.last?.n} />
         {settings.mode === 'plane' && <Heads found={game.found?.[uid] ?? 0} total={total} label="你找到的機頭" />}
         <BattleResult battle={b} {...props} />
-        <HeadHitNote battle={b} />
       </div>
 
       <div className="card fbattle-enemy">
@@ -79,6 +78,7 @@ export function FreshBattle(props: BattleProps) {
           <FleetStatus fleet={settings.fleet} sunk={new Set(b.mySunk.map((p) => p.k))} label={`${b.oppName}的艦隊`} />
         )}
       </div>
+      <HeadHitNote battle={b} />
 
       <div className="fbattle-low">
         <div className="card fbattle-mine">

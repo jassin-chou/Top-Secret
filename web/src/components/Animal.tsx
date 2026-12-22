@@ -3,7 +3,7 @@
  * 動物由玩家 id 決定，所以同一個人在每支手機上看起來都一樣，不用存任何資料。
  */
 import type { ReactNode } from 'react';
-import type { GameDoc } from '@planehunt/shared';
+import { isPracticeBot, type GameDoc } from '@planehunt/shared';
 
 const HEAD = <ellipse cx="29" cy="34.5" rx="12.8" ry="10.2" />;
 const EYES = <path d="M24 33v.6M34 33v.6" strokeWidth="3" />;
@@ -158,8 +158,10 @@ export function Animal({ id, className }: { id: string; className?: string }) {
   return <Face animal={ANIMALS[hash(id)]} className={className} />;
 }
 
-/** 對局裡的頭像：同一桌不會有兩隻一樣的動物 */
+/** 對局裡的頭像：電腦是機器人；同一桌不會有兩隻一樣的動物 */
 export function PlayerAnimal({ game, id, className }: { game: GameDoc; id: string; className?: string }) {
-  const animal = game.players[id]?.bot ? ROBOT : ANIMALS[tableAnimals(game.playerIds.filter((p) => !game.players[p]?.bot)).get(id) ?? hash(id)];
-  return <Face animal={animal} className={className} />;
+  const isBot = (p: string) => !!game.players[p]?.bot || isPracticeBot(p);
+  if (isBot(id)) return <Face animal={ROBOT} className={className} />;
+  const people = game.playerIds.filter((p) => !isBot(p));
+  return <Face animal={ANIMALS[tableAnimals(people).get(id) ?? hash(id)]} className={className} />;
 }

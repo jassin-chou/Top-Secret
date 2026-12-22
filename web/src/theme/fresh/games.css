@@ -1,1 +1,222 @@
-:root[data-ui='fresh'] {}
+/* 其他五種遊戲的對戰畫面：幾A幾B、珠璣妙算、終極密碼、跳棋、五子棋 */
+
+:root[data-ui='fresh'] {
+  .code-grid,
+  .gm-stage,
+  .ck-stage {
+    gap: 20px;
+  }
+
+  .code-main,
+  .code-side,
+  .gm-side,
+  .ck-side {
+    padding: 22px;
+  }
+
+  .code-side {
+    border: 0;
+  }
+
+  .code-side h2 {
+    color: var(--navy);
+  }
+
+  /* ---------- 密碼格子 ---------- */
+
+  .code-tile {
+    border: 0;
+    border-radius: 16px;
+    background: var(--tile);
+    box-shadow: inset 0 -4px 0 var(--tile-shade);
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .code-tile.is-empty {
+    color: var(--muted);
+  }
+
+  .code-tile.is-letter {
+    background: var(--brand);
+    box-shadow: inset 0 -4px 0 #0d8f80;
+    color: #ffffff;
+  }
+
+  .code-field {
+    min-height: 64px;
+    border-radius: 20px;
+    font-weight: 800;
+    text-align: center;
+  }
+
+  .code-field:disabled {
+    opacity: 0.6;
+  }
+
+  .code-field::placeholder {
+    color: #a9b8bd;
+  }
+
+  /* ---------- 猜測紀錄 ---------- */
+
+  .guess-table li,
+  .ab-example li {
+    border-color: var(--grid);
+  }
+
+  .guess-table li.is-fresh {
+    border-radius: 12px;
+    background: #fff1cf;
+  }
+
+  .guess-code,
+  .guess-ab,
+  .guess-ab b,
+  .key-pegs-text b,
+  .range-left b {
+    font-weight: 800;
+  }
+
+  .guess-code {
+    color: var(--navy);
+  }
+
+  .digit-note {
+    border: 0;
+    border-radius: 14px;
+    background: var(--tile);
+    box-shadow: inset 0 -3px 0 var(--tile-shade);
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .digit-note--no {
+    background: none;
+    box-shadow: inset 0 0 0 1.5px var(--grid);
+    color: #8a98a8;
+  }
+
+  .digit-note--yes {
+    background: var(--ink);
+    box-shadow: none;
+    color: #ffffff;
+  }
+
+  /* ---------- 終極密碼 ---------- */
+
+  .range-stage {
+    margin: 0 auto;
+    padding: 28px 24px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .range-num,
+  .range-mini {
+    border: 0;
+    background: var(--ink-tint);
+    font-weight: 800;
+  }
+
+  .range-num {
+    border-radius: 26px;
+  }
+
+  .range-num.is-answer {
+    background: #fdecec;
+  }
+
+  .range-mini {
+    border-radius: 14px;
+  }
+
+  .range-track-bar {
+    background: var(--tile);
+  }
+
+  .range-track-live {
+    background: var(--brand);
+  }
+
+  /* ---------- 跳棋、五子棋 ---------- */
+
+  .gm-stage,
+  .ck-stage {
+    grid-template-columns: minmax(0, 640px) minmax(0, 320px);
+    justify-content: center;
+  }
+
+  .gm-board-wrap,
+  .ck-board-wrap {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 14px;
+  }
+
+  /* 五子棋：整張卡片就是木頭棋盤 */
+  .gm-board-wrap {
+    background: #f9e6c2;
+  }
+
+  /* 棋盤跟著視窗高度縮放，不會被下方工具列蓋住 */
+  @media (min-width: 861px) {
+    .gm-board,
+    .ck-board-wrap .ck-board {
+      max-width: max(380px, calc(100dvh - 290px));
+      margin-inline: auto;
+    }
+  }
+
+  @media (max-width: 860px) {
+    .gm-stage,
+    .ck-stage {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+
+    .gm-board-wrap {
+      margin-inline: 0;
+    }
+  }
+
+  .ck-board-wrap.is-my-turn,
+  .gm-board-wrap.is-my-turn {
+    box-shadow:
+      0 0 0 3px var(--brand),
+      var(--lift);
+  }
+
+  .gm-players li,
+  .ck-players li {
+    border: 0;
+    border-radius: 18px;
+    background: var(--well);
+  }
+
+  .gm-players li.is-turn,
+  .ck-players li.is-turn {
+    background: var(--ink-tint);
+    box-shadow: inset 0 0 0 2.5px var(--brand);
+  }
+
+  .gm-player-name,
+  .ck-player-name {
+    font-weight: 800;
+  }
+
+  @media (max-width: 640px) {
+    .code-main,
+    .code-side,
+    .gm-side,
+    .ck-side,
+    .range-stage {
+      padding: 16px;
+    }
+
+    .gm-board-wrap,
+    .ck-board-wrap {
+      padding: 6px;
+    }
+  }
+}

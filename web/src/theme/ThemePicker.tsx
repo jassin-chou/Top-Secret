@@ -1,5 +1,5 @@
 /** 外觀選擇：兩張小縮圖，點了馬上換 */
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { THEMES, useTheme, type UiTheme } from './theme';
 
 /** 手機畫面的小縮圖：看得出選單在上還是在下 */
@@ -31,13 +31,19 @@ function Thumb({ theme }: { theme: UiTheme }) {
 
 export function ThemePicker() {
   const { theme, setTheme } = useTheme();
+  // 樣式要先下載才換，選項先標起來，按了才有反應
+  const [picked, setPicked] = useState(theme);
+  const pick = (t: UiTheme) => {
+    setPicked(t);
+    setTheme(t);
+  };
   const name = useId();
   return (
     <fieldset className="theme-picker">
       <legend>外觀</legend>
       {(Object.keys(THEMES) as UiTheme[]).map((t) => (
-        <label key={t} className={`theme-option${t === theme ? ' is-on' : ''}`}>
-          <input type="radio" name={name} checked={t === theme} onChange={() => setTheme(t)} />
+        <label key={t} className={`theme-option${t === picked ? ' is-on' : ''}`}>
+          <input type="radio" name={name} checked={t === picked} onChange={() => pick(t)} />
           <Thumb theme={t} />
           <span className="theme-option-name">{THEMES[t].name}</span>
           <span className="theme-option-desc">{THEMES[t].desc}</span>

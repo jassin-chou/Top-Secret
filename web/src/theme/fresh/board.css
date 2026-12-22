@@ -1,1 +1,354 @@
-:root[data-ui='fresh'] {}
+/* 棋盤與棋子（SVG，以「格」為單位），以及其他遊戲的棋盤 */
+
+:root[data-ui='fresh'] {
+  .board--main {
+    max-width: none;
+  }
+
+  .grid-label {
+    font-weight: 700;
+    fill: var(--muted);
+  }
+
+  .tile {
+    fill: var(--tile);
+  }
+
+  .tile-shade {
+    fill: var(--tile-shade);
+  }
+
+  .board-cursor {
+    stroke: var(--navy);
+  }
+
+  .board.is-kbd svg {
+    outline-color: var(--ink);
+    border-radius: 12px;
+  }
+
+  /* ---------- 飛機與船 ---------- */
+
+  .blob--plane {
+    fill: var(--brand);
+  }
+
+  .blob--ship {
+    fill: var(--blue);
+  }
+
+  /* 底層帶框線：露出來的一圈就是外框 */
+  .blob-edge {
+    fill: none;
+    stroke: none;
+  }
+
+  .face {
+    fill: var(--navy);
+  }
+
+  .face path {
+    fill: none;
+    stroke: var(--navy);
+    stroke-width: 0.06;
+    stroke-linecap: round;
+  }
+
+  .face-tile {
+    fill: #ffffff;
+  }
+
+  .piece--ship .face,
+  .porthole {
+    fill: #ffffff;
+  }
+
+  .piece--ship .face path {
+    stroke: #ffffff;
+  }
+
+  .porthole {
+    opacity: 0.55;
+  }
+
+  /* 還沒放下：半透明；放不下：紅色 */
+  .piece--ghost,
+  .piece--invalid {
+    opacity: 0.55;
+  }
+
+  .piece--invalid .blob {
+    fill: var(--red);
+  }
+
+  /* 擊沉的船、推出來的飛機、結束後公開的位置：淡紅底、紅框 */
+  .piece--sunk .blob,
+  .piece--reveal .blob {
+    fill: var(--coral-soft);
+  }
+
+  .piece--sunk .blob-edge {
+    fill: var(--red);
+    stroke: var(--red);
+    stroke-width: 0.1;
+    stroke-linejoin: round;
+  }
+
+  .piece--sunk .face,
+  .piece--reveal .face {
+    fill: var(--red);
+  }
+
+  .piece--sunk .face path,
+  .piece--reveal .face path {
+    stroke: var(--red);
+  }
+
+  .piece--sunk .porthole,
+  .piece--reveal .porthole {
+    display: none;
+  }
+
+  /* ---------- 開火結果 ---------- */
+
+  .hit--miss .hit-tile {
+    fill: #cfdcdd;
+  }
+
+  .hit--body .hit-tile {
+    fill: var(--brand);
+  }
+
+  .hit--head .hit-tile {
+    fill: var(--red);
+  }
+
+  .hit-cross,
+  .hit-ring {
+    fill: none;
+    stroke-linecap: round;
+  }
+
+  .hit-cross {
+    stroke: #5f6e82;
+    stroke-width: 0.09;
+  }
+
+  .hit-ring {
+    stroke: #ffffff;
+    stroke-width: 0.12;
+  }
+
+  .hit-text {
+    fill: #ffffff;
+    font-family: var(--font);
+    font-size: 0.54px;
+    font-weight: 800;
+  }
+
+  /* 自己的棋盤：記號直接畫在飛機上，不蓋住整格 */
+  .board--side .hit--miss .hit-tile,
+  .board--side .hit--body .hit-tile {
+    fill: none;
+  }
+
+  .board--side .hit-ring {
+    stroke: #ffcf5c;
+    stroke-width: 0.16;
+  }
+
+  .hit.is-fresh {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: hit-pop 0.32s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+
+  .empty-dot {
+    fill: var(--muted);
+    opacity: 0.35;
+  }
+
+  .note-dot {
+    fill: var(--orange);
+  }
+
+  .glow {
+    fill: none;
+    stroke: var(--navy);
+    stroke-width: 0.1;
+  }
+
+  .glow--aim {
+    fill: rgba(18, 165, 148, 0.25);
+    stroke: var(--brand);
+  }
+
+  .glow--last {
+    fill: #ffe9b0;
+    stroke: none;
+  }
+
+  .glow--blocked {
+    stroke: #b7c4c8;
+  }
+
+  /* 圖例的小方塊、形狀小圖：不用格線 */
+  .legend-frame,
+  .preview-grid {
+    display: none;
+  }
+
+  .legend-swatch .grid-paper {
+    fill: none;
+  }
+
+  .legend {
+    font-weight: 700;
+    color: var(--navy);
+  }
+
+  .ship-icon-hull {
+    fill: var(--blue);
+    stroke: none;
+  }
+
+  .ship-icon-window {
+    fill: #ffffff;
+    opacity: 0.7;
+  }
+
+  .ship-icon--active .ship-icon-hull {
+    fill: var(--brand);
+  }
+
+  .ship-icon--placed .ship-icon-hull {
+    opacity: 0.35;
+  }
+
+  .ship-icon--sunk .ship-icon-hull {
+    fill: #f3b9b6;
+  }
+
+  /* ---------- 自己畫飛機 ---------- */
+
+  .editor {
+    border: 0;
+    border-radius: 22px;
+    background: var(--well);
+  }
+
+  .editor-grid {
+    gap: 4px;
+    border: 0;
+    background: none;
+  }
+
+  .editor-cell,
+  .editor-cell:nth-child(7n),
+  .editor-cell:nth-last-child(-n + 7) {
+    border: 0;
+    border-radius: 24%;
+    background: #ffffff;
+  }
+
+  .editor-cell:hover {
+    background: var(--ink-tint);
+  }
+
+  .editor-cell.is-on {
+    background: var(--brand);
+    box-shadow: none;
+  }
+
+  .editor-cell.is-head {
+    background: var(--red);
+    border-radius: 24%;
+    box-shadow: none;
+  }
+
+  /* ---------- 五子棋 ---------- */
+
+  .gm-wood {
+    fill: #f9e6c2;
+    stroke: none;
+  }
+
+  .gm-line,
+  .gm-frame {
+    stroke: #d9b67c;
+  }
+
+  .gm-star {
+    fill: #c89a55;
+  }
+
+  .gm-coord text {
+    fill: #8a6227;
+    font-weight: 700;
+  }
+
+  .gm-black {
+    fill: #33415a;
+    stroke: none;
+  }
+
+  .gm-white {
+    stroke: #d3c3a3;
+  }
+
+  .gm-dot.is-black {
+    background: #33415a;
+  }
+
+  /* ---------- 跳棋 ---------- */
+
+  .ck-hole {
+    fill: #c3d5d3;
+  }
+
+  .ck-cell.is-pickable .ck-peg {
+    stroke: #ffffff;
+  }
+
+  .ck-cell.is-selected .ck-peg,
+  .ck-cell.is-pickable:hover .ck-peg {
+    stroke: var(--yellow);
+  }
+
+  .ck-dest {
+    fill: #ffdf8a;
+    stroke: var(--orange);
+  }
+
+  /* ---------- 珠子 ---------- */
+
+  .peg {
+    font-weight: 800;
+    box-shadow:
+      inset 0 -3px 0 rgba(0, 0, 0, 0.12),
+      inset 0 3px 0 rgba(255, 255, 255, 0.25);
+  }
+
+  .peg.is-empty,
+  .peg.is-hidden {
+    border: 0;
+    background: var(--tile);
+    color: var(--muted);
+    box-shadow: inset 0 -3px 0 var(--tile-shade);
+  }
+
+  .key-peg.is-black {
+    background: var(--navy);
+  }
+
+  .key-peg.is-white {
+    border-color: var(--navy);
+  }
+}
+
+@keyframes hit-pop {
+  from {
+    transform: scale(0.5);
+    opacity: 0.4;
+  }
+}

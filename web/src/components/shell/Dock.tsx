@@ -48,13 +48,14 @@ export function DockLink({ href, ...item }: ItemProps & { href: string }) {
 }
 
 /** 按了做事的項目。on：可以開關的工具目前是不是開著 */
-export function DockButton({ onClick, on, ...item }: ItemProps & { onClick(): void; on?: boolean }) {
+export function DockButton({ onClick, on, disabled, ...item }: ItemProps & { onClick(): void; on?: boolean; disabled?: boolean }) {
   return (
     <button
       type="button"
       className={`${itemClass(item.active)}${on && !item.active ? ' is-on' : ''}`}
       aria-label={item.title}
       aria-pressed={on ?? item.active}
+      disabled={disabled}
       onClick={onClick}
     >
       <Content {...item} />

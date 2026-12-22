@@ -1,1 +1,62 @@
-:root[data-ui='fresh'] {}
+/* ------------------------------------------------------------
+   新版風格：淡綠底、白色圓角卡片浮在上面、湖水綠主色、昭源環方體
+
+   這個資料夾的每一條規則都包在 :root[data-ui='fresh'] 裡，
+   只有選用新版時才會下載、才會生效，不會影響經典版。
+   顏色、間距先改變數；共用樣式（styles.css）用到同名變數的地方會自動跟著換。
+   ------------------------------------------------------------ */
+
+:root[data-ui='fresh'] {
+  /* 新版自己的顏色 */
+  --ground: #dff0ec;
+  --brand: #12a594;
+  --navy: #1f2a3c;
+  --orange: #f0761b;
+  --yellow: #f6a516;
+  --coral-soft: #fbdcd9;
+  --blue: #4377d1;
+  /* 卡片裡的凹槽、沒選到的選項 */
+  --well: #edf4f4;
+  /* 棋盤的格子 */
+  --tile: #e6f0ee;
+  --tile-shade: #cbdedb;
+
+  /* 次要按鈕的底色：放在淡綠底上是白色，放進白色卡片裡是淺色（見 controls.css 的卡片） */
+  --soft: #ffffff;
+  --soft-brand: #ffffff;
+
+  --lift: 0 6px 18px rgba(18, 94, 84, 0.1);
+  --lift-high: 0 10px 28px rgba(18, 94, 84, 0.18);
+
+  /* 選單的高度：內容底部要留這麼多空間 */
+  --dock-h: 78px;
+  --dock-gap: calc(16px + env(safe-area-inset-bottom, 0px));
+
+  /* 共用樣式的變數，換成新版的值 */
+  --lobby-w: 1080px;
+  --paper: #ffffff;
+  --paper-board: #ffffff;
+  --grid: #dde8e7;
+  --grid-strong: #b5c8c7;
+  --ink: #0a7467;
+  --ink-deep: #075a50;
+  --ink-wash: rgba(18, 165, 148, 0.18);
+  --ink-tint: #dff3ef;
+  --red: #c22f36;
+  --green: #0a7467;
+  --graphite: #5b6a7f;
+  --text: var(--navy);
+  --muted: #4f5e73;
+  --hl: #ffdf8a;
+  /* 主要按鈕、選到的選項：比文字的綠色亮一點 */
+  --fill: #0d8375;
+  --radius: 20px;
+  --font: 'Chiron GoRound TC Variable', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+}
+
+:root[data-ui='fresh'] body {
+  background: var(--ground);
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: 0;
+}

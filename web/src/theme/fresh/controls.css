@@ -1,1 +1,371 @@
-:root[data-ui='fresh'] {}
+/* 卡片、文字、按鈕、選項、輸入框、彈窗、提示：每一頁都會用到的零件 */
+
+:root[data-ui='fresh'] {
+  /* ---------- 文字 ---------- */
+
+  h1,
+  h2,
+  h3,
+  strong,
+  b,
+  dt {
+    font-weight: 800;
+    color: inherit;
+  }
+
+  /* ---------- 卡片 ---------- */
+
+  .card,
+  .create,
+  .waiting,
+  .join-prompt,
+  .notice,
+  .join-form,
+  .placement-board,
+  .placement-side,
+  .code-main,
+  .code-side,
+  .code-form,
+  .range-stage,
+  .gm-board-wrap,
+  .gm-side,
+  .ck-board-wrap,
+  .ck-side,
+  .account-card,
+  .my-id,
+  .add-friend,
+  .history-empty,
+  .replay,
+  .ab-record,
+  .record-missing,
+  .review-card,
+  .showcase-editor,
+  .edit-banner,
+  .modal,
+  .chat-panel,
+  .invite-toast {
+    --soft: var(--well);
+    --soft-brand: var(--ink-tint);
+    border: 0;
+    border-radius: 26px;
+    background: var(--card);
+    box-shadow: var(--lift);
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  /* ---------- 按鈕：一定有底色 ---------- */
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 0.4em 1.4em;
+    border: 0;
+    font-size: 1rem;
+    font-weight: 800;
+    background: var(--fill);
+    color: #ffffff;
+    text-align: center;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn:hover:not(:disabled) {
+    background: var(--ink);
+  }
+
+  .btn--small {
+    min-height: 40px;
+    padding: 0.35em 1.1em;
+    font-size: 0.9375rem;
+  }
+
+  .btn--big {
+    min-height: 54px;
+    font-size: 1.125rem;
+  }
+
+  .btn--outline {
+    background: var(--soft-brand);
+    color: var(--ink);
+  }
+
+  .btn--outline:hover:not(:disabled) {
+    background: #cdebe5;
+    color: var(--ink-deep);
+  }
+
+  .btn--quiet {
+    background: var(--soft);
+    color: var(--navy);
+  }
+
+  .btn--quiet:hover:not(:disabled) {
+    background: #dfe9ea;
+    color: var(--navy);
+  }
+
+  .btn--dark {
+    background: var(--navy);
+  }
+
+  .btn--dark:hover:not(:disabled) {
+    background: #33415a;
+  }
+
+  .btn--danger,
+  .btn.is-armed {
+    background: var(--red);
+    color: #ffffff;
+  }
+
+  .btn--danger:hover:not(:disabled),
+  .btn--danger.is-armed {
+    background: #a81a2c;
+  }
+
+  .btn--google {
+    background: var(--soft);
+    color: var(--navy);
+  }
+
+  .icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+  }
+
+  :focus-visible,
+  .btn:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+    box-shadow: none;
+  }
+
+  /* ---------- 選項：沒選是淺色，選到是湖水綠底白字 ---------- */
+
+  .segmented label,
+  .chip-option,
+  .shape-card,
+  .fleet-card {
+    border: 0;
+    background: var(--soft);
+    color: var(--navy);
+    font-weight: 700;
+    transition: background-color 0.15s;
+  }
+
+  .segmented label,
+  .chip-option {
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .segmented label.is-on,
+  .chip-option.is-on {
+    background: var(--fill);
+    color: #ffffff;
+  }
+
+  .chip-option.is-dim {
+    color: var(--muted);
+  }
+
+  .chip-option.is-dim.is-on {
+    color: #ffffff;
+  }
+
+  .chip-option.is-disabled {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--grid);
+    opacity: 0.7;
+  }
+
+  .shape-card,
+  .fleet-card {
+    border-radius: 20px;
+  }
+
+  .shape-card.is-on,
+  .fleet-card.is-on {
+    background: var(--ink-tint);
+    box-shadow: inset 0 0 0 3px var(--brand);
+  }
+
+  /* ---------- 輸入框 ---------- */
+
+  .field input,
+  .code-field,
+  .invite-link,
+  .chat-form input {
+    min-height: 48px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--well);
+    padding: 6px 18px;
+    font-weight: 700;
+    color: var(--navy);
+  }
+
+  .field input:focus,
+  .code-field:focus,
+  .chat-form input:focus-visible {
+    background: var(--well);
+    outline: 3px solid var(--brand);
+    outline-offset: 0;
+  }
+
+  input::placeholder {
+    color: #5c6b81;
+    opacity: 1;
+    font-weight: 500;
+  }
+
+  .field label {
+    font-weight: 700;
+  }
+
+  .game-filter select,
+  .pager select {
+    border: 0;
+    background: var(--card);
+    color: var(--navy);
+    font-weight: 700;
+    box-shadow: var(--lift);
+  }
+
+  .help-btn,
+  .nickname-chip,
+  .info-link {
+    border: 0;
+    border-radius: 99px;
+    background: var(--soft);
+    color: var(--navy);
+    font-weight: 700;
+  }
+
+  .info-link {
+    padding: 4px 12px;
+    text-decoration: none;
+  }
+
+  .nickname-chip-edit {
+    border: 0;
+    color: var(--ink);
+  }
+
+  /* ---------- 彈窗 ---------- */
+
+  .modal {
+    border-radius: 30px;
+    box-shadow: 0 24px 60px rgba(18, 60, 54, 0.3);
+  }
+
+  .modal::backdrop {
+    background: rgba(20, 60, 56, 0.45);
+  }
+
+  .modal-head h2,
+  .nickname-form h2 {
+    color: var(--navy);
+  }
+
+  .modal-close,
+  .chat-close {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--well);
+    color: var(--navy);
+  }
+
+  .howto-figure,
+  .new-medals,
+  .sj-demo {
+    border: 0;
+    border-radius: 22px;
+    background: var(--well);
+  }
+
+  .howto-figure figcaption {
+    color: var(--muted);
+  }
+
+  .howto-steps li::marker {
+    color: var(--ink);
+    font-weight: 800;
+  }
+
+  /* ---------- 提示 ---------- */
+
+  .toast {
+    border: 0;
+    border-radius: 99px;
+    padding: 12px 22px;
+    background: var(--navy);
+    color: #ffffff;
+    font-weight: 700;
+    box-shadow: var(--lift-high);
+  }
+
+  .toasts {
+    z-index: 60;
+    bottom: calc(var(--dock-h) + var(--dock-gap) + 28px);
+  }
+
+  .conn-warning,
+  .headhit-note,
+  .inapp-notice {
+    border: 0;
+    border-radius: 20px;
+    padding: 12px 18px;
+    background: #fff1cf;
+    color: #6a4300;
+  }
+
+  .headhit-note {
+    margin: 0;
+  }
+
+  .headhit-note b,
+  .inapp-notice strong {
+    color: #4b2f00;
+    font-weight: 800;
+  }
+
+  .hint {
+    max-width: none;
+  }
+
+  .edit-banner b,
+  .invite-toast b,
+  .sj-intro b {
+    background: none;
+    color: var(--ink);
+    font-weight: 800;
+  }
+
+  /* ---------- 外觀選擇 ---------- */
+
+  .theme-option {
+    background: var(--well);
+  }
+}

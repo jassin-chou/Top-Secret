@@ -6,6 +6,12 @@ import { POKE_GAP_MS, POKE_LINE, opponentOf, othersOf, quickLineText, type GameD
 import type { Act } from '../../pages/Room';
 import { shortName } from '../TurnBanner';
 
+interface PokeProps {
+  game: GameDoc;
+  uid: string;
+  act: Act;
+}
+
 /** 現在催對方合不合理：輪到對方、或我已經好了在等對方 */
 export function canPoke(game: GameDoc, uid: string): boolean {
   // 電腦不用戳
@@ -30,24 +36,35 @@ function PokeIcon() {
   );
 }
 
-/** 「太慢了！」：戳對方一下（送出後幾秒內不能再按） */
-export function PokeButton({ game, uid, act, inline = false }: { game: GameDoc; uid: string; act: Act; inline?: boolean }) {
+/** 戳對方一下：能不能戳、是不是冷卻中（送出後幾秒內不能再按） */
+export function usePoke({ game, uid, act }: PokeProps) {
   const [cooling, setCooling] = useState(false);
-  if (!canPoke(game, uid)) return null;
-  const opp = opponentOf(game, uid)!;
-  const oppName = shortName(game.players[opp]?.name ?? '對手');
+  const opp = opponentOf(game, uid);
+  const oppName = shortName((opp && game.players[opp]?.name) || '對手');
+  return {
+    can: canPoke(game, uid),
+    cooling,
+    label: `戳${oppName}一下：${quickLineText(POKE_LINE)}`,
+    poke: async () => {
+      setCooling(true);
+      await act('say', { line: POKE_LINE });
+      setTimeout(() => setCooling(false), POKE_GAP_MS);
+    },
+  };
+}
+
+/** 「太慢了！」按鈕 */
+export function PokeButton({ inline = false, ...props }: PokeProps & { inline?: boolean }) {
+  const { can, cooling, label, poke } = usePoke(props);
+  if (!can) return null;
   return (
     <button
       type="button"
       // inline：放在色帶或等待區旁邊的那一顆；手機上改由畫面底部的聊天列提供
       className={`poke-btn${inline ? ' poke-btn--inline' : ''}`}
       disabled={cooling}
-      aria-label={`戳${oppName}一下：${quickLineText(POKE_LINE)}`}
-      onClick={async () => {
-        setCooling(true);
-        await act('say', { line: POKE_LINE });
-        setTimeout(() => setCooling(false), POKE_GAP_MS);
-      }}
+      aria-label={label}
+      onClick={poke}
     >
       <PokeIcon />
       <span>{cooling ? '催了！' : quickLineText(POKE_LINE)}</span>
