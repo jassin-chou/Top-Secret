@@ -9,6 +9,7 @@ import {
   deduceFoundPlanes,
   opponentOf,
   pieceShapes,
+  planeCells,
   shipName,
   surroundingCells,
   type BoardSettings,
@@ -171,6 +172,13 @@ export function useBattle({ game, me, uid, act }: BattleProps) {
     [canAutoMark, autoMark, settings, myShots],
   );
   const knownPlanes = finished ? [] : deduced.flatMap((d) => (d.known ? [d.known] : []));
+  // 對手棋盤上已經畫出飛機或船的格子（擊沉的、推出來的、結束後公開的）
+  const drawn = new Set(
+    [...sunkPlaced, ...knownPlanes, ...enemyReveal.map((plane, i) => ({ plane, shape: shapes[i] }))]
+      .flatMap((p) => planeCells(p.plane, p.shape))
+      .map((c) => cellKey(c.x, c.y)),
+  );
+  const onEnemyPiece = (c: Cell) => drawn.has(cellKey(c.x, c.y));
 
   // 剛打中機頭：整架飛機不會自己現形，很容易被當成 BUG，要講清楚
   const lastMine = myShots.length ? myShots.reduce((a, b) => (b.n > a.n ? b : a)) : null;
@@ -221,6 +229,7 @@ export function useBattle({ game, me, uid, act }: BattleProps) {
     knownPlanes,
     emptyAround,
     enemyReveal,
+    onEnemyPiece,
     mySunk,
     oppSunk,
     sunkPlaced,

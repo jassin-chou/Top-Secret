@@ -37,12 +37,6 @@
     fill: var(--blue);
   }
 
-  /* 底層帶框線：露出來的一圈就是外框 */
-  .blob-edge {
-    fill: none;
-    stroke: none;
-  }
-
   .nose rect {
     fill: #ffffff;
   }
@@ -69,26 +63,12 @@
     fill: var(--red);
   }
 
-  /* 擊沉的船、推出來的飛機、結束後公開的位置：淡紅底、紅框 */
-  .piece--sunk .blob,
-  .piece--reveal .blob {
-    fill: var(--coral-soft);
+  /* 擊沉的船：整艘變紅。飛機（推出來的、結束後公開的）跟自己的一樣塗滿主色 */
+  .piece--sunk .blob--ship {
+    fill: var(--sunk);
   }
 
-  .piece--sunk .blob-edge {
-    fill: var(--red);
-    stroke: var(--red);
-    stroke-width: 0.1;
-    stroke-linejoin: round;
-  }
-
-  .piece--sunk .nose text,
-  .piece--reveal .nose text {
-    fill: var(--red);
-  }
-
-  .piece--sunk .porthole,
-  .piece--reveal .porthole {
+  .piece--sunk .porthole {
     display: none;
   }
 
@@ -129,14 +109,14 @@
     font-weight: 800;
   }
 
-  /* 自己的棋盤：記號直接畫在飛機上，不蓋住整格 */
+  /* 小棋盤的叉叉不用底色；打在畫出來的飛機、船上：黃色圈圈，不蓋住整格 */
   .board--side .hit--miss .hit-tile,
-  .board--side .hit--body .hit-tile {
+  .hit--body.is-on-piece .hit-tile {
     fill: none;
   }
 
-  .board--side .hit-ring {
-    stroke: #ffcf5c;
+  .is-on-piece .hit-ring {
+    stroke: var(--ring);
     stroke-width: 0.16;
   }
 
@@ -169,6 +149,16 @@
   .glow--last {
     fill: #ffe9b0;
     stroke: none;
+  }
+
+  /* 底下是塗滿的飛機或船：主色的框看不見，改成打亮那一格 */
+  .glow.is-on-piece {
+    fill: #ffffff;
+    fill-opacity: 0.4;
+  }
+
+  .glow--aim.is-on-piece {
+    stroke: var(--navy);
   }
 
   .glow--blocked {

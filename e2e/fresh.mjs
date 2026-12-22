@@ -137,6 +137,8 @@ try {
   await B.getByRole('dialog').getByText('這局輸了').waitFor();
   await B.getByRole('dialog').getByRole('button', { name: '看棋盤' }).click();
   await B.getByRole('button', { name: '看結果' }).waitFor();
+  const bodyHits = B.locator('.fbattle-enemy .hit--body');
+  must((await bodyHits.count()) === (await B.locator('.fbattle-enemy .hit--body.is-on-piece').count()), '飛機畫出來之後，打中的格子要改成黃色圈圈');
   await shot(B, 'n06-lost-mobile');
   await A.getByRole('dialog').getByRole('link', { name: '看全部獎牌' }).click();
   await A.locator('.medal-card.is-earned', { hasText: '初登場勝利' }).waitFor();

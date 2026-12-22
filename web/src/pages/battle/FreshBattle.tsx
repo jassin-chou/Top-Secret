@@ -43,12 +43,12 @@ function BattleTools({ battle: b }: { battle: BattleState }) {
 
 /** 棋盤下面的一句話：只在需要的時候出現 */
 function boardHint(b: BattleState, coarse: boolean): string {
-  if (b.finished) return b.enemyReveal.length ? `粉紅色的是${b.oppName}藏${b.noun}的位置。` : '';
+  if (b.finished) return b.enemyReveal.length ? `這是${b.oppName}藏${b.noun}的位置。` : '';
   if (b.markMode) return `點格子做記號，標出你覺得沒有${b.noun}的地方。`;
   if (coarse && !b.myShots.length) return '點一下瞄準，再點同一格就開火。';
   if (b.headHit) return ''; // 這時候有黃色的提醒，不用重複
   const pending = b.autoMark ? b.deduced.filter((d) => !d.known && d.options.length > 1).length : 0;
-  return pending ? `還有 ${pending} 架推不出方向，多打幾砲就會框出來。` : '';
+  return pending ? `還有 ${pending} 架推不出方向，多打幾砲就會畫出來。` : '';
 }
 
 export function FreshBattle(props: BattleProps) {

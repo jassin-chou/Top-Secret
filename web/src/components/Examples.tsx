@@ -13,8 +13,8 @@ export function PlaneExample() {
       <PlaneShape plane={{ x: 3, y: 1, dir: 'up' }} shape={CLASSIC_SHAPE} />
       <ShotMark shot={{ x: 5, y: 0, r: 'miss', n: 1 }} />
       <ShotMark shot={{ x: 0, y: 4, r: 'miss', n: 2 }} />
-      <ShotMark shot={{ x: 1, y: 2, r: 'body', n: 3 }} />
-      <ShotMark shot={{ x: 3, y: 4, r: 'body', n: 4 }} />
+      <ShotMark shot={{ x: 1, y: 2, r: 'body', n: 3 }} onPiece />
+      <ShotMark shot={{ x: 3, y: 4, r: 'body', n: 4 }} onPiece />
       <ShotMark shot={{ x: 3, y: 1, r: 'head', n: 5 }} />
       <PencilMark cell={{ x: 5, y: 4 }} />
       <PencilMark cell={{ x: 0, y: 5 }} />
@@ -32,9 +32,9 @@ export function ShipExample() {
       {surroundingCells([SUNK], 6).map((c) => (
         <EmptyHint key={`${c.x},${c.y}`} cell={c} />
       ))}
-      <ShotMark shot={{ x: 0, y: 0, r: 'hit', n: 1 }} />
-      <ShotMark shot={{ x: 1, y: 0, r: 'hit', n: 2 }} />
-      <ShotMark shot={{ x: 2, y: 0, r: 'sunk', n: 3 }} />
+      <ShotMark shot={{ x: 0, y: 0, r: 'hit', n: 1 }} onPiece />
+      <ShotMark shot={{ x: 1, y: 0, r: 'hit', n: 2 }} onPiece />
+      <ShotMark shot={{ x: 2, y: 0, r: 'sunk', n: 3 }} onPiece />
       <ShotMark shot={{ x: 4, y: 3, r: 'hit', n: 4 }} />
       <ShotMark shot={{ x: 5, y: 1, r: 'miss', n: 5 }} />
       <ShotMark shot={{ x: 1, y: 4, r: 'miss', n: 6 }} />

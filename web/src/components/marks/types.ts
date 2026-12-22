@@ -18,6 +18,8 @@ export interface ShotProps {
   shot: Shot;
   /** 剛打出的那一發：播一次動畫 */
   fresh?: boolean;
+  /** 這一格底下已經畫出飛機或船：新版改畫黃色圈圈，不把它蓋住 */
+  onPiece?: boolean;
 }
 
 export interface CellProps {
@@ -26,4 +28,6 @@ export interface CellProps {
 
 export interface HighlightProps extends CellProps {
   kind?: 'aim' | 'last' | 'blocked';
+  /** 這一格底下已經畫出飛機或船 */
+  onPiece?: boolean;
 }

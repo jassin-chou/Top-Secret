@@ -35,13 +35,13 @@ export function EnemyBoard({ battle: b }: { battle: BattleState }) {
       {b.emptyAround.map((c) => (
         <EmptyHint key={`e${c.x},${c.y}`} cell={c} />
       ))}
-      {b.aim && <Highlight cell={b.aim} kind={b.aimValid ? 'aim' : 'blocked'} />}
+      {b.aim && <Highlight cell={b.aim} kind={b.aimValid ? 'aim' : 'blocked'} onPiece={b.onEnemyPiece(b.aim)} />}
       {b.marks.map((k) => {
         const [x, y] = k.split(',').map(Number);
         return b.shotAt.has(cellKey(x, y)) ? null : <PencilMark key={k} cell={{ x, y }} />;
       })}
       {b.myShots.map((s) => (
-        <ShotMark key={s.n} shot={s} fresh={s.n === b.lastN} />
+        <ShotMark key={s.n} shot={s} fresh={s.n === b.lastN} onPiece={b.onEnemyPiece(s)} />
       ))}
     </Board>
   );
@@ -54,9 +54,9 @@ export function MyBoard({ battle: b, game }: { battle: BattleState; game: Battle
       {b.myPieces.map((p, i) => (
         <PieceShape key={i} mode={b.mode} plane={p} shape={b.shapes[i]} variant={b.oppSunk.some((sp) => sp.k === i) ? 'sunk' : 'mine'} />
       ))}
-      {game.last && game.last.by === b.opp && <Highlight cell={game.last} kind="last" />}
+      {game.last && game.last.by === b.opp && <Highlight cell={game.last} kind="last" onPiece={game.last.r !== 'miss'} />}
       {b.oppShots.map((s) => (
-        <ShotMark key={s.n} shot={s} fresh={s.n === b.lastN} />
+        <ShotMark key={s.n} shot={s} fresh={s.n === b.lastN} onPiece />
       ))}
     </Board>
   );
@@ -119,9 +119,9 @@ export function HeadHitNote({ battle: b }: { battle: BattleState }) {
   if (!b.autoMark) {
     more = '機頭只有一格，看不出飛機朝哪邊，所以整架不會自動顯示，機身也不用再打。想讓系統幫你推出位置，可以開「標示邊界」。';
   } else if (options === 1) {
-    more = '整架的位置推出來了，紅框就是它，框旁邊淡淡的點一定是空的。';
+    more = '整架的位置推出來了，已經標在棋盤上；旁邊淡淡的點一定是空的。';
   } else {
-    more = `機頭只有一格，這架飛機還有 ${options} 種可能的方向，所以還沒框出整架。多打幾砲把其他方向排除掉，就會自動框出來。`;
+    more = `機頭只有一格，這架飛機還有 ${options} 種可能的方向，所以還沒標出整架。多打幾砲把其他方向排除掉，就會自動標出來。`;
   }
   return (
     <p className="headhit-note" role="status">

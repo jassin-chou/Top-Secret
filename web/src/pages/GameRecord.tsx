@@ -423,8 +423,9 @@ function BoardReplay({
     if (reviews) for (const r of [...reviews.me, ...reviews.opp]) m.set(r.n, r);
     return m;
   }, [reviews]);
+  const oddsOn = (by: 'me' | 'opp') => !!focusOdds && focusBy === by;
   const oddsFor = (by: 'me' | 'opp') =>
-    focusOdds && focusBy === by ? (
+    focusOdds && oddsOn(by) ? (
       <OddsLayer
         size={settings.size}
         odds={focusOdds.odds}
@@ -463,8 +464,8 @@ function BoardReplay({
             .join('、')}（${pct(focusReview.best)}）`
       : null;
 
-  const hidden = `${oppName}藏${mode === 'ship' ? '船' : '飛機'}的位置`;
-  const colorNote = theme === 'classic' ? `紅色虛線是${hidden}；藍色是你的。` : `粉紅色是${hidden}。`;
+  // 新版兩張棋盤的飛機、船都是塗滿的，看標題就知道是誰的，不用說明顏色
+  const colorNote = theme === 'classic' ? `紅色虛線是${oppName}藏${mode === 'ship' ? '船' : '飛機'}的位置；藍色是你的。` : '';
 
   return (
     <div className="replay">
@@ -519,7 +520,7 @@ function BoardReplay({
               <PieceShape key={i} mode={mode} plane={p} shape={shapes[i]} variant={oppSunk.has(i) ? 'sunk' : 'reveal'} />
             ))}
             {myShots.map((s) => (
-              <ShotMark key={s.n} shot={s} fresh={s.n === current?.n} />
+              <ShotMark key={s.n} shot={s} fresh={s.n === current?.n} onPiece={!!detail.opp.pieces && !oddsOn('me')} />
             ))}
           </Board>
         </figure>
@@ -536,7 +537,7 @@ function BoardReplay({
               <PieceShape key={i} mode={mode} plane={p} shape={shapes[i]} variant={mySunk.has(i) ? 'sunk' : 'mine'} />
             ))}
             {oppShots.map((s) => (
-              <ShotMark key={s.n} shot={s} fresh={s.n === current?.n} />
+              <ShotMark key={s.n} shot={s} fresh={s.n === current?.n} onPiece={!!detail.me.pieces && !oddsOn('opp')} />
             ))}
           </Board>
         </figure>
