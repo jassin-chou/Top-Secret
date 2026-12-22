@@ -1,0 +1,77 @@
+/* ------------------------------------------------------------
+   新版風格：淡色底、白色圓角卡片浮在上面、一個主色（預設湖水綠，使用者可以換）、昭源環方體
+
+   這個資料夾的每一條規則都包在 :root[data-ui='fresh'] 裡，
+   只有選用新版時才會下載、才會生效，不會影響經典版。
+   顏色、間距先改變數；共用樣式（styles.css）用到同名變數的地方會自動跟著換。
+   ------------------------------------------------------------ */
+
+:root[data-ui='fresh'] {
+  /* ---------- 主色：由使用者選的色相（--accent-h）和彩度（--accent-c）算出來 ----------
+     亮度固定，換任何色相，字的對比都一樣夠（白字在 --fill 上、--ink 在淡底上都 ≥ 4.5） */
+  --accent-h: 182;
+  --accent-c: 1;
+  --brand: oklch(0.65 calc(0.114 * var(--accent-c)) var(--accent-h));
+  --brand-light: oklch(0.705 calc(0.114 * var(--accent-c)) var(--accent-h));
+  --brand-dark: oklch(0.585 calc(0.102 * var(--accent-c)) var(--accent-h));
+  --brand-shade: oklch(0.505 calc(0.088 * var(--accent-c)) var(--accent-h));
+  --brand-bright: oklch(0.82 calc(0.114 * var(--accent-c)) var(--accent-h));
+  --brand-glow: oklch(0.65 calc(0.114 * var(--accent-c)) var(--accent-h) / 0.35);
+  /* 主要按鈕、選到的選項：比文字的顏色亮一點 */
+  --fill: oklch(0.548 calc(0.096 * var(--accent-c)) var(--accent-h));
+  --ground: oklch(0.94 calc(0.02 * var(--accent-c)) var(--accent-h));
+  /* 卡片裡的凹槽、沒選到的選項 */
+  --well: oklch(0.962 calc(0.008 * var(--accent-c)) var(--accent-h));
+  /* 棋盤的格子 */
+  --tile: oklch(0.947 calc(0.011 * var(--accent-c)) var(--accent-h));
+  --tile-shade: oklch(0.885 calc(0.022 * var(--accent-c)) var(--accent-h));
+  --shadow: oklch(0.43 calc(0.07 * var(--accent-c)) var(--accent-h) / 0.11);
+  --shadow-deep: oklch(0.43 calc(0.07 * var(--accent-c)) var(--accent-h) / 0.19);
+
+  /* ---------- 固定的顏色：不跟著主色變 ---------- */
+  --navy: #1f2a3c;
+  --orange: #f0761b;
+  --yellow: #f6a516;
+  --coral-soft: #fbdcd9;
+  --blue: #4377d1;
+  /* 「打中」永遠是綠色，才不會跟紅色的機頭搞混 */
+  --hit: #12a594;
+
+  /* 次要按鈕的底色：放在背景上是白色，放進白色卡片裡是淺色（見 controls.css 的卡片） */
+  --soft: #ffffff;
+  --soft-brand: #ffffff;
+
+  --lift: 0 6px 18px var(--shadow);
+  --lift-high: 0 10px 28px var(--shadow-deep);
+
+  /* 選單的高度：內容底部要留這麼多空間 */
+  --dock-h: 78px;
+  --dock-gap: calc(16px + env(safe-area-inset-bottom, 0px));
+
+  /* ---------- 共用樣式的變數，換成新版的值 ---------- */
+  --lobby-w: 1080px;
+  --paper: #ffffff;
+  --paper-board: #ffffff;
+  --grid: oklch(0.922 calc(0.012 * var(--accent-c)) var(--accent-h));
+  --grid-strong: oklch(0.818 calc(0.022 * var(--accent-c)) var(--accent-h));
+  --ink: oklch(0.49 calc(0.088 * var(--accent-c)) var(--accent-h));
+  --ink-deep: oklch(0.42 calc(0.073 * var(--accent-c)) var(--accent-h));
+  --ink-wash: oklch(0.65 calc(0.114 * var(--accent-c)) var(--accent-h) / 0.18);
+  --ink-tint: oklch(0.948 calc(0.024 * var(--accent-c)) var(--accent-h));
+  --ink-tint-strong: oklch(0.912 calc(0.036 * var(--accent-c)) var(--accent-h));
+  --red: #c22f36;
+  --green: #0a7467;
+  --graphite: #5b6a7f;
+  --text: var(--navy);
+  --muted: #4f5e73;
+  --hl: #ffdf8a;
+  --radius: 20px;
+  --font: 'Chiron GoRound TC', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+}
+
+:root[data-ui='fresh'] body {
+  background: var(--ground);
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: 0;
+}

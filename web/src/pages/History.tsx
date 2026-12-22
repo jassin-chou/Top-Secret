@@ -6,11 +6,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { cachedHistory, syncHistory } from '../lib/historyCache';
 import { BOT_LEVEL_NAME, type GameMode, type HistoryEntry } from '@planehunt/shared';
 import type { Account, Backend } from '../net/backend';
-import { Avatar, GoogleButton } from '../components/Account';
+import { Avatar, GoogleButton, useSignOut } from '../components/Account';
 import { shortName } from '../components/TurnBanner';
-import { useToast } from '../components/Toasts';
 import { GameFilter } from '../components/GameFilter';
-import { MODE_NAME } from './Lobby';
+import { MODE_NAME } from '../lib/modes';
 import { useSocial } from '../lib/social';
 
 interface Props {
@@ -79,11 +78,9 @@ function Tally({ entries }: { entries: HistoryEntry[] }) {
 }
 
 export function HistoryPage({ backend, account, onSignIn, onSignOut, navigate, vs }: Props) {
-  const toast = useToast();
   const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
-  const [signingOut, setSigningOut] = useState(false);
   const uid = account?.uid;
 
   const load = async () => {
@@ -127,18 +124,7 @@ export function HistoryPage({ backend, account, onSignIn, onSignOut, navigate, v
     listTop.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
 
-  const signOut = async () => {
-    setSigningOut(true);
-    try {
-      await onSignOut();
-      toast('已登出，現在是訪客身分', 'info');
-    } catch (e) {
-      toast((e as Error).message);
-    } finally {
-      setSigningOut(false);
-    }
-  };
-
+  const { busy: signingOut, signOut } = useSignOut(onSignOut);
   const guest = !account || account.guest;
 
   return (

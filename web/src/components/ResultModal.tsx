@@ -6,10 +6,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { medalById, opponentOf, othersOf, sortMedals, TIER_NAME, type GameDoc, type MedalId } from '@planehunt/shared';
 import { useSessionState } from '../lib/util';
 import { useMainBackend, type MyStats } from '../lib/api';
+import { useTheme } from '../theme/theme';
 import { PRACTICE_ME } from '../net/practiceBackend';
 import type { Act } from '../pages/Room';
-import { PokeButton } from './Chat';
-import { Medal } from './Medal';
+import { PokeButton } from './chat';
+import { Medal } from './medal';
 
 interface Props {
   game: GameDoc;
@@ -98,6 +99,7 @@ function useNewMedals(game: GameDoc, uid: string, active: boolean): MedalId[] {
 }
 
 function NewMedals({ ids }: { ids: MedalId[] }) {
+  const { theme } = useTheme();
   if (!ids.length) return null;
   return (
     <div className="new-medals" role="status">
@@ -116,8 +118,8 @@ function NewMedals({ ids }: { ids: MedalId[] }) {
           );
         })}
       </ul>
-      <a href="#/leaderboard" className="new-medals-link">
-        到排行榜看全部獎牌
+      <a href={theme === 'fresh' ? '#/medals' : '#/leaderboard'} className="new-medals-link">
+        {theme === 'fresh' ? '看全部獎牌' : '到排行榜看全部獎牌'}
       </a>
     </div>
   );

@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@fontsource/chiron-goround-tc": "^5.3.2",
     "@fontsource/huninn": "^5.3.1",
     "@planehunt/shared": "*",
     "firebase": "^13.4.0",

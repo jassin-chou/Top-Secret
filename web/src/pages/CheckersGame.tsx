@@ -2,7 +2,7 @@
  * 跳棋：2～3 個人輪流走，先把棋子全部移到對面角落的人贏。
  * 沒有準備階段：人到齊就擺好開始（再來一局也一樣）。
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   canStopAt,
   checkerColorOf,
@@ -16,11 +16,11 @@ import {
   type GameDoc,
   type PrivateDoc,
 } from '@planehunt/shared';
-import { ConfirmButton } from '../components/ConfirmButton';
+import { RoomHead } from '../components/room/RoomHead';
 import { useToast } from '../components/Toasts';
 import { TurnBanner, shortName, type TurnEvent, type TurnKind } from '../components/TurnBanner';
 import { RematchActions, ResultModal, useResultModal } from '../components/ResultModal';
-import { PokeButton } from '../components/Chat';
+import { PokeButton } from '../components/chat';
 import { CheckersBoard, type BoardPlayer } from '../components/CheckersBoard';
 import type { Act } from './Room';
 
@@ -215,26 +215,11 @@ export function CheckersBattle({ game, uid, act, botAct, onLeave, roomLabel }: P
             ? '點旁邊的空洞走一步，或點要跳到的洞。再點一次這顆棋子可以取消。'
             : `已經跳了 ${chain.length - 1} 次。可以繼續點下一個落點，或按「停在這裡」。`;
 
+  const pegOf = (id: string) => <span className="ck-dot" style={{ background: colorOf(id).hex }} aria-hidden="true" />;
+
   return (
     <section className="battle ck-battle">
-      <header className="room-head">
-        <div>
-          <p className="scoreline ck-scoreline">
-            {ids.map((id, i) => (
-              <span key={id} className={`ck-score${game.players[id]?.left ? ' is-left' : ''}`}>
-                <span className="ck-dot" style={{ background: colorOf(id).hex }} aria-hidden="true" />
-                <span className="score-name">{id === uid ? (game.players[id]?.name ?? '你') : game.players[id]?.name}</span>
-                <span className="score-num">{game.players[id]?.wins ?? 0}</span>
-              </span>
-            ))}
-          </p>
-          <p className="room-sub">
-            <span>第 {game.round} 局</span>
-            <span>{roomLabel}</span>
-          </p>
-        </div>
-        {!finished && <ConfirmButton label="離開房間" confirmLabel="確定離開？這局會判你輸" onConfirm={onLeave} />}
-      </header>
+      <RoomHead game={game} ids={ids} roomLabel={roomLabel} onLeave={onLeave} piece={{ kind: 'ck', of: pegOf }} />
 
       <TurnBanner
         kind={kind}

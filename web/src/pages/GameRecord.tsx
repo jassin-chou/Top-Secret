@@ -34,7 +34,8 @@ import { Board } from '../components/Board';
 import { PieceShape, ShotMark } from '../components/marks';
 import { Legend } from '../components/Legend';
 import { shortName } from '../components/TurnBanner';
-import { MODE_NAME } from './Lobby';
+import { MODE_NAME } from '../lib/modes';
+import { useTheme } from '../theme/theme';
 import { resultText } from './Battle';
 import { GuessTable } from './CodeGame';
 import { ColorGuessTable } from './ColorGame';
@@ -366,6 +367,7 @@ function BoardReplay({
   myName: string;
   oppName: string;
 }) {
+  const { theme } = useTheme();
   const mode = settings.mode;
   const shapes = pieceShapes(settings);
   const area = mode === 'ship' ? '海域' : '空域';
@@ -461,6 +463,9 @@ function BoardReplay({
             .join('、')}（${pct(focusReview.best)}）`
       : null;
 
+  const hidden = `${oppName}藏${mode === 'ship' ? '船' : '飛機'}的位置`;
+  const colorNote = theme === 'classic' ? `紅色虛線是${hidden}；藍色是你的。` : `粉紅色是${hidden}。`;
+
   return (
     <div className="replay">
       {planeSettings && total > 0 && <ReviewCard reviews={reviews} oppName={oppName} />}
@@ -537,7 +542,8 @@ function BoardReplay({
         </figure>
       </div>
       <p className="hint">
-        紅色虛線是{oppName}藏{mode === 'ship' ? '船' : '飛機'}的位置；藍色是你的。{detail.meFirst ? '這局你先攻。' : `這局${oppName}先攻。`}
+        {colorNote}
+        {detail.meFirst ? '這局你先攻。' : `這局${oppName}先攻。`}
       </p>
 
       {total > 0 && (

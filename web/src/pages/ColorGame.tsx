@@ -15,12 +15,12 @@ import {
   type Guess,
   type PrivateDoc,
 } from '@planehunt/shared';
-import { ConfirmButton } from '../components/ConfirmButton';
+import { RoomHead } from '../components/room/RoomHead';
 import { useToast } from '../components/Toasts';
 import { useSessionState } from '../lib/util';
 import { TurnBanner, shortName, type TurnEvent, type TurnKind } from '../components/TurnBanner';
 import { RematchActions, ResultModal, useResultModal } from '../components/ResultModal';
-import { PokeButton } from '../components/Chat';
+import { PokeButton } from '../components/chat';
 import { KeyPegs, Peg, PegPicker, PegRow } from '../components/Pegs';
 import type { Act } from './Room';
 
@@ -80,16 +80,7 @@ export function ColorSetup({ game, me, uid, act, onLeave, roomLabel }: Props) {
 
   return (
     <section className="placement code-setup color-setup">
-      <header className="room-head">
-        <div>
-          <h1 className="room-title">藏好你的珠子</h1>
-          <p className="room-sub">
-            <span>第 {game.round} 局</span>
-            <span>{roomLabel}</span>
-          </p>
-        </div>
-        <ConfirmButton label="離開房間" confirmLabel="確定離開？對手會直接獲勝" onConfirm={onLeave} />
-      </header>
+      <RoomHead game={game} ids={[uid]} roomLabel={roomLabel} onLeave={onLeave} title="藏好你的珠子" />
 
       {!ready ? (
         <form className="code-form color-form" onSubmit={submit}>
@@ -170,7 +161,6 @@ export function ColorBattle({ game, me, uid, act, onLeave, roomLabel }: Props) {
   const { pegs } = settings;
   const opp = opponentOf(game, uid)!;
   const oppName = game.players[opp]?.name ?? '對手';
-  const myName = game.players[uid]?.name ?? '你';
   const playing = game.status === 'playing';
   const finished = game.status === 'finished';
   const myTurn = playing && game.turn === uid;
@@ -242,22 +232,7 @@ export function ColorBattle({ game, me, uid, act, onLeave, roomLabel }: Props) {
 
   return (
     <section className="battle code-battle color-battle">
-      <header className="room-head">
-        <div>
-          <p className="scoreline">
-            <span className="score-name">{myName}</span>
-            <span className="score-num">{game.players[uid]?.wins ?? 0}</span>
-            <span className="score-sep">:</span>
-            <span className="score-num">{game.players[opp]?.wins ?? 0}</span>
-            <span className="score-name">{oppName}</span>
-          </p>
-          <p className="room-sub">
-            <span>第 {game.round} 局</span>
-            <span>{roomLabel}</span>
-          </p>
-        </div>
-        {!finished && <ConfirmButton label="離開房間" confirmLabel="確定離開？這局會判你輸" onConfirm={onLeave} />}
-      </header>
+      <RoomHead game={game} ids={[uid, opp]} roomLabel={roomLabel} onLeave={onLeave} />
 
       <TurnBanner
         kind={kind}

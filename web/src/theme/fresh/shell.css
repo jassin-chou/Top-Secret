@@ -1,0 +1,161 @@
+/* 外框：內容寬度、下方浮動選單、頭像 */
+
+:root[data-ui='fresh'] {
+  .page {
+    --gutter: clamp(16px, 3vw, 32px);
+    padding-top: 20px;
+    padding-bottom: calc(var(--dock-h) + var(--dock-gap) + 44px);
+  }
+
+  .content {
+    max-width: 1240px;
+  }
+
+  /* ---------- 下方浮動選單 ---------- */
+
+  .dock {
+    position: fixed;
+    left: 50%;
+    bottom: var(--dock-gap);
+    z-index: 15;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: flex-end;
+    width: min(500px, calc(100vw - 32px));
+    min-height: var(--dock-h);
+    box-sizing: border-box;
+    padding: 0 8px 10px;
+    border-radius: 28px;
+    background: #ffffff;
+    box-shadow: var(--lift-high);
+  }
+
+  .dock-tools {
+    display: flex;
+    flex: 3;
+    align-items: flex-end;
+  }
+
+  .dock-item {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 18px;
+    background: none;
+    color: #4a566b;
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.4;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .dock-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 34px;
+    border-radius: 14px;
+    transition:
+      width 0.18s,
+      height 0.18s,
+      background-color 0.18s;
+  }
+
+  .dock-icon .icon {
+    width: 27px;
+    height: 27px;
+  }
+
+  .dock-item:hover:not(:disabled) {
+    color: var(--ink);
+  }
+
+  .dock-item:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* 目前所在的項目：凸起來 */
+  .dock-item.is-active {
+    color: var(--ink);
+  }
+
+  .dock-item.is-active .dock-icon {
+    width: 60px;
+    height: 60px;
+    margin-top: -22px;
+    border-radius: 21px;
+    background: var(--brand);
+    color: #ffffff;
+    box-shadow: 0 8px 16px var(--brand-glow);
+  }
+
+  .dock-item.is-active .icon {
+    width: 31px;
+    height: 31px;
+  }
+
+  /* 可以開關的工具：開著的時候圖示有底色 */
+  .dock-item.is-on {
+    color: var(--ink);
+  }
+
+  .dock-item.is-on .dock-icon {
+    background: var(--ink-tint);
+  }
+
+  .dock-badge {
+    position: absolute;
+    top: -5px;
+    right: -2px;
+    min-width: 19px;
+    padding: 0 5px;
+    border-radius: 99px;
+    background: var(--red);
+    color: #ffffff;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    line-height: 19px;
+    text-align: center;
+  }
+
+  /* 對局中：房間自己的工具列取代主選單 */
+  .page:has(.dock--room) .dock--main {
+    display: none;
+  }
+
+  /* 工具比較少的時候不用撐滿 */
+  .dock--room:not(:has(.dock-tools)) {
+    width: min(360px, calc(100vw - 32px));
+  }
+
+  /* ---------- 動物頭像 ---------- */
+
+  .animal {
+    flex: none;
+    display: block;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+  }
+
+  .animal svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  @media (min-width: 900px) {
+    .page {
+      padding-top: 24px;
+    }
+  }
+}

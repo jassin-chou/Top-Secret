@@ -1,0 +1,197 @@
+/* 選玩法、設定、加入房間 */
+
+:root[data-ui='fresh'] {
+  .step {
+    gap: 16px;
+    padding-top: 0;
+  }
+
+  .step-trail {
+    display: none;
+  }
+
+  .step-head {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+  }
+
+  .step-nav {
+    flex-wrap: nowrap;
+  }
+
+  .step-back {
+    margin: 0;
+    min-height: 44px;
+    box-shadow: var(--lift);
+  }
+
+  .step-title-row {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .step-title {
+    font-size: 1.75rem;
+  }
+
+  .step-head .help-btn,
+  .step-head .nickname-chip {
+    flex: none;
+    min-height: 44px;
+    box-shadow: var(--lift);
+  }
+
+  .help-btn > span {
+    background: var(--ink);
+    font-weight: 800;
+  }
+
+  /* ---------- 選玩法 ---------- */
+
+  .mode-big {
+    border: 0;
+    border-radius: 26px;
+    background: #ffffff;
+    box-shadow: var(--lift);
+  }
+
+  .mode-big:hover {
+    box-shadow: var(--lift-high);
+  }
+
+  .mode-big-name {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .mode-big-art {
+    height: 84px;
+    overflow: visible;
+  }
+
+  .mode-big-art .game-art {
+    width: 84px;
+    height: 84px;
+  }
+
+  .mode-option .help-btn {
+    background: #ffffff;
+    box-shadow: var(--lift);
+  }
+
+  /* ---------- 設定 ---------- */
+
+  .create {
+    padding: 26px;
+    box-sizing: border-box;
+  }
+
+  .setting > legend {
+    color: var(--navy);
+    font-size: 1rem;
+    font-weight: 800;
+  }
+
+  .shape-name,
+  .fleet-card-name,
+  .fleet-row-name {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .fleet-editor {
+    border: 0;
+    background: var(--well);
+  }
+
+  .stepper button {
+    border: 0;
+    background: #ffffff;
+    box-shadow: var(--lift);
+  }
+
+  .create-status {
+    border-radius: 16px;
+    background: var(--ink-tint);
+    font-weight: 700;
+  }
+
+  .create-status.is-error {
+    background: #fdecec;
+  }
+
+  .practice {
+    border-color: var(--grid);
+  }
+
+  .join-form {
+    padding: 26px;
+  }
+
+  .join-form .code-input {
+    max-width: none;
+    font-weight: 800;
+  }
+
+  .edit-banner {
+    padding: 16px 20px;
+  }
+
+  @media (max-width: 640px) {
+    .step-title {
+      font-size: 1.375rem;
+    }
+
+    /* 手機：暱稱在首頁的玩家卡片改就好 */
+    .step-head .nickname-chip {
+      display: none;
+    }
+
+    .mode-big-art,
+    .mode-big-art .game-art {
+      width: 60px;
+      height: 60px;
+    }
+
+    .mode-option .help-btn {
+      background: none;
+      box-shadow: none;
+    }
+
+    .create {
+      padding: 18px 16px;
+    }
+
+    /* 設定頁專心選：主選單讓位給「開房間」「跟電腦練習」 */
+    .page--setup .dock--main {
+      display: none;
+    }
+
+    .page--setup {
+      padding-bottom: 24px;
+    }
+
+    .create-actions {
+      bottom: var(--dock-gap);
+      margin: 8px -16px -18px;
+      padding: 12px;
+      border: 0;
+      border-radius: 28px;
+      background: #ffffff;
+      box-shadow: var(--lift-high);
+      backdrop-filter: none;
+    }
+
+    .create-actions .practice-row .segmented {
+      justify-content: stretch;
+    }
+
+    .create-actions .practice-row .segmented label {
+      flex: 1;
+      min-height: 38px;
+      padding: 0 6px;
+      font-size: 0.9375rem;
+    }
+  }
+}

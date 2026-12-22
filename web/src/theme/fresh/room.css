@@ -1,0 +1,602 @@
+/* 房間共用：頂部比數、回合提示、準備階段、等待頁、勝負彈窗、聊天 */
+
+:root[data-ui='fresh'] {
+  .battle,
+  .placement {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+
+  /* ---------- 頂部 ---------- */
+
+  .room-head {
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+  }
+
+  .room-head-main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .room-sub {
+    white-space: nowrap;
+  }
+
+  /* 大一點的畫面：比數和局數排成一行 */
+  @media (min-width: 641px) {
+    .room-head-main:has(.scoreboard) {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .scoreboard {
+      flex: 0 1 420px;
+    }
+
+    .scoreboard + .room-sub {
+      padding: 0;
+    }
+  }
+
+  .room-title,
+  .step-title,
+  .notice-title {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .room-sub {
+    justify-content: center;
+    padding-top: 4px;
+    font-weight: 700;
+  }
+
+  .room-title + .room-sub {
+    justify-content: flex-start;
+  }
+
+  .scoreboard {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px;
+    border-radius: 99px;
+    background: #ffffff;
+    box-shadow: var(--lift);
+    font-weight: 800;
+  }
+
+  .scoreboard-num {
+    flex: none;
+    font-size: 1.375rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .seat {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 0.9375rem;
+  }
+
+  .scoreboard-num + .seat {
+    flex-direction: row-reverse;
+  }
+
+  .seat-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .seat-face {
+    position: relative;
+    display: block;
+  }
+
+  .seat-face .animal {
+    width: 42px;
+    height: 42px;
+  }
+
+  /* 輪到誰，誰的頭像外面就有一圈 */
+  .seat.is-turn .animal {
+    box-shadow:
+      0 0 0 2px #ffffff,
+      0 0 0 5px var(--brand);
+  }
+
+  .seat.is-left {
+    opacity: 0.45;
+  }
+
+  /* 頭像右下角的棋子顏色 */
+  .seat-face .gm-dot,
+  .seat-face .ck-dot {
+    position: absolute;
+    right: -4px;
+    bottom: -3px;
+    width: 18px;
+    height: 18px;
+    border: 2px solid #ffffff;
+    box-shadow: 0 1px 4px rgba(20, 40, 60, 0.35);
+  }
+
+  .scoreboard--many {
+    border-radius: 26px;
+  }
+
+  .scoreboard--many .seat {
+    padding-right: 8px;
+  }
+
+  .seat-wins {
+    margin-left: auto;
+    font-size: 1.25rem;
+  }
+
+  .btn--leave {
+    flex: none;
+    min-height: 44px;
+    padding: 0 16px 0 13px;
+    background: #ffffff;
+    box-shadow: var(--lift);
+    color: var(--red);
+    font-size: 0.9375rem;
+  }
+
+  .btn--leave:hover:not(:disabled) {
+    background: #fdecec;
+  }
+
+  .btn--leave.is-armed {
+    background: var(--red);
+    color: #ffffff;
+  }
+
+  /* ---------- 回合提示 ---------- */
+
+  .banner {
+    min-height: 0;
+    margin: 0;
+    gap: 10px;
+  }
+
+  .banner .banner-pill {
+    min-height: 48px;
+    padding: 5px 6px 5px 18px;
+    border-radius: 99px;
+    background: #ffffff;
+    box-shadow: var(--lift);
+    color: var(--muted);
+    font-weight: 800;
+  }
+
+  .banner .banner-pill.is-solo {
+    padding-right: 22px;
+  }
+
+  .banner-main {
+    font-size: 1.0625rem;
+  }
+
+  .banner-sub {
+    padding: 8px 14px;
+    background: var(--well);
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  .banner--mine .banner-pill {
+    background: var(--navy);
+    color: #ffffff;
+  }
+
+  .banner--mine .banner-dot {
+    background: var(--brand-bright);
+    animation: turn-pulse 1.6s ease-out infinite;
+  }
+
+  .banner--mine .banner-sub {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+  }
+
+  .banner--win .banner-pill {
+    background: #ffdf8a;
+    color: #5a3b00;
+  }
+
+  .banner--win .banner-dot {
+    background: var(--orange);
+  }
+
+  .banner .banner-sub--good {
+    background: #ffdf8a;
+    color: #5a3b00;
+  }
+
+  .banner .banner-sub--bad {
+    background: var(--red);
+    color: #ffffff;
+  }
+
+  .banner-burst {
+    background: var(--orange);
+  }
+
+  .poke-btn {
+    min-height: 44px;
+    border: 0;
+    background: #fdecec;
+    font-weight: 800;
+  }
+
+  /* 對局中統一放在下方工具列的「催他」 */
+  .poke-btn--inline {
+    display: none;
+  }
+
+  .battle > .result-actions {
+    margin: 0;
+  }
+
+  /* ---------- 擺飛機、設密碼 ---------- */
+
+  .placement-grid {
+    justify-content: center;
+    gap: 20px;
+  }
+
+  .placement-board {
+    padding: 12px 20px 20px 12px;
+  }
+
+  .placement-side {
+    padding: 22px;
+  }
+
+  .count strong,
+  .dir-now,
+  .ready-note,
+  .opp-status.is-ready {
+    color: var(--ink);
+  }
+
+  .opp-status {
+    border: 0;
+    padding-top: 0;
+  }
+
+  .ship-pick {
+    min-height: 44px;
+    padding-block: 6px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--well);
+  }
+
+  .ship-pick > span {
+    white-space: nowrap;
+  }
+
+  /* 擺好的船圖示已經變淡，不用再寫一次說明 */
+  .ship-pick--placed .muted {
+    display: none;
+  }
+
+  .ship-pick--active {
+    background: var(--ink-tint);
+    box-shadow: inset 0 0 0 3px var(--brand);
+  }
+
+  /* 設密碼、藏珠子：一張置中的卡片 */
+  .code-setup {
+    max-width: 560px;
+  }
+
+  .code-form {
+    max-width: none;
+    padding: 24px;
+    justify-items: stretch;
+  }
+
+  .code-form .code-field {
+    max-width: none;
+    box-sizing: border-box;
+  }
+
+  .code-form .btn-row {
+    justify-content: center;
+  }
+
+  .code-form .peg-slots,
+  .code-form .peg-palette,
+  .code-form .code-tiles {
+    justify-content: center;
+  }
+
+  .code-setup > .opp-status {
+    text-align: center;
+  }
+
+  /* ---------- 等待頁 ---------- */
+
+  .waiting,
+  .join-prompt,
+  .notice {
+    max-width: 620px;
+    margin: 0 auto;
+    padding: 28px;
+    box-sizing: border-box;
+  }
+
+  .room-code {
+    padding: 4px 22px;
+    border-radius: 24px;
+    background: var(--ink-tint);
+    font-weight: 800;
+  }
+
+  .room-rules,
+  .add-bot,
+  .seat-list li {
+    border: 0;
+    border-radius: 22px;
+    background: var(--well);
+  }
+
+  .room-rules.is-editable {
+    border: 0;
+    background: var(--well);
+    --soft-brand: #ffffff;
+  }
+
+  .seat-list li:not(.is-filled) {
+    background: none;
+    box-shadow: inset 0 0 0 1.5px var(--grid-strong);
+  }
+
+  .pulse {
+    background: var(--brand);
+  }
+
+  /* ---------- 勝負彈窗 ---------- */
+
+  .result-stamp {
+    border: 0;
+    background: var(--brand);
+    box-shadow: 0 8px 18px var(--brand-glow);
+    color: #ffffff;
+    font-weight: 800;
+  }
+
+  .result--lose .result-stamp {
+    background: #93a1b3;
+    box-shadow: none;
+    color: #ffffff;
+  }
+
+  .result-title,
+  .result--win .result-title {
+    background: none;
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .result-num {
+    font-weight: 800;
+  }
+
+  .new-medals-title {
+    color: var(--ink);
+    font-weight: 800;
+  }
+
+  /* ---------- 聊天 ---------- */
+
+  .chat-panel {
+    right: auto;
+    left: 50%;
+    bottom: calc(var(--dock-h) + var(--dock-gap) + 34px);
+    width: min(400px, calc(100vw - 32px));
+    max-height: min(520px, calc(100dvh - 190px));
+    margin-left: calc(min(400px, 100vw - 32px) / -2);
+    box-shadow: 0 18px 48px rgba(20, 30, 50, 0.26);
+  }
+
+  .chat-head,
+  .chat-quick {
+    border: 0;
+  }
+
+  .chat-head h2 {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .chat-msg-text {
+    border-radius: 18px;
+    background: var(--well);
+    font-weight: 700;
+  }
+
+  .chat-msg--mine .chat-msg-text {
+    border-radius: 18px;
+    background: var(--ink);
+  }
+
+  .chat-msg--poke .chat-msg-text {
+    background: #ffdf8a;
+    color: #5a3b00;
+  }
+
+  .chat-chip {
+    border: 0;
+    background: var(--ink-tint);
+    font-weight: 700;
+  }
+
+  .chat-chip--poke {
+    background: #fdecec;
+  }
+
+  .chat-bubbles {
+    top: 16px;
+  }
+
+  .chat-bubble {
+    border: 0;
+    border-radius: 24px;
+    font-weight: 700;
+    box-shadow: var(--lift-high);
+  }
+
+  .chat-bubble--poke {
+    background: #ffdf8a;
+    color: #5a3b00;
+  }
+
+  /* 固定在對戰畫面右邊的聊天：不是浮動視窗，直接融進卡片 */
+  .fbattle-chat .chat-panel {
+    position: static;
+    width: auto;
+    max-height: none;
+    margin: 0;
+    background: none;
+    box-shadow: none;
+    animation: none;
+  }
+
+  .fbattle-chat .chat-log {
+    max-height: 130px;
+  }
+
+  .fbattle-side .fbattle-chat {
+    padding: 6px 2px;
+  }
+
+  .invite-toasts {
+    bottom: calc(var(--dock-h) + var(--dock-gap) + 28px);
+  }
+
+  @media (max-width: 860px) {
+    .placement-grid {
+      gap: 12px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .room-title {
+      font-size: 1.375rem;
+    }
+
+    /* 手機：比數那一排已經說明是第幾局，房號不用佔位置 */
+    .scoreboard ~ .room-sub {
+      display: none;
+    }
+
+    .btn--leave {
+      padding: 0 14px 0 11px;
+    }
+
+    /* 手機：「上一手」放到第二行，才不會被截斷 */
+    .banner .banner-pill {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0 9px;
+      min-height: 44px;
+      padding: 7px 18px 7px 14px;
+      border-radius: 24px;
+    }
+
+    .banner-main {
+      font-size: 1rem;
+    }
+
+    .banner .banner-sub {
+      grid-column: 2;
+      justify-self: start;
+      max-width: 100%;
+      padding: 0;
+      background: none;
+      font-size: 0.8125rem;
+      line-height: 1.5;
+    }
+
+    .banner .banner-sub--good {
+      background: none;
+      color: #ffdf8a;
+    }
+
+    .banner--theirs .banner-sub--good,
+    .banner--win .banner-sub--good {
+      color: #8a5200;
+    }
+
+    .banner .banner-sub--bad {
+      background: none;
+      color: #ffb3ad;
+    }
+
+    .banner--theirs .banner-sub--bad,
+    .banner--lose .banner-sub--bad {
+      color: var(--red);
+    }
+
+    .banner-burst {
+      width: 16px;
+      height: 16px;
+      font-size: 10px;
+    }
+
+    .placement-board {
+      padding: 8px 14px 14px 8px;
+    }
+
+    .placement-side {
+      padding: 14px;
+    }
+
+    /* 「擺好了」自己一行，才不會跟旁邊的按鈕疊在一起 */
+    .placement-side > .btn-row,
+    .placement-side > .btn--wide {
+      grid-column: 1 / -1;
+      grid-row: auto;
+      width: 100%;
+    }
+
+    .placement-side > .btn-row .btn {
+      flex: 1;
+    }
+
+    .code-form {
+      padding: 18px 16px;
+    }
+
+    .waiting,
+    .join-prompt,
+    .notice {
+      padding: 20px 18px;
+    }
+  }
+}
+
+@keyframes turn-pulse {
+  0% {
+    box-shadow: 0 0 0 0 var(--brand-bright);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 9px transparent;
+  }
+}

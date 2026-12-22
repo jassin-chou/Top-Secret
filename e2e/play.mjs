@@ -1,68 +1,18 @@
-// 端對端實測：開兩個獨立瀏覽器身分，從開房間一路打到分出勝負，並截圖。
+// 端對端實測（經典版介面）：開兩個獨立瀏覽器身分，從開房間一路打到分出勝負，並截圖。
 // 用法：先 npm run dev，再另開終端機執行 npm run e2e
 // 需要 Playwright：npm i -D playwright && npx playwright install chromium
-import { chromium } from 'playwright';
-import { mkdir } from 'node:fs/promises';
+import { BASE, cellPoint, clickCell, myPlanes, openBrowser, setNick, shot, shotAll, step, tapCell, watchErrors } from './helpers.mjs';
 
-const BASE = process.env.E2E_BASE ?? 'http://localhost:5173/';
-const OUT = new URL('./screens/', import.meta.url).pathname;
-await mkdir(OUT, { recursive: true });
-
-const browser = await chromium.launch({
-  executablePath: process.env.CHROME_PATH || undefined,
-});
+const browser = await openBrowser('classic');
 const ctxA = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const ctxB = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 const A = await ctxA.newPage();
 const B = await ctxB.newPage();
-for (const [name, p] of [['A', A], ['B', B]]) {
-  p.on('pageerror', (e) => console.error(`[${name} pageerror]`, e.message));
-  p.on('console', (m) => m.type() === 'error' && !m.text().includes('fonts.g') && console.error(`[${name} console]`, m.text()));
-}
+watchErrors('A', A);
+watchErrors('B', B);
 
-/** 在暱稱彈窗裡取名字 */
-async function setNick(page, name) {
-  const dlg = page.getByRole('dialog', { name: /暱稱/ });
-  await dlg.getByLabel('暱稱', { exact: true }).fill(name);
-  await dlg.getByRole('button', { name: /開始玩|儲存/ }).click();
-  await dlg.waitFor({ state: 'hidden' });
-}
-
-const shot = (p, name) => p.screenshot({ path: `${OUT}${name}.png`, fullPage: true });
-const step = (msg) => console.log('•', msg);
-
-/** 點棋盤上的某一格（SVG 上有 data-size 與 data-margin，換算成螢幕座標） */
-async function cellPoint(page, boardIndex, x, y) {
-  const svg = page.locator('.board svg').nth(boardIndex);
-  await svg.scrollIntoViewIfNeeded();
-  const box = await svg.boundingBox();
-  const [size, margin] = await svg.evaluate((el) => [Number(el.dataset.size), Number(el.dataset.margin)]);
-  const unit = box.width / (size + margin + 0.1);
-  return { x: box.x + (x + margin + 0.5) * unit, y: box.y + (y + margin + 0.5) * unit };
-}
 async function editorCell(page, x, y) {
   await page.locator(`[data-cell="${x},${y}"]`).click();
-}
-async function clickCell(page, boardIndex, x, y) {
-  const pt = await cellPoint(page, boardIndex, x, y);
-  await page.mouse.click(pt.x, pt.y);
-}
-async function tapCell(page, boardIndex, x, y) {
-  const pt = await cellPoint(page, boardIndex, x, y);
-  await page.touchscreen.tap(pt.x, pt.y);
-}
-
-/** 直接用該分頁的 token 問 API 自己的飛機位置（測試用來「作弊」決定要打哪裡） */
-async function myPlanes(page, code) {
-  return page.evaluate(async (gameId) => {
-    const token = sessionStorage.getItem('planehunt.localToken');
-    const r = await fetch('/api/state', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ gameId }),
-    });
-    return (await r.json()).me.planes;
-  }, code);
 }
 
 try {
@@ -1448,8 +1398,7 @@ try {
   console.log('\n✓ E2E 全部通過');
 } catch (e) {
   console.error('\n✗ E2E 失敗：', e.message);
-  let i = 0;
-  for (const ctx of browser.contexts()) for (const pg of ctx.pages()) await shot(pg, `fail-${i++}`).catch(() => {});
+  await shotAll(browser);
   process.exitCode = 1;
 } finally {
   await browser.close();

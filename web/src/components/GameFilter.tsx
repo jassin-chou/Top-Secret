@@ -1,5 +1,5 @@
 import type { GameMode } from '@planehunt/shared';
-import { MODE_NAME } from '../pages/Lobby';
+import { MODE_NAME } from '../lib/modes';
 
 /**
  * 依玩法篩選：一個下拉選單。

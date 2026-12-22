@@ -4,11 +4,11 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { pointLabel, type GameDoc, type GomokuSettings, type PrivateDoc } from '@planehunt/shared';
-import { ConfirmButton } from '../components/ConfirmButton';
+import { RoomHead } from '../components/room/RoomHead';
 import { useToast } from '../components/Toasts';
 import { TurnBanner, shortName, type TurnKind } from '../components/TurnBanner';
 import { RematchActions, ResultModal, useResultModal } from '../components/ResultModal';
-import { PokeButton } from '../components/Chat';
+import { PokeButton } from '../components/chat';
 import { GomokuBoard } from '../components/GomokuBoard';
 import type { Act } from './Room';
 
@@ -97,26 +97,13 @@ export function GomokuBattle({ game, uid, act, onLeave, roomLabel }: Props) {
   const view = stones.map((s, i) => ({ c: s.c, black: s.by === blackId, no: i + 1 }));
   const count = (id: string) => stones.filter((s) => s.by === id).length;
 
+  const stoneOf = (id: string) => (
+    <span className={`gm-dot ${id === blackId ? 'is-black' : 'is-white'}`} aria-label={id === blackId ? '黑子' : '白子'} />
+  );
+
   return (
     <section className="battle gm-battle">
-      <header className="room-head">
-        <div>
-          <p className="scoreline gm-scoreline">
-            {ids.map((id) => (
-              <span key={id} className={`gm-score${game.players[id]?.left ? ' is-left' : ''}`}>
-                <span className={`gm-dot ${id === blackId ? 'is-black' : 'is-white'}`} aria-label={id === blackId ? '黑子' : '白子'} />
-                <span className="score-name">{game.players[id]?.name}</span>
-                <span className="score-num">{game.players[id]?.wins ?? 0}</span>
-              </span>
-            ))}
-          </p>
-          <p className="room-sub">
-            <span>第 {game.round} 局</span>
-            <span>{roomLabel}</span>
-          </p>
-        </div>
-        {!finished && <ConfirmButton label="離開房間" confirmLabel="確定離開？這局會判你輸" onConfirm={onLeave} />}
-      </header>
+      <RoomHead game={game} ids={ids} roomLabel={roomLabel} onLeave={onLeave} piece={{ kind: 'gm', of: stoneOf }} />
 
       <TurnBanner
         kind={kind}

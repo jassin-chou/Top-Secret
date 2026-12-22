@@ -579,7 +579,7 @@ export function setPegColor(input: GameRecord, uid: string, color: unknown, now:
 }
 
 /** 跟電腦練習時的電腦（練習在瀏覽器裡跑，電腦的 id 是 p_bot 開頭） */
-const isPracticeBot = (id: string) => id.startsWith('p_bot');
+export const isPracticeBot = (id: string) => id.startsWith('p_bot');
 
 /** 線上房間裡的電腦玩家 id（真人的 id 不會用底線開頭） */
 export const ONLINE_BOT_ID = '_bot';
