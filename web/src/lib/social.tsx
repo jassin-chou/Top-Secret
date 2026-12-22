@@ -172,6 +172,6 @@ export function agoText(ts: number | null, now = Date.now()): string {
 export function stateText(f: Pick<FriendView, 'state' | 'lastSeen'>): string {
   if (f.state === 'online') return '在線上';
   if (f.state === 'playing') return '在房間裡';
-  return `離線・${agoText(f.lastSeen)}上線`;
+  return f.lastSeen ? `離線・${agoText(f.lastSeen)}上線` : agoText(null);
 }
 

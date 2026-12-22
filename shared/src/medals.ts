@@ -358,6 +358,9 @@ export type BoardScope = 'all' | GameMode;
 
 export interface LeaderRow {
   rank: number;
+  uid: string;
+  /** 頭貼的代號；沒有上傳是 null */
+  avatar: string | null;
   name: string;
   games: number;
   wins: number;
@@ -414,6 +417,7 @@ export function rankPlayers(
       const r = recordFor(p.stats, scope);
       return {
         uid: p.uid,
+        avatar: p.stats.avatar,
         name: p.stats.name!,
         ...r,
         exact: r.games ? r.wins / r.games : 0,
@@ -432,6 +436,8 @@ export function rankPlayers(
     prev = r;
     return {
       rank,
+      uid: r.uid,
+      avatar: r.avatar,
       name: r.name,
       games: r.games,
       wins: r.wins,

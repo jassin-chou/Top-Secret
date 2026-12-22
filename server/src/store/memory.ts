@@ -114,8 +114,8 @@ export class MemoryStore implements ObservableStore {
     return structuredClone(next);
   }
 
-  async setPresence(uid: string, p: Presence): Promise<void> {
-    this.presence.set(uid, { ...p });
+  async setPresence(uid: string, patch: Presence): Promise<void> {
+    this.presence.set(uid, { ...this.presence.get(uid), ...patch });
   }
 
   async getPresence(uids: string[]): Promise<Record<string, Presence>> {

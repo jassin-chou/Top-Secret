@@ -27,7 +27,7 @@ const KEEP_MS = 2 * 24 * 60 * 60 * 1000;
  *   players/{uid}                    戰績、獎牌、排行榜名字（只透過後端讀寫）
  *   avatars/{uid}                    自己上傳的頭貼圖檔（只透過後端讀寫；瀏覽器從 /api/avatar/<代號> 拿圖）
  *   social/{uid}                     好友、好友申請、遊戲邀請（security rules 只允許本人讀取，前端即時監聽）
- *   presence/{uid}                   最後上線時間（只透過後端讀寫）
+ *   presence/{uid}                   最後上線時間、頭貼代號（好友清單用，只透過後端讀寫）
  * 所有寫入都由後端以 Admin SDK 進行，前端沒有任何寫入權限。
  */
 export class FirestoreStore implements GameStore {
@@ -162,8 +162,8 @@ export class FirestoreStore implements GameStore {
     });
   }
 
-  async setPresence(uid: string, p: Presence): Promise<void> {
-    await this.db.collection('presence').doc(uid).set(p);
+  async setPresence(uid: string, patch: Presence): Promise<void> {
+    await this.db.collection('presence').doc(uid).set(patch, { merge: true });
   }
 
   async getPresence(uids: string[]): Promise<Record<string, Presence>> {

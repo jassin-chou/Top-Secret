@@ -264,6 +264,59 @@ try {
   });
   must(sides.left[0] > 150 && sides.right[2] > 150, `頭貼的內容不對：${JSON.stringify(sides)}`);
   await shot(B, 'n09d-avatar-game');
+
+  step('頭貼：排行榜、好友頁也看得到');
+  // 用 API 準備兩個新帳號：互加好友、打滿 3 場才會上榜。
+  // 不用 A 的帳號：A 玩過飛機版，會留在排行榜上影響 play.mjs 的檢查
+  const api = async (who, action, body = {}) => {
+    const res = await fetch(new URL(`api/${action}`, BASE), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${who.token}|${who.email}` },
+      body: JSON.stringify(body),
+    });
+    must(res.ok, `${action} 失敗：${res.status}`);
+    return res.json();
+  };
+  const tag = Date.now().toString(36);
+  const [star, pal] = ['star', 'pal'].map((n) => ({ token: `e2e-${n}-${tag}-token`, name: n, email: `${n}.${tag}@gmail.com` }));
+  await api(star, 'profile');
+  await api(pal, 'profile');
+  const jpeg = await seen.evaluate(async (img) => {
+    const bytes = new Uint8Array(await (await fetch(img.src)).arrayBuffer());
+    return btoa(String.fromCharCode(...bytes));
+  });
+  await api(star, 'avatar', { image: jpeg });
+  await api(star, 'friendAdd', { name: `pal.${tag}` });
+  await api(pal, 'friendRespond', { uid: (await api(star, 'whoami')).uid, accept: true });
+  for (let i = 0; i < 3; i++) {
+    const { game } = await api(star, 'create', { name: '明星', settings: { mode: 'ab', digits: 3 } });
+    await api(pal, 'join', { gameId: game.id, name: '朋友' });
+    await api(pal, 'leave', { gameId: game.id });
+  }
+  /** 用某個帳號打開手機畫面 */
+  const openAs = async (who, path) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctx.addInitScript((m) => localStorage.setItem('planehunt.localAccount', JSON.stringify(m)), who);
+    const page = await ctx.newPage();
+    watchErrors(who.name, page);
+    await page.goto(`${BASE}#${path}`);
+    return page;
+  };
+  const S = await openAs(star, '/leaderboard');
+  await S.locator('.lb-row.is-me .avatar img').waitFor();
+  must((await S.locator('.lb-row').count()) === (await S.locator('.lb-row .avatar').count()), '排行榜每個人都要有頭像');
+  await fits(S, '排行榜');
+  await shot(S, 'n09e-avatar-leaderboard');
+  await S.goto(`${BASE}#/friends`);
+  const palRow = S.locator('.friend-row', { hasText: `pal.${tag}` });
+  await palRow.locator('.avatar svg').waitFor();
+  must((await palRow.locator('.avatar img').count()) === 0, '沒上傳的朋友要是小動物');
+  await S.context().close();
+  const P = await openAs(pal, '/friends');
+  await P.locator('.friend-row', { hasText: `star.${tag}` }).locator('.avatar img').waitFor();
+  await fits(P, '好友');
+  await shot(P, 'n09f-avatar-friends');
+  await P.context().close();
   await A.goto(BASE);
   await A.locator('.player-card').click();
   await mine.getByRole('button', { name: '用回動物' }).click();
