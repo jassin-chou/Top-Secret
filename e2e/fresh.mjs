@@ -217,6 +217,62 @@ try {
   await B.getByRole('button', { name: '停在這裡' }).tap();
   await B.locator('.ck-cell[data-cell="106"] .ck-peg').waitFor();
 
+  step('頭貼：登入後上傳照片、裁切，對手看得到；可以換回小動物');
+  // 一張左紅右藍的直式照片：裁好的頭貼中間那條線兩邊顏色要不一樣
+  const photo = await A.evaluate(async () => {
+    const c = document.createElement('canvas');
+    c.width = 900;
+    c.height = 1600;
+    const g = c.getContext('2d');
+    g.fillStyle = '#d02020';
+    g.fillRect(0, 0, 450, 1600);
+    g.fillStyle = '#2040d0';
+    g.fillRect(450, 0, 450, 1600);
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  await A.goto(BASE);
+  await A.locator('.player-card').click();
+  const mine = A.getByRole('dialog', { name: '我的' });
+  await mine.getByText('登入後可以上傳照片').waitFor();
+  await mine.getByRole('button', { name: /登入/ }).click();
+  await mine.getByRole('button', { name: '上傳照片' }).waitFor();
+  const picker = A.getByLabel('選頭貼照片');
+  await picker.setInputFiles({ name: 'x.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a photo') });
+  await mine.getByText('這個檔案打不開').waitFor();
+  await picker.setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64') });
+  await A.locator('.crop-frame img').waitFor();
+  await shot(A, 'n09c-avatar-crop');
+  await A.getByRole('button', { name: '用這張' }).click();
+  await mine.locator('.me-avatar img').waitFor();
+  await mine.getByRole('button', { name: '關閉' }).click();
+  await A.locator('.game-tile', { hasText: '五子棋' }).click();
+  await A.getByRole('button', { name: '開房間' }).click();
+  await A.locator('.room-code').waitFor();
+  await B.goto(BASE);
+  await B.getByLabel('房號').fill((await A.locator('.room-code').innerText()).replace(/\s/g, ''));
+  await B.getByRole('button', { name: /^加入/ }).click();
+  const seen = B.locator('.scoreboard .avatar img');
+  await seen.waitFor();
+  const sides = await seen.evaluate(async (img) => {
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = c.height = img.naturalWidth;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    const at = (x) => [...g.getImageData(Math.round(x * c.width), c.height / 2, 1, 1).data];
+    return { left: at(0.25), right: at(0.75) };
+  });
+  must(sides.left[0] > 150 && sides.right[2] > 150, `頭貼的內容不對：${JSON.stringify(sides)}`);
+  await shot(B, 'n09d-avatar-game');
+  await A.goto(BASE);
+  await A.locator('.player-card').click();
+  await mine.getByRole('button', { name: '用回動物' }).click();
+  await mine.getByRole('button', { name: '上傳照片' }).waitFor();
+  must((await A.locator('.avatar img').count()) === 0, '換回小動物後不該還有照片');
+  await mine.getByRole('button', { name: '登出' }).click();
+  await mine.getByText('登入後可以上傳照片').waitFor();
+  await mine.getByRole('button', { name: '關閉' }).click();
+
   step('換外觀：玩家卡片 → 換外觀 → 換主色，馬上變色，重新整理還記得');
   const openAppearance = async (page) => {
     await page.locator('.player-card').click();

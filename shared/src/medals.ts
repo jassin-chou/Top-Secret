@@ -28,6 +28,8 @@ export interface PlayerStats {
   /** 排行榜上的名字：Gmail 的 @ 前面那段；訪客是 null */
   name: string | null;
   google: boolean;
+  /** 自己上傳的頭貼（代號，見 avatar.ts）；沒有是 null */
+  avatar: string | null;
   // ---- 跟真人 ----
   games: number;
   wins: number;
@@ -64,6 +66,7 @@ export function emptyStats(): PlayerStats {
   return {
     name: null,
     google: false,
+    avatar: null,
     games: 0,
     wins: 0,
     streak: 0,

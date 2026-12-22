@@ -218,6 +218,11 @@ function touch(rec: GameRecord, now: number) {
   rec.pub.updatedAt = now;
 }
 
+/** 剛進房間的玩家（Firestore 不接受 undefined，沒有頭貼就不要寫這個欄位） */
+function newPlayer(name: string, avatar?: string | null): GameDoc['players'][string] {
+  return { name, ready: false, left: false, wins: 0, ...(avatar ? { avatar } : {}) };
+}
+
 export function createGameRecord(opts: {
   id: string;
   uid: string;
@@ -226,6 +231,7 @@ export function createGameRecord(opts: {
   now: number;
   /** 跳棋：開房的人選的棋子顏色 */
   color?: unknown;
+  avatar?: string | null;
 }): GameRecord {
   const { id, uid, name, settings, now } = opts;
   const color = settings.mode === 'checkers' ? pegColor(typeof opts.color === 'string' ? opts.color : null) : null;
@@ -236,7 +242,7 @@ export function createGameRecord(opts: {
       settings,
       hostId: uid,
       playerIds: [uid],
-      players: { [uid]: { name, ready: false, left: false, wins: 0 } },
+      players: { [uid]: newPlayer(name, opts.avatar) },
       turn: null,
       firstTurn: null,
       shots: { [uid]: [] },
@@ -293,7 +299,7 @@ export function assertRoomActive(game: GameDoc, uid: string, now: number) {
  * 把房間裡的某位玩家換成另一個身分（訪客改用以前登入過的 Google 帳號時用）。
  * uid 是很長的亂數字串，所以直接把整份公開資料裡的舊 uid 換成新 uid。
  */
-export function reassignPlayer(input: GameRecord, from: string, to: string, now: number): GameRecord {
+export function reassignPlayer(input: GameRecord, from: string, to: string, now: number, avatar?: string | null): GameRecord {
   if (from === to || !input.pub.playerIds.includes(from)) return input;
   if (input.pub.playerIds.includes(to)) {
     throw new GameError(
@@ -307,6 +313,7 @@ export function reassignPlayer(input: GameRecord, from: string, to: string, now:
     rec.priv[to] = rec.priv[from];
     delete rec.priv[from];
   }
+  if (avatar) rec.pub.players[to].avatar = avatar;
   touch(rec, now);
   return rec;
 }
@@ -490,6 +497,7 @@ export function joinGame(
   rng: Rng = Math.random,
   /** 跳棋：想用的棋子顏色；別人已經用了就照預設給 */
   color?: unknown,
+  avatar?: string | null,
 ): GameRecord {
   const rec = clone(input);
   const g = rec.pub;
@@ -501,7 +509,7 @@ export function joinGame(
   if (g.playerIds.length >= maxPlayers(g.settings)) throw new GameError('ROOM_FULL', '房間已經滿了');
   if (g.status !== 'waiting') throw new GameError('ROOM_FULL', '這個房間已經開始了');
   g.playerIds.push(uid);
-  g.players[uid] = { name, ready: false, left: false, wins: 0 };
+  g.players[uid] = newPlayer(name, avatar);
   g.shots[uid] = [];
   g.found[uid] = 0;
   g.sunk[uid] = [];

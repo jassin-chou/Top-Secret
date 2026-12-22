@@ -1,9 +1,10 @@
-import { GameError, HTTP_STATUS } from '@planehunt/shared';
+import { AVATAR_MAX_BYTES, GameError, HTTP_STATUS } from '@planehunt/shared';
 import type { ApiConfig } from '../config.js';
 import type { Authenticator } from '../auth/index.js';
 import { bearerToken } from '../auth/index.js';
 import type { GameStore } from '../store/types.js';
 import { isAction, runAction } from './actions.js';
+import { renderAvatar } from './avatar.js';
 import { renderInvite } from './invite.js';
 
 export interface ApiRequest {
@@ -12,7 +13,7 @@ export interface ApiRequest {
   authorization: string | null | undefined;
   origin: string | null | undefined;
   rawBody: string;
-  /** 網址上的查詢參數（GET /i/<房號> 用） */
+  /** 網址上的查詢參數（GET /i/<房號>、/api/avatar/<代號> 用） */
   query?: URLSearchParams;
   /** 這個網站對外的網址，例如 https://top-secret.vercel.app（產生預覽圖的完整網址用） */
   siteUrl?: string;
@@ -29,10 +30,12 @@ export function siteUrlFrom(headers: Record<string, string | string[] | undefine
 export interface ApiResponse {
   status: number;
   headers: Record<string, string>;
-  body: string;
+  body: string | Uint8Array;
 }
 
 const MAX_BODY = 16 * 1024;
+/** 上傳頭貼：圖片轉成 base64 會大三分之一 */
+const MAX_AVATAR_BODY = Math.ceil((AVATAR_MAX_BYTES * 4) / 3) + 256;
 
 export function corsHeaders(config: ApiConfig, origin: string | null | undefined): Record<string, string> {
   const base = {
@@ -68,11 +71,12 @@ export function createApi(config: ApiConfig, deps: { store: GameStore; auth: Aut
       // 房間狀態會變（滿了、過期），預覽頁只短暫快取
       return { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60' }, body: html };
     }
+    if (method === 'GET' && req.action === 'avatar') return renderAvatar(deps.store, req.query?.get('id') ?? '');
 
     try {
       if (method !== 'POST') throw new GameError('BAD_REQUEST', '請使用 POST');
       if (!isAction(req.action)) throw new GameError('NOT_FOUND', `沒有 ${req.action} 這個動作`);
-      if (req.rawBody.length > MAX_BODY) throw new GameError('BAD_REQUEST', '請求內容太大');
+      if (req.rawBody.length > (req.action === 'avatar' ? MAX_AVATAR_BODY : MAX_BODY)) throw new GameError('BAD_REQUEST', '請求內容太大');
 
       let body: Record<string, unknown> = {};
       if (req.rawBody.trim()) {

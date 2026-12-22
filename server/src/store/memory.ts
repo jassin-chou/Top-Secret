@@ -8,13 +8,14 @@ import {
   type Presence,
   type SocialDoc,
 } from '@planehunt/shared';
-import type { ObservableStore } from './types.js';
+import type { ObservableStore, StoredAvatar } from './types.js';
 
 /** 本機測試用：資料存在記憶體，伺服器重啟就清空 */
 export class MemoryStore implements ObservableStore {
   private games = new Map<string, GameRecord>();
   private history = new Map<string, Map<string, HistoryEntry>>();
   private stats = new Map<string, PlayerStats>();
+  private avatars = new Map<string, StoredAvatar>();
   private social = new Map<string, SocialDoc>();
   private presence = new Map<string, Presence>();
   private emitter = new EventEmitter();
@@ -76,6 +77,15 @@ export class MemoryStore implements ObservableStore {
     const next = fn(await this.getStats(uid));
     this.stats.set(uid, structuredClone(next));
     return structuredClone(next);
+  }
+
+  async getAvatar(uid: string): Promise<StoredAvatar | null> {
+    return this.avatars.get(uid) ?? null;
+  }
+
+  async setAvatar(uid: string, avatar: StoredAvatar | null): Promise<void> {
+    if (avatar) this.avatars.set(uid, avatar);
+    else this.avatars.delete(uid);
   }
 
   async listRankedPlayers(): Promise<Array<{ uid: string; stats: PlayerStats }>> {

@@ -1,15 +1,17 @@
 /**
- * 新版首頁左上角的玩家卡片：動物頭像、暱稱、獎牌進度。
- * 點了打開「我的」：改暱稱、Google 帳號、換外觀（風格和主色）。
+ * 新版首頁左上角的玩家卡片：頭像、暱稱、獎牌進度。
+ * 點了打開「我的」：換頭貼、改暱稱、Google 帳號、換外觀（風格和主色）。
  */
 import { useState } from 'react';
 import { MEDALS } from '@planehunt/shared';
 import type { MyStats } from '../../lib/api';
 import type { LobbyProps } from '../../pages/Lobby';
+import { useMyAvatar } from '../../lib/avatar';
 import { THEMES, useTheme } from '../../theme/theme';
 import { APP_NAME } from '../../lib/util';
 import { GoogleButton, useSignOut } from '../Account';
-import { Animal } from '../Animal';
+import { Avatar } from '../avatar/Avatar';
+import { AvatarRow } from '../avatar/AvatarRow';
 import { Icon } from '../Icon';
 import { Logo } from '../Logo';
 import { Modal } from '../Modal';
@@ -20,6 +22,7 @@ type Props = Pick<LobbyProps, 'account' | 'onSignIn' | 'onSignOut'> & { stats: M
 export function PlayerCard({ account, onSignIn, onSignOut, stats }: Props) {
   const { name, ask } = useNickname();
   const { theme, setPicking } = useTheme();
+  const [avatar, setAvatar] = useMyAvatar(account?.uid, stats);
   const [open, setOpen] = useState(false);
   const earned = stats ? Object.keys(stats.medals).length : 0;
 
@@ -27,7 +30,7 @@ export function PlayerCard({ account, onSignIn, onSignOut, stats }: Props) {
     <div className="player">
       <button type="button" className="player-card" aria-haspopup="dialog" aria-label={name ? `${name}，打開我的設定` : '打開我的設定'} onClick={() => setOpen(true)}>
         {name && account ? (
-          <Animal id={account.uid} className="player-face" />
+          <Avatar id={account.uid} photo={avatar} className="player-face" />
         ) : (
           <span className="player-face player-logo">
             <Logo />
@@ -66,6 +69,7 @@ export function PlayerCard({ account, onSignIn, onSignOut, stats }: Props) {
       </div>
 
       <Modal open={open} title="我的" className="me-modal" onClose={() => setOpen(false)}>
+        {account && <AvatarRow account={account} avatar={avatar} onChange={setAvatar} />}
         <div className="me-row">
           <span className="me-label">暱稱</span>
           <span className="me-value">{name || '還沒取'}</span>

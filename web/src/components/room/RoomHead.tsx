@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { GameDoc } from '@planehunt/shared';
 import { themed } from '../../theme/theme';
 import { ConfirmButton } from '../ConfirmButton';
-import { PlayerAnimal } from '../Animal';
+import { PlayerAvatar } from '../avatar/Avatar';
 import { Icon } from '../Icon';
 import { shortName } from '../TurnBanner';
 
@@ -73,7 +73,7 @@ function FreshRoomHead(props: Props) {
   const seat = (id: string, i: number) => (
     <span key={id} className={`seat${game.turn === id ? ' is-turn' : ''}${game.players[id]?.left ? ' is-left' : ''}`}>
       <span className="seat-face">
-        <PlayerAnimal game={game} id={id} />
+        <PlayerAvatar game={game} id={id} />
         {piece?.of(id)}
       </span>
       <span className="seat-name">{shortName(nameOf(id, i))}</span>

@@ -168,6 +168,8 @@ export interface PlayerInfo {
   ready: boolean;
   left: boolean;
   wins: number;
+  /** 自己上傳的頭貼（代號，見 avatar.ts）；沒有上傳就沒有這個欄位 */
+  avatar?: string;
   /** 線上房間裡的電腦玩家（目前只有三人跳棋會加）：電腦的難度 */
   bot?: 'easy' | 'normal' | 'hard';
 }

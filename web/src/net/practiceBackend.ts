@@ -41,6 +41,7 @@ import {
   type QuickLineId,
   type Plane,
 } from '@planehunt/shared';
+import { loadMyAvatar } from '../lib/avatar';
 import type { Backend, ViewPatch } from './backend';
 
 export const PRACTICE_ME = 'p_you';
@@ -251,7 +252,7 @@ export function createPracticeBackend(): Backend {
           const name = typeof body.name === 'string' && body.name.trim() ? normalizeName(body.name) : '你';
           let id = generateRoomCode();
           while (load(id)) id = generateRoomCode();
-          let rec = createGameRecord({ id, uid: PRACTICE_ME, name, settings, now, color: body.color });
+          let rec = createGameRecord({ id, uid: PRACTICE_ME, name, settings, now, color: body.color, avatar: loadMyAvatar() });
           if (settings.mode === 'checkers' && settings.players === 3) {
             // 三人跳棋：兩台電腦
             rec = joinGame(rec, BOT, `電腦 A（${BOT_LEVEL_NAME[level]}）`, now);

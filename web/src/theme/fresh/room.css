@@ -103,13 +103,13 @@
     display: block;
   }
 
-  .seat-face .animal {
+  .seat-face .avatar {
     width: 42px;
     height: 42px;
   }
 
   /* 輪到誰，誰的頭像外面就有一圈 */
-  .seat.is-turn .animal {
+  .seat.is-turn .avatar {
     box-shadow:
       0 0 0 2px #ffffff,
       0 0 0 5px var(--brand);

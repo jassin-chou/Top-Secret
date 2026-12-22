@@ -1,5 +1,6 @@
 import {
   GameError,
+  avatarKey,
   HISTORY_LIMIT,
   withoutDetail,
   settingsSummary,
@@ -51,6 +52,7 @@ import {
   type Rng,
 } from '@planehunt/shared';
 import type { GameStore } from '../store/types.js';
+import { decodeAvatar } from './avatar.js';
 import { MODE_TITLE } from './invite.js';
 import type { Authenticator, Identity } from '../auth/index.js';
 
@@ -106,6 +108,7 @@ export const ACTIONS = [
   'leaderboard',
   'showcase',
   'stats',
+  'avatar',
   'social',
   'heartbeat',
   'friendAdd',
@@ -174,6 +177,18 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
     if (cur?.google && cur.name === name) return cur;
     return store.updateStats(uid, (s) => ({ ...normalizeStats(s), google: true, name }));
   };
+
+  /** 開房、加入房間前：順便記下排行榜名字，回傳自己的頭貼（失敗也不影響開房） */
+  const enter = async (): Promise<string | null> => {
+    try {
+      return (await syncProfile()).avatar;
+    } catch (e) {
+      console.error('讀取玩家資料失敗', e);
+      return null;
+    }
+  };
+
+  const setAvatarKey = (avatar: string | null) => store.updateStats(uid, (s) => ({ ...normalizeStats(s), avatar }));
 
   /** 好友功能要用 Google 登入（訪客沒有固定身分）；回傳自己的 ID（排行榜名字） */
   const requireGoogle = async (): Promise<{ uid: string; name: string }> => {
@@ -312,24 +327,22 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
       return { uid };
 
     case 'create': {
-      // 用 Google 登入的人：順便記下排行榜名字（失敗也不影響開房）
-      await syncProfile().catch((e) => console.error('更新排行榜名字失敗', e));
+      const avatar = await enter();
       const name = normalizeName(body.name);
       const settings = normalizeSettings(body.settings);
       for (let attempt = 0; attempt < 8; attempt++) {
         const id = generateRoomCode(rng);
-        const rec = createGameRecord({ id, uid, name, settings, now: now(), color: body.color });
+        const rec = createGameRecord({ id, uid, name, settings, now: now(), color: body.color, avatar });
         if (await store.create(rec)) return viewFor(rec, uid);
       }
       throw new GameError('INTERNAL', '暫時無法建立房間，請再試一次');
     }
 
     case 'join': {
-      // 用 Google 登入的人：順便記下排行榜名字（失敗也不影響開房）
-      await syncProfile().catch((e) => console.error('更新排行榜名字失敗', e));
+      const avatar = await enter();
       const id = normalizeRoomCode(body.gameId);
       const name = normalizeName(body.name);
-      const rec = await mutate(id, (r) => joinGame(r, uid, name, now(), rng, body.color));
+      const rec = await mutate(id, (r) => joinGame(r, uid, name, now(), rng, body.color, avatar));
       return viewFor(rec, uid);
     }
 
@@ -473,6 +486,22 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
       return { stats: publicStats(s) };
     }
 
+    case 'avatar': {
+      // 換頭貼：image 是裁好的 JPEG（base64）；null 是刪掉，換回小動物。
+      // 訪客關掉分頁就換一個身分，存了也用不到，所以要先登入
+      if (!deps.me?.google) throw new GameError('NOT_SIGNED_IN', '登入 Google 才能上傳頭貼');
+      if (body.image === null) {
+        await setAvatarKey(null);
+        await store.setAvatar(uid, null);
+        return { avatar: null };
+      }
+      const image = decodeAvatar(body.image);
+      const version = now().toString(36);
+      // 先存圖再改代號：別人看到新代號的時候，圖一定已經在了
+      await store.setAvatar(uid, { version, image });
+      return { avatar: (await setAvatarKey(avatarKey(uid, version))).avatar };
+    }
+
     case 'leaderboard': {
       const mine = await syncProfile();
       const players = await store.listRankedPlayers();
@@ -506,8 +535,9 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
       if (from.uid === uid) return { ok: true };
       if (body.gameId) {
         const id = normalizeRoomCode(body.gameId);
+        const { avatar } = normalizeStats(await store.getStats(uid));
         try {
-          await mutate(id, (r) => reassignPlayer(r, from.uid, uid, now()), { allowExpired: true });
+          await mutate(id, (r) => reassignPlayer(r, from.uid, uid, now(), avatar), { allowExpired: true });
         } catch (e) {
           if (!(e instanceof GameError && e.code === 'NOT_FOUND')) throw e;
         }

@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
-import { CLASSIC_SHAPE, HOUSE_ID, planeCells, sortMedals, type GameView, type Plane } from '@planehunt/shared';
+import { AVATAR_MAX_BYTES, AVATAR_SIZE, CLASSIC_SHAPE, HOUSE_ID, planeCells, sortMedals, type GameView, type Plane } from '@planehunt/shared';
 import { lanAddresses, startServer } from '../src/server.js';
 import { MemoryStore } from '../src/store/memory.js';
 import { LocalAuth } from '../src/auth/index.js';
@@ -677,4 +677,71 @@ test('friends: request, accept, presence, invite to a room, head-to-head history
   // 刪好友：兩邊都不見
   await ann('friendRemove', { uid: bobUid });
   assert.equal((await bob<Social>('social')).friends.length, 0);
+});
+
+/** 只有標頭的 JPEG：後端只檢查格式、大小和寬高，不解壓縮 */
+function fakeJpeg(width = AVATAR_SIZE, height = AVATAR_SIZE, padding = 40): string {
+  const app0 = [0xff, 0xe0, 0x00, 0x04, 0x00, 0x00];
+  const sof = [0xff, 0xc0, 0x00, 0x0b, 0x08, height >> 8, height & 255, width >> 8, width & 255, 0x01, 0x01, 0x11, 0x00];
+  return Buffer.from([0xff, 0xd8, ...app0, ...sof, ...Array<number>(padding).fill(0), 0xff, 0xd9]).toString('base64');
+}
+
+test('頭貼：上傳、別人看得到、換一張、刪掉；不合格的圖會擋下來', async () => {
+  const a = client('token-avatar-aaaaaaaaaa|avatar.a@gmail.com');
+  const b = client('token-avatar-bbbbbbbbbb');
+  const { uid } = await a<{ uid: string }>('whoami');
+  const set = (image: string | null) => a<{ avatar: string | null }>('avatar', { image });
+  const get = (key: string) => fetch(`${base}/avatar/${key}`);
+
+  // 不是圖片、寬高不對（小檔案解開變超大圖）、太大、沒有結尾
+  for (const bad of ['hello!', '', Buffer.from('<svg onload=alert(1)>').toString('base64'), fakeJpeg(60000, 60000), fakeJpeg(AVATAR_SIZE, 20)]) {
+    await assert.rejects(set(bad), { code: 'BAD_REQUEST' });
+  }
+  await assert.rejects(set(fakeJpeg(AVATAR_SIZE, AVATAR_SIZE, AVATAR_MAX_BYTES)), { code: 'BAD_REQUEST' });
+  await assert.rejects(a('avatar', {}), { code: 'BAD_REQUEST' });
+  // 訪客沒有固定身分，要先登入
+  await assert.rejects(b('avatar', { image: fakeJpeg() }), { code: 'NOT_SIGNED_IN' });
+
+  // 上傳後：自己的資料記著，圖片網址不用登入就能讀
+  const image = fakeJpeg();
+  const { avatar } = await set(image);
+  assert.ok(avatar!.startsWith(`${uid}.`));
+  assert.equal((await a<{ stats: { avatar: string } }>('stats')).stats.avatar, avatar);
+  const res = await get(avatar!);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'image/jpeg');
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(Buffer.from(await res.arrayBuffer()).toString('base64'), image);
+
+  // 開房、對手加入：兩邊都看得到代號；沒上傳的人沒有這個欄位
+  const created = await a('create', { name: '阿明', settings: { mode: 'ab', digits: 3 } });
+  const joined = await b('join', { gameId: created.game.id, name: '小華' });
+  const players = Object.values(joined.game.players);
+  assert.equal(joined.game.players[uid].avatar, avatar);
+  assert.equal(players.filter((p) => 'avatar' in p).length, 1);
+
+  // 換一張：代號會變；房間裡記著的舊代號拿到的是新圖，而且不會被快取很久
+  await new Promise((r) => setTimeout(r, 3));
+  const second = await set(fakeJpeg(AVATAR_SIZE, AVATAR_SIZE, 60));
+  assert.notEqual(second.avatar, avatar);
+  const old = await get(avatar!);
+  assert.equal(old.status, 200);
+  assert.match(old.headers.get('cache-control')!, /max-age=60\b/);
+
+  // 刪掉：圖片真的不見了
+  assert.equal((await set(null)).avatar, null);
+  assert.equal((await get(second.avatar!)).status, 404);
+  assert.equal((await get('..%2f..%2fgames')).status, 404);
+  assert.equal((await a<{ stats: { avatar: string | null } }>('stats')).stats.avatar, null);
+});
+
+test('頭貼：訪客在房間裡登入 Google，座位換成帳號的頭貼', async () => {
+  const guestToken = 'token-avatar-guest-guest';
+  const guest = client(guestToken);
+  const me = client('token-avatar-google-goog|avatar.me@gmail.com');
+  const { uid } = await me<{ uid: string }>('whoami');
+  const { avatar } = await me<{ avatar: string }>('avatar', { image: fakeJpeg() });
+  const room = (await guest('create', { name: '訪客', settings: { mode: 'ab', digits: 3 } })).game.id;
+  await me('merge', { guestToken, gameId: room });
+  assert.equal((await me('state', { gameId: room })).game.players[uid].avatar, avatar);
 });

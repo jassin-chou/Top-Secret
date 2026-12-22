@@ -102,13 +102,16 @@ export function startServer(deps: ServerDeps, port: number, host = '0.0.0.0'): P
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
-    // 邀請連結的預覽頁（本機開發時由 Vite 轉過來，跟 Vercel 上的 /i/<房號> 一樣）
+    // 不是 /api/<動作> 的網址（跟 Vercel 上的路由一樣，見 scripts/build-vercel.mjs）：
+    // /i/<房號> 邀請連結的預覽頁、/api/avatar/<代號> 頭貼圖檔
     const invite = /^\/i\/([A-Za-z0-9-]{1,20})\/?$/.exec(url.pathname);
-    if (invite && req.method === 'GET') {
-      url.searchParams.set('code', invite[1]);
+    const avatar = /^\/api\/avatar\/([\w.-]+)$/.exec(url.pathname);
+    if ((invite || avatar) && req.method === 'GET') {
+      if (invite) url.searchParams.set('code', invite[1]);
+      if (avatar) url.searchParams.set('id', avatar[1]);
       const out = await api({
         method: 'GET',
-        action: 'invite',
+        action: invite ? 'invite' : 'avatar',
         authorization: null,
         origin: req.headers.origin,
         rawBody: '',

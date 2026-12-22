@@ -13,3 +13,4 @@ export * from './medals.js';
 export * from './social.js';
 export * from './review.js';
 export * from './codeReview.js';
+export * from './avatar.js';

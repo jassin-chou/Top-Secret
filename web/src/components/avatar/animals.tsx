@@ -1,15 +1,20 @@
 /**
- * 新版的玩家頭像：彩色圓形加上白線畫的小動物，電腦是機器人。
+ * 沒有上傳頭貼的人用的小動物（白線畫），電腦是機器人。
  * 動物由玩家 id 決定，所以同一個人在每支手機上看起來都一樣，不用存任何資料。
  */
 import type { ReactNode } from 'react';
-import { isPracticeBot, type GameDoc } from '@planehunt/shared';
+
+export interface Drawing {
+  name: string;
+  color: string;
+  art: ReactNode;
+}
 
 const HEAD = <ellipse cx="29" cy="34.5" rx="12.8" ry="10.2" />;
 const EYES = <path d="M24 33v.6M34 33v.6" strokeWidth="3" />;
 const NOSE = <path d="M28.4 37.4h1.2" strokeWidth="3" />;
 
-const ANIMALS: Array<{ name: string; color: string; art: ReactNode }> = [
+const ANIMALS: Drawing[] = [
   {
     name: '兔子',
     color: '#8a5a35',
@@ -111,7 +116,7 @@ const ANIMALS: Array<{ name: string; color: string; art: ReactNode }> = [
   },
 ];
 
-const ROBOT = {
+export const ROBOT: Drawing = {
   name: '機器人',
   color: '#4377d1',
   art: (
@@ -130,38 +135,18 @@ function hash(id: string): number {
   return h % ANIMALS.length;
 }
 
-/** 這一桌每個人的動物：後來的人撞到一樣的就換下一種 */
-function tableAnimals(ids: string[]): Map<string, number> {
+export function animalOf(id: string): Drawing {
+  return ANIMALS[hash(id)];
+}
+
+/** 同一桌的動物不要重複：後來的人撞到一樣的就換下一種 */
+export function tableAnimal(ids: string[], id: string): Drawing {
   const used = new Set<number>();
-  const out = new Map<string, number>();
-  for (const id of ids) {
-    let i = hash(id);
+  for (const other of ids) {
+    let i = hash(other);
     while (used.has(i)) i = (i + 1) % ANIMALS.length;
+    if (other === id) return ANIMALS[i];
     used.add(i);
-    out.set(id, i);
   }
-  return out;
-}
-
-function Face({ animal, className = '' }: { animal: (typeof ANIMALS)[number]; className?: string }) {
-  return (
-    <span className={`animal ${className}`} style={{ background: animal.color }} aria-hidden="true">
-      <svg viewBox="0 0 58 58" fill="none" stroke="#ffffff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
-        {animal.art}
-      </svg>
-    </span>
-  );
-}
-
-/** 某個人的頭像（不在對局裡的時候用） */
-export function Animal({ id, className }: { id: string; className?: string }) {
-  return <Face animal={ANIMALS[hash(id)]} className={className} />;
-}
-
-/** 對局裡的頭像：電腦是機器人；同一桌不會有兩隻一樣的動物 */
-export function PlayerAnimal({ game, id, className }: { game: GameDoc; id: string; className?: string }) {
-  const isBot = (p: string) => !!game.players[p]?.bot || isPracticeBot(p);
-  if (isBot(id)) return <Face animal={ROBOT} className={className} />;
-  const people = game.playerIds.filter((p) => !isBot(p));
-  return <Face animal={ANIMALS[tableAnimals(people).get(id) ?? hash(id)]} className={className} />;
+  return animalOf(id);
 }
