@@ -90,6 +90,17 @@ function shapeParts(shape: MedalShape, { fill, dark, edge, ring, width }: Paint)
         ),
       };
     }
+    case 'heart': {
+      const heart = 'M20 36.2C9.2 28.6 3 22.2 3 14.4 3 8.9 7.1 5 12 5c3.3 0 6.3 1.8 8 4.7C21.7 6.8 24.7 5 28 5c4.9 0 9 3.9 9 9.4 0 7.8-6.2 14.2-17 21.8z';
+      return {
+        body: (
+          <>
+            <path d={heart} {...common} />
+            {inner && <path d={heart} transform="translate(4.2 3.9) scale(.79)" {...inner} />}
+          </>
+        ),
+      };
+    }
     case 'crown':
       return {
         body: (
@@ -121,6 +132,7 @@ const ICON_BOX: Partial<Record<MedalShape, string>> = {
   star: 'translate(14 14.4) scale(.75)',
   crown: 'translate(13 18) scale(.875)',
   ribbon: 'translate(13 9.5) scale(.875)',
+  heart: 'translate(13 11.2) scale(.875)',
 };
 
 /** 中間的圖案。color 是圖案的顏色，bg 是挖空的地方要露出的底色 */
@@ -186,6 +198,8 @@ function iconPaths(icon: MedalIcon, c: string, bg: string): ReactNode {
           <circle cx="8" cy="8" r="1.3" fill={c} />
         </>
       );
+    case 'code':
+      return <path d="M4.9 4 1.2 8l3.7 4M11.1 4l3.7 4-3.7 4M9.4 2.8 6.6 13.2" {...stroke} />;
     case 'stones':
       // 一黑一白兩顆棋子：五子棋
       return (

@@ -41,7 +41,8 @@ export function FreshMedalArt({ medal: m, locked }: MedalArtProps) {
   const filled = m.tier >= 2 && !locked;
   const fill = filled ? tone.main : tone.pale;
   const under = filled ? tone.deep : locked ? tone.deep : tone.main;
-  const legend = m.tier === 4 && !locked;
+  // 專屬獎牌靠形狀認，不鑲金邊
+  const legend = m.tier === 4 && !m.exclusive && !locked;
   const { shape } = m;
   return (
     <g transform={legend ? 'translate(3.4 2.8) scale(.83)' : 'translate(1.2 .6) scale(.94)'}>

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DIRS,
-  MEDALS,
+  medalBook,
   SHAPE_PRESETS,
   applyResult,
   emptyStats,
@@ -153,7 +153,7 @@ test('review: big boards stay fast by switching to an estimate', () => {
 });
 
 test('review medals: lucky shot, sure heads, sharp reasoning and a perfect review', () => {
-  const ids = MEDALS.map((m) => m.id);
+  const ids = medalBook().map((m) => m.id);
   for (const id of ['review_lucky', 'review_sure', 'review_sharp', 'review_perfect']) assert.ok(ids.includes(id as never), id);
 
   let seq = 0;

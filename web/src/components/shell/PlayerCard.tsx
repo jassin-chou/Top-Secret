@@ -3,7 +3,7 @@
  * 點了打開「我的」：換頭貼、改暱稱、Google 帳號、換外觀（風格和主色）。
  */
 import { useState } from 'react';
-import { MEDALS } from '@planehunt/shared';
+import { medalBook } from '@planehunt/shared';
 import type { MyStats } from '../../lib/api';
 import type { LobbyProps } from '../../pages/Lobby';
 import { useMyAvatar } from '../../lib/avatar';
@@ -25,6 +25,7 @@ export function PlayerCard({ account, onSignIn, onSignOut, stats }: Props) {
   const [avatar, setAvatar] = useMyAvatar(account?.uid, stats);
   const [open, setOpen] = useState(false);
   const earned = stats ? Object.keys(stats.medals).length : 0;
+  const total = medalBook(stats?.medals).length;
 
   return (
     <div className="player">
@@ -40,9 +41,9 @@ export function PlayerCard({ account, onSignIn, onSignOut, stats }: Props) {
           <span className="player-name">{name || APP_NAME}</span>
           <span className="player-medals">
             <span className="meter" aria-hidden="true">
-              <span style={{ width: `${(earned / MEDALS.length) * 100}%` }} />
+              <span style={{ width: `${(earned / total) * 100}%` }} />
             </span>
-            獎牌 {earned}/{MEDALS.length}
+            獎牌 {earned}/{total}
           </span>
         </span>
       </button>

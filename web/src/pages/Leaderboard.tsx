@@ -8,12 +8,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   DEFAULT_SHOWN,
-  MEDALS,
   MIN_RANKED_GAMES,
+  medalBook,
   medalById,
   shownMedals,
   SHOWCASE_MAX,
-  TIER_NAME,
+  tierName,
   type BoardScope,
   type MedalId,
 } from '@planehunt/shared';
@@ -51,7 +51,7 @@ function MedalStrip({ ids, more = 0 }: { ids: MedalId[]; more?: number }) {
       {ids.map((id) => {
         const m = medalById(id)!;
         return (
-          <button key={id} type="button" className="medal-btn" onClick={() => toast(`${m.name}（${TIER_NAME[m.tier]}）：${m.desc}`, 'info')}>
+          <button key={id} type="button" className="medal-btn" onClick={() => toast(`${m.name}（${tierName(m)}）：${m.desc}`, 'info')}>
             <Medal id={id} size={24} />
           </button>
         );
@@ -92,6 +92,7 @@ export function LeaderboardPage({ page, backend, account, onSignIn }: Props) {
   const rows = data?.boards[scope] ?? [];
   const me = data?.me;
   const earned = useMemo(() => new Set(Object.keys(me?.medals ?? {})), [me]);
+  const book = medalBook(me?.medals);
   const guest = !account || account.guest;
 
   // ---- 挑選展示的獎牌 ----
@@ -194,7 +195,7 @@ export function LeaderboardPage({ page, backend, account, onSignIn }: Props) {
           <header className="medal-book-head">
             <h2 id="medal-book-title">獎牌</h2>
             <span className="muted">
-              已獲得 {earned.size} / {MEDALS.length}
+              已獲得 {earned.size} / {book.length}
             </span>
           </header>
 
@@ -232,7 +233,7 @@ export function LeaderboardPage({ page, backend, account, onSignIn }: Props) {
           )}
 
           <ul className="medal-grid">
-            {MEDALS.map((m) => {
+            {book.map((m) => {
               const got = me?.medals[m.id];
               const order = picked.indexOf(m.id);
               const body = (
@@ -240,7 +241,7 @@ export function LeaderboardPage({ page, backend, account, onSignIn }: Props) {
                   {picking && order >= 0 && <span className="medal-card-pick">{order + 1}</span>}
                   <Medal id={m.id} size={56} locked={!got} label={false} />
                   <span className="medal-card-name">{m.name}</span>
-                  <span className="medal-card-tier">{TIER_NAME[m.tier]}</span>
+                  <span className="medal-card-tier">{tierName(m)}</span>
                   <span className="medal-card-desc">{m.desc}</span>
                   {got && <span className="medal-card-date">{when(got.at)} 獲得</span>}
                 </>
