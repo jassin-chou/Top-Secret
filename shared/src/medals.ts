@@ -116,7 +116,7 @@ export function nameFromEmail(email: string | null | undefined): string | null {
 // 獎牌
 // ---------------------------------------------------------------------------
 
-export type MedalShape = 'round' | 'shield' | 'star' | 'hex' | 'ribbon' | 'diamond' | 'crown';
+export type MedalShape = 'round' | 'shield' | 'star' | 'hex' | 'ribbon' | 'diamond' | 'crown' | 'heart';
 export type MedalColor =
   | 'bronze'
   | 'silver'
@@ -155,12 +155,13 @@ export type MedalIcon =
   | 'lens'
   | 'dice'
   | 'stones'
-  | 'fiveRow';
+  | 'fiveRow'
+  | 'code';
 
 /** 1 普通、2 稀有、3 史詩、4 傳說：排行榜上越稀有的排越前面 */
 export type MedalTier = 1 | 2 | 3 | 4;
 
-export const TIER_NAME: Record<MedalTier, string> = { 1: '普通', 2: '稀有', 3: '史詩', 4: '傳說' };
+const TIER_NAME: Record<MedalTier, string> = { 1: '普通', 2: '稀有', 3: '史詩', 4: '傳說' };
 
 interface MedalDef {
   id: string;
@@ -170,6 +171,8 @@ interface MedalDef {
   shape: MedalShape;
   color: MedalColor;
   icon: MedalIcon;
+  /** 專屬獎牌：打不出來，由後端發給指定的人；沒有的人看不到這一格 */
+  exclusive?: true;
   /** s 是已經加上這一局之後的戰績，e 是這一局 */
   check(s: PlayerStats, e: HistoryEntry): boolean;
 }
@@ -276,13 +279,26 @@ const DEFS = [
     } },
   { id: 'bot_master', name: '人機大戰冠軍', desc: '打敗「困難」的電腦 10 次', tier: 4, shape: 'crown', color: 'silver', icon: 'chip',
     check: (s) => s.botHardWins >= 10 },
+
+  // ---- 專屬（發給誰寫在 server/src/core/exclusive.ts）----
+  { id: 'dev_partner', name: '開發者伴侶', desc: '送給開發者最重要的人，全站只有這一面', tier: 4, shape: 'heart', color: 'rose', icon: 'code',
+    exclusive: true, check: () => false },
 ] as const satisfies readonly MedalDef[];
 
 export type MedalId = (typeof DEFS)[number]['id'];
 export type Medal = Omit<MedalDef, 'id' | 'check'> & { id: MedalId };
 
-/** 全部獎牌（依稀有度排好） */
-export const MEDALS: Medal[] = DEFS.map(({ check: _check, ...m }) => m as Medal);
+const ALL_MEDALS: Medal[] = DEFS.map(({ check: _check, ...m }) => m as Medal);
+
+/** 獎牌頁要列出哪些（依稀有度排好）：專屬獎牌只有拿到的人看得到，放在最前面 */
+export function medalBook(earned: PlayerStats['medals'] = {}): Medal[] {
+  return [...ALL_MEDALS.filter((m) => m.exclusive && earned[m.id]), ...ALL_MEDALS.filter((m) => !m.exclusive)];
+}
+
+/** 名稱旁邊標的稀有度 */
+export function tierName(m: Medal): string {
+  return m.exclusive ? '專屬' : TIER_NAME[m.tier];
+}
 const MEDAL_BY_ID = new Map<string, (typeof DEFS)[number]>(DEFS.map((d) => [d.id, d]));
 
 export function medalById(id: string): Medal | undefined {

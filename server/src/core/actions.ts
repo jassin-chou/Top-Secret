@@ -53,6 +53,7 @@ import {
 } from '@planehunt/shared';
 import type { GameStore } from '../store/types.js';
 import { decodeAvatar } from './avatar.js';
+import { withExclusive } from './exclusive.js';
 import { MODE_TITLE } from './invite.js';
 import type { Authenticator, Identity } from '../auth/index.js';
 
@@ -506,7 +507,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
 
     case 'stats': {
       // 自己的戰績與獎牌（獎牌收藏、這局拿到哪些新獎牌）
-      const s = normalizeStats(await store.getStats(uid));
+      const s = withExclusive(uid, normalizeStats(await store.getStats(uid)));
       return { stats: publicStats(s) };
     }
 
@@ -528,11 +529,11 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
 
     case 'leaderboard': {
       const mine = await syncProfile();
-      const players = await store.listRankedPlayers();
+      const players = (await store.listRankedPlayers()).map((p) => ({ ...p, stats: withExclusive(p.uid, p.stats) }));
       const boards = Object.fromEntries(
         (['all', ...MODES] as const).map((scope) => [scope, rankPlayers(players, scope, uid)]),
       );
-      return { boards, me: publicStats(mine) };
+      return { boards, me: publicStats(withExclusive(uid, mine)) };
     }
 
     case 'showcase': {
@@ -540,9 +541,9 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
       if (!deps.me?.google) throw new GameError('BAD_REQUEST', '登入 Google 才能選擇展示的獎牌');
       const s = await store.updateStats(uid, (cur) => {
         const stats = normalizeStats(cur);
-        return { ...stats, showcase: normalizeShowcase(body.medals, stats) };
+        return { ...stats, showcase: normalizeShowcase(body.medals, withExclusive(uid, stats)) };
       });
-      return { stats: publicStats(s) };
+      return { stats: publicStats(withExclusive(uid, s)) };
     }
 
     case 'say': {

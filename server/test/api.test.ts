@@ -2,10 +2,11 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
-import { AVATAR_MAX_BYTES, AVATAR_SIZE, CLASSIC_SHAPE, HOUSE_ID, planeCells, sortMedals, type GameView, type Plane } from '@planehunt/shared';
+import { AVATAR_MAX_BYTES, AVATAR_SIZE, CLASSIC_SHAPE, emptyStats, HOUSE_ID, planeCells, sortMedals, type GameView, type Plane } from '@planehunt/shared';
 import { lanAddresses, startServer } from '../src/server.js';
 import { MemoryStore } from '../src/store/memory.js';
 import { LocalAuth } from '../src/auth/index.js';
+import { runAction } from '../src/core/actions.js';
 
 let server: Server;
 let base: string;
@@ -786,4 +787,32 @@ test('頭貼：排行榜和好友清單看得到；換掉、刪掉也跟著變�
   await ann('avatar', { image: null });
   assert.equal((await bob<Social>('social')).friends[0].avatar, null);
   assert.equal((await row(annUid))?.avatar, null);
+});
+
+test('專屬獎牌：只給名單上的帳號，名字一樣的別人拿不到；本人不用上線，排行榜就看得到', async () => {
+  const db = new MemoryStore();
+  const PARTNER = 'oxbZVRZueAOGAEwws6oKbG2PbMX2';
+  const TWIN = 'someone-with-the-same-name';
+  for (const id of [PARTNER, TWIN]) {
+    await db.updateStats(id, () => ({ ...emptyStats(), google: true, name: 'same.name', games: 5, wins: 3, medals: { first_win: { at: 1, game: 'G1' } } }));
+  }
+  const as = <T,>(uid: string, action: 'stats' | 'leaderboard' | 'showcase', body = {}) =>
+    runAction({ store: db, me: { uid, email: 'same.name@gmail.com', google: true } }, uid, action, body) as Promise<T>;
+  type Board = { boards: { all: Array<{ uid: string; medals: string[] }> }; me: { medals: object } };
+
+  // 別人看排行榜：只有名單上的那位有，而且排在最前面
+  const { boards, me } = await as<Board>(TWIN, 'leaderboard');
+  const medalsOf = (id: string) => boards.all.find((r) => r.uid === id)!.medals;
+  assert.deepEqual(medalsOf(PARTNER), ['dev_partner', 'first_win']);
+  assert.deepEqual(medalsOf(TWIN), ['first_win']);
+  assert.ok(!('dev_partner' in me.medals));
+
+  // 本人看得到、可以挑來展示；別人不能挑
+  assert.ok('dev_partner' in (await as<{ stats: { medals: object } }>(PARTNER, 'stats')).stats.medals);
+  await as(PARTNER, 'showcase', { medals: ['first_win', 'dev_partner'] });
+  await assert.rejects(as(TWIN, 'showcase', { medals: ['dev_partner'] }), { code: 'BAD_REQUEST' });
+  assert.deepEqual((await as<Board>(TWIN, 'leaderboard')).boards.all.find((r) => r.uid === PARTNER)!.medals, ['first_win', 'dev_partner']);
+
+  // 不寫進資料庫：從名單拿掉就收回
+  assert.deepEqual(Object.keys((await db.getStats(PARTNER))!.medals), ['first_win']);
 });

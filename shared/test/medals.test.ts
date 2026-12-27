@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MEDALS,
   applyResult,
   emptyStats,
+  medalBook,
   nameFromEmail,
   rankPlayers,
   sortMedals,
+  tierName,
   type HistoryEntry,
   type PlayerStats,
 } from '../src/index.js';
@@ -47,6 +48,7 @@ function play(list: HistoryEntry[], start: PlayerStats | null = null) {
 }
 
 test('there are at least 20 medals with unique ids and full designs', () => {
+  const MEDALS = medalBook({ dev_partner: { at: 1, game: '' } });
   assert.ok(MEDALS.length >= 20);
   assert.equal(new Set(MEDALS.map((m) => m.id)).size, MEDALS.length);
   for (const m of MEDALS) assert.ok(m.name && m.desc && m.shape && m.color && m.icon && m.tier);
@@ -198,4 +200,17 @@ test('medals for the new modes: 終極密碼 and 珠璣妙算', () => {
   assert.ok(five.earned.includes('pentathlon'));
   // 練習不算
   assert.ok(!play([entry({ mode: 'range', closeCall: true, vs: 'bot' })]).earned.includes('close_call'));
+});
+
+test('專屬獎牌：打不出來；沒有的人看不到那一格，總數也不算', () => {
+  const lots = play(Array.from({ length: 60 }, () => entry({ closeCall: true, firstShotHead: true, moves: 9, hits: 9, oppFound: 0 })));
+  assert.ok(!lots.earned.includes('dev_partner'));
+  const all = medalBook(lots.stats.medals);
+  assert.ok(!all.some((m) => m.exclusive));
+  const mine = medalBook({ ...lots.stats.medals, dev_partner: { at: 1, game: '' } });
+  assert.equal(mine.length, all.length + 1);
+  assert.equal(mine[0].id, 'dev_partner');
+  assert.equal(tierName(mine[0]), '專屬');
+  // 沒挑過展示獎牌的人，自動排在最前面
+  assert.equal(sortMedals(['bot_master', 'dev_partner', 'streak_10'])[0], 'dev_partner');
 });

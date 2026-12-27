@@ -3,7 +3,7 @@
  * 每一局只自動跳一次；關掉之後，色帶下方有「看結果」可以再打開。
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { medalById, opponentOf, othersOf, sortMedals, TIER_NAME, type GameDoc, type MedalId } from '@planehunt/shared';
+import { medalById, opponentOf, othersOf, sortMedals, tierName, type GameDoc, type MedalId } from '@planehunt/shared';
 import { useSessionState } from '../lib/util';
 import { useMainBackend, type MyStats } from '../lib/api';
 import { useTheme } from '../theme/theme';
@@ -112,7 +112,7 @@ function NewMedals({ ids }: { ids: MedalId[] }) {
               <Medal id={id} size={52} label={false} />
               <span className="new-medal-name">{m.name}</span>
               <span className="new-medal-desc">
-                {TIER_NAME[m.tier]}・{m.desc}
+                {tierName(m)}・{m.desc}
               </span>
             </li>
           );
