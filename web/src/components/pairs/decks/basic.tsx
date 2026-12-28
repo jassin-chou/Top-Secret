@@ -1,27 +1,5 @@
-/**
- * 對對碰牌面的圖案（48×48，全部自己畫的）。順序跟 shared/src/pairs.ts 的 PAIRS_FACES 一樣。
- *
- * 每個圖案只用三個顏色：a 主色、b 第二色、c 第三色（加上眼睛、籽的深色 k 和白色）。
- * 「單色」就是把這三個顏色換成同一個顏色的深淺，所以圖案不用畫兩份。
- */
-import type { ReactNode } from 'react';
-
-export interface PairIcon {
-  c: [a: string, b?: string, c?: string];
-  art: ReactNode;
-}
-
-const A = 'var(--a)';
-const B = 'var(--b)';
-const C = 'var(--c)';
-const K = 'var(--k)';
-const W = '#ffffff';
-
-const dots = (list: Array<[number, number]>, r: number, fill: string) =>
-  list.map(([x, y]) => <circle key={`${x},${y}`} cx={x} cy={y} r={r} fill={fill} />);
-const line = (d: string, stroke: string, w = 2.4) => <path d={d} fill="none" stroke={stroke} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
-const shine = (d: string) => <path d={d} fill="none" stroke={W} strokeWidth={2.6} strokeLinecap="round" opacity={0.55} />;
-const eyes = (x: number, y: number, r = 2) => dots([[24 - x, y], [24 + x, y]], r, K);
+/** 對對碰的圖案：蔬果、動物、形狀。順序跟 shared/src/pairsDecks.ts 一樣 */
+import { A, B, C, K, W, dots, eyes, line, shine, type PairIcon } from './kit';
 
 const PEAR = 'M24 9c5 0 7 4 7 8 0 5 8 8 8 17 0 6-6 9-15 9S9 40 9 34c0-9 8-12 8-17 0-4 2-8 7-8z';
 
@@ -522,12 +500,4 @@ export const SHAPE: PairIcon[] = [
       </>
     ),
   },
-];
-
-/** 撲克牌花色：紅心、方塊、黑桃、梅花 */
-export const SUIT_PATHS = [
-  'M24 42C10 32 5 26 5 18 5 7 18 5 24 14 30 5 43 7 43 18c0 8-5 14-19 24z',
-  'M24 4 40 24 24 44 8 24z',
-  'M24 4c13 11 19 17 19 25 0 9-11 12-16 5 .5 5 2 7.500 5 10H16c3-2.500 4.500-5 5-10-5 7-16 4-16-5C5 21 11 15 24 4z',
-  'M24 4a9.500 9.500 0 0 1 8 14.600A9.500 9.500 0 1 1 27.500 34c.5 4.500 2 7.500 5 10h-17c3-2.500 4.500-5.500 5-10A9.500 9.500 0 1 1 16 18.600 9.500 9.500 0 0 1 24 4z',
 ];

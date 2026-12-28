@@ -151,8 +151,17 @@ export interface DavinciSettings {
   joker: boolean;
 }
 
-/** 對對碰的牌面 */
-export type PairsFace = 'fruit' | 'animal' | 'shape' | 'poker' | 'number';
+/** 對對碰的牌庫（內容在 pairsDecks.ts） */
+export type PairsFace =
+  // 圖案
+  | 'fruit' | 'animal' | 'shape' | 'sea' | 'ride' | 'snack' | 'sweet' | 'space' | 'newyear' | 'xmas' | 'sport' | 'music' | 'garden' | 'magic' | 'mix'
+  // 牌和符號
+  | 'poker' | 'number' | 'mahjong' | 'domino' | 'xiangqi' | 'flag' | 'zhuyin' | 'pattern' | 'kaleido'
+  // 題庫：兩張不一樣，但是一對
+  | 'idiom' | 'poem' | 'saying' | 'opposite' | 'english' | 'capital' | 'landmark' | 'local' | 'festival' | 'times' | 'hundred' | 'clock' | 'stroop' | 'element' | 'abc' | 'kana';
+
+/** 圖案怎樣算一對：一樣的圖、圖配影子、圖配中文、圖配英文 */
+export type PairsMatch = 'same' | 'shadow' | 'name' | 'en';
 
 /**
  * 對對碰：2～6 人。輪流翻兩張牌，一樣就收下再翻一次，收到最多對的人贏。
@@ -160,6 +169,8 @@ export type PairsFace = 'fruit' | 'animal' | 'shape' | 'poker' | 'number';
 export interface PairsSettings {
   mode: 'pairs';
   face: PairsFace;
+  /** 怎樣算一對；2.6.0 以前的紀錄沒有這一欄，都是一樣的圖 */
+  match?: PairsMatch;
   /** 桌上總共幾張 */
   cards: number;
   /** 牌面全部同一個顏色（比較難記） */

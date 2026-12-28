@@ -77,19 +77,22 @@ export function PairsFlipping() {
   return <Flip key={key} onRestart={restart} />;
 }
 
-type Kind = 'fruit' | 'poker' | 'number';
-const ROWS: Record<Kind, { cards: number[]; ok: string; bad: string }> = {
-  fruit: { cards: [0, 8, 1, 4], ok: '圖案一樣，就是一對', bad: '圖案不一樣' },
+type Kind = 'fruit' | 'shadow' | 'poker' | 'idiom';
+const ROWS: Record<Kind, { look: PairLook; cards: number[]; ok: string; bad: string }> = {
+  fruit: { look: FRUIT_LOOK, cards: [0, 8, 1, 4], ok: '圖案一樣，就是一對', bad: '圖案不一樣' },
+  // 蘋果和鳳梨，影子和圖案各一張
+  shadow: { look: { ...FRUIT_LOOK, match: 'shadow' }, cards: [0, 19, 1, 18], ok: '圖案和影子是同一個，就是一對', bad: '不是同一個的影子' },
   // 紅心 7、黑桃 7、方塊 7、紅心 8
-  poker: { cards: [12, 38, 13, 14], ok: '同數字、同顏色，就是一對', bad: '要同數字，而且同樣是紅色或黑色' },
-  number: { cards: [10, 16, 11, 17], ok: '數字一樣，就是一對', bad: '數字不一樣' },
+  poker: { look: { ...FRUIT_LOOK, face: 'poker' }, cards: [12, 38, 13, 14], ok: '同數字、同顏色，就是一對', bad: '要同數字，而且同樣是紅色或黑色' },
+  // 畫蛇、守株、添足、待兔
+  idiom: { look: { ...FRUIT_LOOK, face: 'idiom' }, cards: [0, 2, 1, 3], ok: '湊成一句，就是一對', bad: '湊不起來' },
 };
 
 /** 點兩張，看算不算一對 */
 export function PairsMatch() {
   const [kind, setKind] = useState<Kind>('fruit');
   const [pick, setPick] = useState<number[]>([]);
-  const { cards, ok, bad } = ROWS[kind];
+  const { look, cards, ok, bad } = ROWS[kind];
   const pair = pick.length === 2 ? pairKind(cards[pick[0]]) === pairKind(cards[pick[1]]) : null;
   return (
     <>
@@ -97,8 +100,9 @@ export function PairsMatch() {
         label="牌面"
         options={[
           ['fruit', '圖案'],
+          ['shadow', '影子'],
           ['poker', '撲克牌'],
-          ['number', '數字'],
+          ['idiom', '題庫'],
         ]}
         value={kind}
         onChange={(k) => {
@@ -116,7 +120,7 @@ export function PairsMatch() {
             aria-label={`第 ${i + 1} 張牌`}
             onClick={() => setPick(pick.length === 2 ? [i] : pick.includes(i) ? [] : [...pick, i])}
           >
-            <MiniPair v={v} look={{ face: kind, mono: false, back: 'teal' }} />
+            <MiniPair v={v} look={look} />
           </button>
         ))}
       </div>

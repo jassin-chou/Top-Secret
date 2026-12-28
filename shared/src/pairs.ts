@@ -1,41 +1,23 @@
 /**
  * 對對碰的規則。
  *
- * 牌全部蓋在桌上，每種兩張。輪到的人翻兩張：一樣就收下、再翻一次；不一樣就蓋回去、換人。
+ * 牌全部蓋在桌上，每種兩張。輪到的人翻兩張：是一對就收下、再翻一次；不是就蓋回去、換人。
+ * 一對可以是兩張一樣的，也可以是「畫蛇」配「添足」這種一問一答（牌庫都在 pairsDecks.ts）。
  * 桌上的牌收完時，收到最多對的人贏；一樣多就看誰先收到那麼多。
  *
  * 一張牌的編號 = 第幾種 × 2 + 第幾張（0 或 1）。蓋著的牌只放在私密文件 HOUSE_ID 那份。
  */
 import { GameError } from './errors.js';
+import { PAIRS_FACES, PAIRS_FACE_LIST, PAIRS_MATCHES } from './pairsDecks.js';
 import { clone, emptyPrivate, endGame, nextPlayer, requirePlayer, shuffle, touch, type Rng } from './record.js';
 import { HOUSE_ID } from './types.js';
-import type { GameDoc, GameRecord, PairsFace, PairsSettings, PairsState } from './types.js';
+import type { GameDoc, GameRecord, PairsFace, PairsMatch, PairsSettings, PairsState } from './types.js';
 
 export const PAIRS_PLAYERS = { min: 2, max: 6 } as const;
-export const DEFAULT_PAIRS: PairsSettings = { mode: 'pairs', face: 'fruit', cards: 20, mono: false, back: 'teal' };
+export const DEFAULT_PAIRS: PairsSettings = { mode: 'pairs', face: 'fruit', match: 'same', cards: 20, mono: false, back: 'teal' };
 export const PAIRS_CARDS = [12, 16, 20, 24, 30, 36, 52] as const;
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
-const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-
-/** 牌面：叫什麼、有哪幾種。撲克牌的一對是同數字、同顏色（紅心配方塊、黑桃配梅花） */
-export const PAIRS_FACES: Record<PairsFace, { name: string; kinds: string[] }> = {
-  fruit: {
-    name: '蔬果',
-    kinds: ['蘋果', '香蕉', '櫻桃', '葡萄', '草莓', '西瓜', '柳橙', '梨子', '檸檬', '鳳梨', '水蜜桃', '奇異果', '藍莓', '紅蘿蔔', '玉米', '蘑菇', '茄子', '酪梨'],
-  },
-  animal: {
-    name: '動物',
-    kinds: ['兔子', '貓咪', '小熊', '小狗', '小豬', '小雞', '青蛙', '無尾熊', '熊貓', '狐狸', '獅子', '猴子', '老鼠', '大象', '企鵝', '貓頭鷹', '乳牛', '老虎'],
-  },
-  shape: {
-    name: '形狀',
-    kinds: ['圓形', '正方形', '三角形', '星星', '愛心', '菱形', '月亮', '十字', '六角形', '水滴', '花朵', '閃電', '雲朵', '圓環', '箭頭', '葉子', '太陽', '雨傘'],
-  },
-  poker: { name: '撲克牌', kinds: range(26).map((k) => `${k < 13 ? '紅色' : '黑色'} ${RANKS[k % 13]}`) },
-  number: { name: '數字', kinds: range(26).map((k) => String(k + 1)) },
-};
-export const PAIRS_FACE_LIST = Object.keys(PAIRS_FACES) as PairsFace[];
 
 /** 牌背的顏色；「單色」的牌面也用這個顏色畫 */
 export const PAIRS_BACKS = [
@@ -51,25 +33,46 @@ export const PAIRS_BACKS = [
 
 export const pairsBack = (key: string) => PAIRS_BACKS.find((b) => b.key === key) ?? PAIRS_BACKS[0];
 
-/** 這種牌面最多能放幾張 */
-export const maxPairsCards = (face: PairsFace) => PAIRS_FACES[face].kinds.length * 2;
+/** 這種牌庫、這種配法可以用哪幾種 */
+export function pairsKinds(face: PairsFace, match: PairsMatch = 'same'): number[] {
+  const { kinds, noShadow = [] } = PAIRS_FACES[face];
+  return range(kinds.length).filter((k) => match !== 'shadow' || !noShadow.includes(k));
+}
+
+/** 這種牌庫、這種配法最多能放幾張 */
+export function maxPairsCards(face: PairsFace, match: PairsMatch = 'same'): number {
+  const most = pairsKinds(face, match).length * 2;
+  return PAIRS_CARDS.findLast((n) => n <= most) ?? PAIRS_CARDS[0];
+}
+
+/** 這種牌庫有哪些配法；只有一種的不用選 */
+export const pairsMatches = (face: PairsFace): PairsMatch[] => PAIRS_FACES[face].matches ?? ['same'];
 
 export function normalizePairsSettings(s: Record<string, unknown>): PairsSettings {
   const face = (s.face ?? DEFAULT_PAIRS.face) as PairsFace;
   if (!PAIRS_FACE_LIST.includes(face)) throw new GameError('BAD_REQUEST', '沒有這種牌面');
+  const deck = PAIRS_FACES[face];
+  const match = (s.match ?? 'same') as PairsMatch;
+  if (!pairsMatches(face).includes(match)) throw new GameError('BAD_REQUEST', '這種牌面不能這樣配對');
   const cards = (s.cards ?? DEFAULT_PAIRS.cards) as number;
   if (!(PAIRS_CARDS as readonly number[]).includes(cards)) throw new GameError('BAD_REQUEST', '對對碰的張數不正確');
-  if (cards > maxPairsCards(face)) throw new GameError('BAD_REQUEST', `「${PAIRS_FACES[face].name}」最多 ${maxPairsCards(face)} 張`);
+  const most = maxPairsCards(face, match);
+  if (cards > most) throw new GameError('BAD_REQUEST', `「${deck.name}」最多 ${most} 張`);
   const mono = s.mono ?? DEFAULT_PAIRS.mono;
   if (typeof mono !== 'boolean') throw new GameError('BAD_REQUEST', '牌面顏色的設定不正確');
   const back = s.back ?? DEFAULT_PAIRS.back;
   if (!PAIRS_BACKS.some((b) => b.key === back)) throw new GameError('BAD_REQUEST', '沒有這種牌背顏色');
-  // 撲克牌固定是紅色和黑色
-  return { mode: 'pairs', face, cards, mono: face === 'poker' ? false : mono, back: back as string };
+  return { mode: 'pairs', face, match, cards, mono: deck.color ? false : mono, back: back as string };
+}
+
+/** 牌庫、張數、配法，寫成一行 */
+export function pairsSummary({ face, match = 'same', cards, mono }: PairsSettings): string {
+  return `${PAIRS_FACES[face].name} ${cards} 張${match === 'same' ? '' : `，${PAIRS_MATCHES[match]}`}${mono ? '，單色' : ''}`;
 }
 
 export const pairKind = (card: number) => Math.floor(card / 2);
 
+const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const SUITS = [
   ['紅心', '方塊'],
   ['黑桃', '梅花'],
@@ -81,16 +84,60 @@ export function pokerCard(card: number): { rank: string; suit: 0 | 1 | 2 | 3 } {
   return { rank: RANKS[kind % 13], suit: (black * 2 + (card % 2)) as 0 | 1 | 2 | 3 };
 }
 
-/** 這張牌叫什麼 */
-export function pairsCardName(face: PairsFace, card: number): string {
-  if (face !== 'poker') return PAIRS_FACES[face].kinds[pairKind(card)] ?? '';
-  const { rank, suit } = pokerCard(card);
-  return `${SUITS[suit >> 1][suit & 1]} ${rank}`;
+/** 牌庫和配法：決定一張牌長什麼樣子 */
+export type PairsLook = Pick<PairsSettings, 'face' | 'match'>;
+
+/** 同一對的兩張長得一樣嗎；不一樣的話，單數編號的是「答案」那一張 */
+export const isTwin = ({ face, match = 'same' }: PairsLook) => match === 'same' && !PAIRS_FACES[face].answers;
+
+/** 牌上寫什麼字（「|」是可以換行的地方）；畫圖的牌是 null */
+export function pairsCardText({ face, match = 'same' }: PairsLook, card: number): string | null {
+  const deck = PAIRS_FACES[face];
+  const kind = pairKind(card);
+  if (card % 2) {
+    if (deck.answers) return deck.answers[kind] ?? '';
+    if (match === 'name') return deck.kinds[kind] ?? '';
+    if (match === 'en') return deck.en?.[kind] ?? '';
+  }
+  return deck.text ? (deck.kinds[kind] ?? '') : null;
+}
+
+/** 怎樣算一對，一句話 */
+export function pairsRule(look: PairsLook): string {
+  const { rule, hidden } = PAIRS_FACES[look.face];
+  if (rule) return rule;
+  if (look.match === 'shadow') return '圖案配它的影子';
+  if (look.match === 'name') return hidden ? '國旗配國名' : '圖案配它的名字';
+  if (look.match === 'en') return hidden ? '國旗配英文國名' : '圖案配它的英文';
+  return '兩張一樣的';
+}
+
+const plain = (s: string) => s.replaceAll('|', '');
+
+/** 這張牌叫什麼。需要猜的圖（影子、國旗、時鐘）不會講出答案 */
+export function pairsCardName(look: PairsLook, card: number): string {
+  if (look.face === 'poker') {
+    const { rank, suit } = pokerCard(card);
+    return `${SUITS[suit >> 1][suit & 1]} ${rank}`;
+  }
+  const text = pairsCardText(look, card);
+  if (text !== null) return plain(text);
+  const deck = PAIRS_FACES[look.face];
+  if (look.match === 'shadow' && card % 2) return '一個影子';
+  if (deck.hidden && !isTwin(look)) return deck.hidden;
+  return deck.kinds[pairKind(card)] ?? '';
+}
+
+/** 收下的一對是什麼，例如「畫蛇添足」「日本：東京」 */
+export function pairsPairName(look: PairsLook, kind: number): string {
+  const { kinds, answers, en, join = '：', text } = PAIRS_FACES[look.face];
+  if (answers) return plain(text ? `${kinds[kind]}${join}${answers[kind]}` : answers[kind]);
+  return look.match === 'en' && en ? `${kinds[kind]}：${plain(en[kind])}` : (kinds[kind] ?? '');
 }
 
 /** 洗牌：數字從 1 開始連號，其他的每局隨機挑幾種 */
-export function dealPairs({ face, cards }: PairsSettings, rng: Rng): number[] {
-  const all = range(PAIRS_FACES[face].kinds.length);
+export function dealPairs({ face, match, cards }: PairsSettings, rng: Rng): number[] {
+  const all = pairsKinds(face, match);
   const kinds = face === 'number' ? all.slice(0, cards / 2) : shuffle(all, rng).slice(0, cards / 2);
   return shuffle(
     kinds.flatMap((k) => [k * 2, k * 2 + 1]),

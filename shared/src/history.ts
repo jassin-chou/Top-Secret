@@ -10,7 +10,8 @@ import { ALL_MODES } from './modes.js';
 import { isBot } from './record.js';
 import { TABLE, TRIO_PLAYERS } from './trio.js';
 import { DASH, DAVINCI_PLAYERS } from './davinci.js';
-import { PAIRS_FACES, PAIRS_PLAYERS, bestPairsRun, maxPairsCards } from './pairs.js';
+import { PAIRS_PLAYERS, bestPairsRun, pairsSummary } from './pairs.js';
+import { PAIRS_FACES } from './pairsDecks.js';
 import { CELLS, checkerColorOf, hopCount, pegColor, seatsFor } from './checkers.js';
 import { isBoardSettings, pieceCount, validatePlacement } from './plane.js';
 import { codeLength, codeSymbols, isCodeSettings } from './code.js';
@@ -169,7 +170,7 @@ export function settingsSummary(s: Settings): string {
   if (s.mode === 'checkers') return `${s.players} 人、每人 ${s.pieces} 顆${s.superJump ? '，超級跳' : ''}${s.assist ? '' : '，自己跳'}`;
   if (s.mode === 'trio') return s.rule === 'simple' ? '簡單規則' : '進階規則';
   if (s.mode === 'davinci') return s.joker ? '有「－」牌' : '經典';
-  if (s.mode === 'pairs') return `${PAIRS_FACES[s.face].name} ${s.cards} 張${s.mono ? '，單色' : ''}`;
+  if (s.mode === 'pairs') return pairsSummary(s);
   if (s.mode === 'gomoku') return `${s.size} 路，${s.rule === 'exact' ? '標準規則（長連不算）' : '自由規則'}`;
   if (s.mode === 'range') return `1～${s.max}`;
   if (s.mode === 'color') return `${s.pegs} 顆珠子、${s.colors} 種顏色${s.repeat ? '，顏色可重複' : ''}`;
@@ -655,7 +656,7 @@ function normalizeTrio(raw: unknown): TrioDetail | null {
 function normalizePairs(raw: unknown, { face, cards: size }: PairsSettings): PairsDetail | null {
   const o = (raw ?? {}) as Record<string, unknown>;
   const players = normalizePlayers(o.players, PAIRS_PLAYERS.max, () => ({}));
-  if (!players || !isInts(o.cards, 0, maxPairsCards(face) - 1, size) || new Set(o.cards).size !== size) return null;
+  if (!players || !isInts(o.cards, 0, PAIRS_FACES[face].kinds.length * 2 - 1, size) || new Set(o.cards).size !== size) return null;
   if (!Array.isArray(o.turns) || o.turns.length > 2000) return null;
   const turns: PairsDetail['turns'] = [];
   for (const x of o.turns as Array<Record<string, unknown>>) {

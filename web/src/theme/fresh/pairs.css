@@ -16,6 +16,10 @@
     background: #f3f7f8;
   }
 
+  .pr-front.is-answer {
+    background: color-mix(in srgb, var(--bk) 17%, #ffffff);
+  }
+
   .pr-back {
     border: 0;
     outline: 0;
@@ -124,10 +128,39 @@
     border-color: var(--green);
   }
 
-  .pr-faces .chip-option {
+  .pr-now-deck,
+  .pr-deck {
+    border: 0;
+    background: var(--soft);
+    color: var(--navy);
+    font-weight: 700;
+  }
+
+  .pr-now-deck {
+    border-radius: 22px;
+  }
+
+  .pr-deck {
+    border-radius: 18px;
+    transition: background-color 0.15s;
+  }
+
+  .pr-deck.is-on {
+    background: var(--fill);
+    color: #ffffff;
+  }
+
+  .pr-matches .chip-option {
     display: grid;
     padding: 10px 12px 7px;
     border-radius: 18px;
+  }
+
+  .pr-answer-pair {
+    border: 0;
+    background: var(--well);
+    color: var(--navy);
+    font-weight: 700;
   }
 
   @media (max-width: 640px) {
@@ -139,8 +172,13 @@
       min-height: 53px;
     }
 
-    .pr-faces .chip-option {
-      padding: 9px 4px 6px;
+    .pr-matches .chip-option {
+      padding: 9px 2px 6px;
+    }
+
+    .modal--decks .pr-groups label {
+      padding-inline: 4px;
+      white-space: nowrap;
     }
 
     .pr-seat {
