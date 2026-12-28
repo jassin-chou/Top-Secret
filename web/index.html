@@ -20,6 +20,79 @@
     <meta property="og:url" content="__SITE_URL__/" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <script>
+      // 樣式檔或程式檔沒抓到時（例如剛好碰上部署），排版會整個跑掉，而且瀏覽器可能會記住那次失敗。
+      // 這裡略過瀏覽器的紀錄重抓一次，再重新整理。要寫在這裡，才會比其他檔案都早執行。
+      (function () {
+        var KEY = 'planehunt.refetch';
+        var MAX = 4; // 連續試幾次就放棄，避免一直重新整理
+        var root = document.documentElement;
+        var seen = {};
+        var pending = 0;
+        var tries = MAX; // 不能存的話就不自動重新整理
+        try {
+          tries = Number(sessionStorage.getItem(KEY)) || 0;
+        } catch (e) {}
+
+        function giveUp() {
+          root.style.visibility = '';
+        }
+        function reload() {
+          try {
+            sessionStorage.setItem(KEY, String(tries + 1));
+          } catch (e) {
+            return giveUp();
+          }
+          location.reload();
+        }
+        function refetch(url, left) {
+          fetch(url, { cache: 'reload' }).then(
+            function (res) {
+              // 真的沒有這個檔案：等一下再整頁重來，拿最新的檔案清單
+              setTimeout(function () {
+                if (--pending === 0) reload();
+              }, res.ok ? 0 : (tries + 1) * 1000);
+            },
+            function () {
+              // 沒有網路：先別重新整理，等等再試
+              if (left > 0) setTimeout(refetch, 2000, url, left - 1);
+              else giveUp();
+            },
+          );
+        }
+        function fix(url) {
+          if (tries >= MAX || seen[url]) return;
+          seen[url] = true;
+          pending++;
+          if (document.readyState !== 'complete') root.style.visibility = 'hidden'; // 還沒開好：別露出跑掉的排版
+          refetch(url, 5);
+        }
+
+        addEventListener(
+          'error',
+          function (e) {
+            var url = e.target && (e.target.href || e.target.src);
+            if (typeof url === 'string' && /\/assets\/[^/]+\.(css|js)$/.test(url)) fix(url);
+          },
+          true,
+        );
+        // 用到才下載的檔案（外觀、怎麼玩）沒抓到
+        addEventListener('vite:preloadError', function (e) {
+          var url = /https?:\S+\.(css|js)/.exec(String(e.payload && e.payload.message));
+          if (url) fix(url[0]);
+        });
+        // 順利開起來了：下次出問題時重新計算次數
+        addEventListener('load', function () {
+          setTimeout(function () {
+            if (pending) return;
+            tries = 0;
+            try {
+              sessionStorage.removeItem(KEY);
+            } catch (e) {}
+          }, 5000);
+        });
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

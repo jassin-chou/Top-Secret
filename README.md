@@ -198,7 +198,7 @@ plane-hunt/
 ├─ scripts/build-vercel.mjs  產生 Vercel 部署檔（.vercel/output）
 ├─ vercel.json             Vercel 專案設定（安裝與建置指令）
 ├─ DEPLOY.md               一步一步部署上線
-├─ e2e/                    瀏覽器端對端測試（選用）：play.mjs 測經典版、fresh.mjs 測新版與換外觀、party.mjs 測三重奏、達文西密碼與對對碰、phone.mjs 測手機與「怎麼玩」圖解
+├─ e2e/                    瀏覽器端對端測試（選用）：play.mjs 測經典版、fresh.mjs 測新版與換外觀、party.mjs 測三重奏、達文西密碼與對對碰、phone.mjs 測手機與「怎麼玩」圖解、assets.mjs 測檔案漏抓時會自己補救（先 npm run build，不用 dev server）
 ├─ firestore.rules         Firestore 安全規則（部署時貼到 Firebase 主控台）
 └─ firebase.json           模擬器設定
 ```
