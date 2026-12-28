@@ -175,8 +175,6 @@ await writeFile(
     {
       version: 3,
       routes: [
-        // Vite 產生的檔名帶雜湊，可以放心長期快取
-        { src: '^/assets/(.*)$', headers: { 'cache-control': 'public, max-age=31536000, immutable' }, continue: true },
         // 頭貼圖檔 /api/avatar/<代號>（要放在下面那條的前面）
         { src: '^/api/avatar/([\\w.-]+)$', dest: '/api?action=avatar&id=$1' },
         // /api/create → api.func，動作名稱放在 ?action=
@@ -184,6 +182,10 @@ await writeFile(
         // 邀請連結 /i/<房號>：伺服器產生帶預覽卡片（og:title 等）的頁面，再轉進房間
         { src: '^/i/([A-Za-z0-9-]{1,20})/?$', dest: '/api?action=invite&code=$1' },
         { handle: 'filesystem' },
+        // Vite 產生的檔名帶雜湊，可以放心長期快取。
+        // 一定要放在 hit（有找到檔案）後面：不然「找不到檔案」也會被瀏覽器記住一年，那個人的排版就一直是壞的
+        { handle: 'hit' },
+        { src: '^/assets/(.*)$', headers: { 'cache-control': 'public, max-age=31536000, immutable' }, continue: true, important: true },
       ],
     },
     null,

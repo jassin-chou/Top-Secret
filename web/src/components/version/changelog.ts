@@ -16,6 +16,11 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.5.1',
+    date: '2026-12-28',
+    notes: ['修正：剛更新時打開網站，排版可能會整個跑掉，重新整理也沒用'],
+  },
+  {
     version: '2.5.0',
     date: '2026-12-28',
     notes: ['新遊戲：對對碰（2～6 人），比誰的記性好', '牌面有蔬果、動物、形狀、撲克牌、數字，張數和顏色也能自己選', '新增 2 面獎牌'],
