@@ -86,7 +86,7 @@ function PlaneRange({ onRestart, odds = false }: { onRestart(): void; odds?: boo
     : last.r === 'head'
       ? ['good', `找到機頭！這架解決了，用了 ${shots.length} 砲`]
       : odds && shots.length === 1
-        ? ['info', '打中機身了。顏色越深，越可能是機頭']
+        ? ['info', '打中機身了。數字（%）越大，越可能是機頭']
         : last.r === 'body'
           ? ['info', '打中機身！機頭就在附近']
           : ['info', odds ? '沒打中，可能的範圍又縮小了' : '沒打中，換一格'];
