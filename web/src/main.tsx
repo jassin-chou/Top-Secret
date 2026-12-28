@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import './styles.css';
 import './styles/party.css';
+import './styles/howto.css';
+import './styles/phone.css';
 import { guardDomAgainstExtensions } from './lib/domGuard';
 import { ThemeProvider, applyTheme, savedTheme } from './theme/theme';
 

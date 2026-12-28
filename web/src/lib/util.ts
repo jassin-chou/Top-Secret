@@ -68,10 +68,21 @@ export function parseRoute(hash: string): Route {
   return { page: 'start' };
 }
 
+/** 走過的頁面：回到上一頁時保留原本的捲動位置，到新的頁面就從最上面開始 */
+const trail: string[] = [];
+
 export function useRoute(): [Route, (path: string) => void] {
   const [route, setRoute] = useState(() => parseRoute(location.hash));
   useEffect(() => {
-    const onChange = () => setRoute(parseRoute(location.hash));
+    if (!trail.length) trail.push(location.hash);
+    const onChange = () => {
+      if (trail.at(-2) === location.hash) trail.pop();
+      else {
+        trail.push(location.hash);
+        window.scrollTo(0, 0);
+      }
+      setRoute(parseRoute(location.hash));
+    };
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
   }, []);

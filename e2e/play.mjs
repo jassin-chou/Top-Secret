@@ -1,7 +1,7 @@
 // 端對端實測（經典版介面）：開兩個獨立瀏覽器身分，從開房間一路打到分出勝負，並截圖。
 // 用法：先 npm run dev，再另開終端機執行 npm run e2e
 // 需要 Playwright：npm i -D playwright && npx playwright install chromium
-import { BASE, cellPoint, clickCell, myPlanes, openBrowser, setNick, shot, shotAll, step, tapCell, watchErrors } from './helpers.mjs';
+import { BASE, cellPoint, clickCell, myPlanes, openBrowser, readLessons, setNick, shot, shotAll, step, tapCell, watchErrors } from './helpers.mjs';
 
 const browser = await openBrowser('classic');
 const ctxA = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -59,8 +59,7 @@ try {
   await A.getByRole('button', { name: '飛機版怎麼玩' }).click();
   await A.getByRole('heading', { name: '飛機版怎麼玩' }).waitFor();
   await shot(A, '01c-howto');
-  await A.getByRole('button', { name: '知道了' }).click();
-  await A.getByRole('heading', { name: '飛機版怎麼玩' }).waitFor({ state: 'hidden' });
+  await readLessons(A);
   await shot(A, '01d-mode');
   await A.locator('.mode-big', { hasText: '飛機版' }).click();
   await A.getByRole('heading', { name: '飛機版設定' }).waitFor();
@@ -187,9 +186,9 @@ try {
   step('B 在手機上：點兩下放一架；隨機補不下時會整盤重擺');
   await tapCell(B, 0, 3, 2);
   await tapCell(B, 0, 3, 2); // 放在正中間，剩下的空間擺不下第二架
-  await B.getByText('已擺 1 / 2 架').waitFor();
+  await B.getByRole('button', { name: '還差 1 架' }).waitFor(); // 手機把張數寫在送出的按鈕上
   await B.getByRole('button', { name: '隨機擺放' }).click();
-  await B.getByText('已擺 2 / 2 架').waitFor();
+  await B.getByRole('button', { name: /擺好了/ }).waitFor();
   await B.locator('.toast', { hasText: '整盤重新擺放' }).waitFor();
   await B.getByText('阿明已經擺好了').waitFor();
   await shot(B, '06-placing-mobile');
@@ -381,13 +380,13 @@ try {
   await P.getByRole('button', { name: '改成直的' }).click();
   await tapCell(P, 0, 0, 0);
   await tapCell(P, 0, 0, 0);
-  await P.getByText('已擺 1 / 3 艘').waitFor();
+  await P.getByRole('button', { name: '還差 2 艘' }).waitFor();
   // 第二艘緊貼著第一艘會被擋下
   await tapCell(P, 0, 1, 0);
   await tapCell(P, 0, 1, 0);
   await P.locator('.toast', { hasText: '完全分開' }).waitFor();
   await P.getByRole('button', { name: '隨機擺放' }).click();
-  await P.getByText('已擺 3 / 3 艘').waitFor();
+  await P.getByRole('button', { name: /擺好了/ }).waitFor();
   await shot(P, '13-ship-placing');
   await P.getByRole('button', { name: '擺好了，準備開戰' }).click();
   await P.locator('.battle').waitFor();
@@ -461,7 +460,7 @@ try {
   await Q.getByRole('heading', { name: '幾A幾B怎麼玩' }).waitFor();
   await Q.waitForTimeout(300);
   await shot(Q, '16-ab-howto');
-  await Q.getByRole('button', { name: '知道了' }).click();
+  await readLessons(Q);
   await Q.locator('.mode-big', { hasText: '幾A幾B' }).click();
   await Q.getByRole('heading', { name: '幾A幾B設定' }).waitFor();
   await Q.getByRole('radio', { name: '3 位' }).check();
@@ -750,10 +749,9 @@ try {
   await shot(R1, '25-modes');
   await R1.getByRole('button', { name: '終極密碼怎麼玩' }).click();
   await R1.getByRole('heading', { name: '終極密碼怎麼玩' }).waitFor();
-  await R1.locator('.range-example').waitFor();
   await R1.waitForTimeout(300);
   await shot(R1, '25b-range-howto');
-  await R1.getByRole('button', { name: '知道了' }).click();
+  await readLessons(R1);
 
   step('終極密碼設定 1～30 → 開房間；LINE 預覽卡片寫「終極密碼」');
   await R1.locator('.mode-big', { hasText: '終極密碼' }).click();
@@ -913,8 +911,7 @@ try {
   await K1.getByRole('button', { name: /開新房間/ }).click();
   await K1.getByRole('button', { name: '跳棋怎麼玩' }).click();
   await K1.getByRole('heading', { name: '跳棋怎麼玩' }).waitFor();
-  await K1.locator('.ck-example .ck-trail').waitFor({ state: 'attached' });
-  await K1.getByRole('button', { name: '知道了' }).click();
+  await readLessons(K1);
   await K1.locator('.mode-big', { hasText: '跳棋' }).click();
   await K1.getByRole('heading', { name: '跳棋設定' }).waitFor();
   await K1.getByRole('radio', { name: /3 人/ }).check();
@@ -1223,7 +1220,7 @@ try {
   await F2.context().close();
 
   // ---------- 五子棋：桌機 × 手機 ----------
-  step('五子棋：「五子棋怎麼玩」有示意圖；開房間，LINE 預覽有自己的圖');
+  step('五子棋：看完「五子棋怎麼玩」；開房間，LINE 預覽有自己的圖');
   const gmPage = async (mobile, label) => {
     const ctx = await browser.newContext(
       mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 900 } },
@@ -1238,8 +1235,7 @@ try {
   await W1.getByRole('button', { name: /開新房間/ }).click();
   await W1.getByRole('button', { name: '五子棋怎麼玩' }).click();
   await W1.getByRole('heading', { name: '五子棋怎麼玩' }).waitFor();
-  await W1.locator('.gm-example .gm-win').waitFor({ state: 'attached' });
-  await W1.getByRole('button', { name: '知道了' }).click();
+  await readLessons(W1);
   await W1.locator('.mode-big', { hasText: '五子棋' }).click();
   await W1.getByRole('heading', { name: '五子棋設定' }).waitFor();
   await W1.getByRole('radio', { name: /15 路/ }).check();

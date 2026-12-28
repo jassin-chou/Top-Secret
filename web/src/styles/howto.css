@@ -1,0 +1,824 @@
+/* ==========================================================================
+   「怎麼玩」圖解教學（兩種外觀共用；新版的差異在 theme/fresh/howto.css）
+   視窗高度固定：標題在上、「上一步／下一步」在下，換步驟時按鈕不會跑位置
+   ========================================================================== */
+
+.modal--lessons {
+  overflow: hidden;
+  width: min(540px, calc(100vw - 24px));
+}
+
+.howto {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: 10px;
+  height: min(690px, calc(100dvh - 32px));
+  box-sizing: border-box;
+  padding: 18px 22px 18px;
+}
+
+.howto .modal-head h2 {
+  font-size: var(--step-1);
+}
+
+/* 第幾步：細細的一條，但整塊 32px 高都點得到 */
+.lesson-steps {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lesson-steps li {
+  flex: 1;
+}
+
+.lesson-steps button {
+  display: block;
+  width: 100%;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.lesson-steps button::before {
+  content: '';
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--grid);
+}
+
+.lesson-steps .is-done::before {
+  background: var(--grid-strong);
+}
+
+.lesson-steps .is-now::before {
+  background: var(--ink);
+}
+
+.lesson-scroll {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lesson-title {
+  margin-bottom: 12px;
+  color: var(--ink);
+  font-size: var(--step-1);
+  text-align: center;
+}
+
+.lesson {
+  display: grid;
+  flex: none;
+  gap: 10px;
+  justify-items: center;
+  margin-block: auto;
+}
+
+.lesson .board {
+  width: min(100%, 264px, 40svh);
+}
+
+.lesson-ck,
+.lesson-gm {
+  width: min(100%, 300px, 44svh);
+}
+
+.lesson-ck .ck-board {
+  display: block;
+  width: 100%;
+}
+
+/* 上面多一個切換，棋盤就小一點 */
+.lesson-switch ~ .lesson-gm,
+.lesson-switch ~ .lesson-ck {
+  width: min(100%, 270px, 38svh);
+}
+
+.lesson-ck--zoom {
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 18px;
+}
+
+.lesson-ck--zoom .ck-board {
+  width: 200%;
+  max-width: none;
+  margin: -50% 0 0 -50%;
+}
+
+/* 操作後的回應：兩行的高度先留好，畫面才不會跳 */
+.lesson-say {
+  display: grid;
+  place-content: center;
+  width: 100%;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 6px 14px;
+  border-radius: 14px;
+  background: var(--ink-tint);
+  color: var(--ink-deep);
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.lesson-say.is-good {
+  background: rgba(29, 138, 78, 0.13);
+  color: #14673a;
+}
+
+.lesson-say.is-bad {
+  background: rgba(207, 35, 56, 0.1);
+  color: #a81a2c;
+}
+
+.lesson-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.lesson-tools .btn {
+  min-height: 42px;
+}
+
+.lesson-fleet {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.lesson-note {
+  color: var(--muted);
+  font-size: var(--step--1);
+  text-align: center;
+}
+
+.lesson-tag {
+  color: var(--muted);
+  font-size: var(--step--1);
+  line-height: 1.4;
+}
+
+.lesson-foot {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 8px;
+}
+
+.lesson-rules {
+  flex: none;
+  margin-top: 12px;
+}
+
+.lesson-rules summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 14px;
+  color: var(--ink);
+  font-size: var(--step--1);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.lesson-rules .howto-steps {
+  padding-top: 6px;
+  font-size: var(--step--1);
+}
+
+.lesson-rules .howto-hint {
+  margin-top: 12px;
+}
+
+/* 二選一的切換 */
+.lesson-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  width: min(100%, 300px);
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--ink-tint);
+}
+
+.lesson-switch button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--step--1);
+  cursor: pointer;
+}
+
+.lesson-switch .is-on {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+/* ---------- 幾A幾B、珠璣妙算 ---------- */
+
+.lesson-compare {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  width: 256px;
+}
+
+.lesson-cells {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 64px;
+  justify-items: center;
+}
+
+.lesson-cells .code-tile {
+  width: 50px;
+  height: 54px;
+}
+
+.lesson-cells .peg--lg {
+  width: 48px;
+  height: 48px;
+}
+
+.lesson-links {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  overflow: visible;
+}
+
+.lesson-links line {
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.lesson-links .is-a {
+  fill: var(--green);
+  stroke: var(--green);
+}
+
+.lesson-links .is-b {
+  fill: #d08a00;
+  stroke: #d08a00;
+}
+
+.lesson-links .is-b line {
+  stroke-dasharray: 5 6;
+}
+
+.lesson-links circle {
+  stroke: none;
+}
+
+.lesson-cell {
+  padding: 3px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.lesson-cell:disabled {
+  cursor: default;
+}
+
+.lesson-compare .lesson-cell.is-a {
+  box-shadow: 0 0 0 3px var(--green);
+}
+
+.lesson-compare .lesson-cell.is-b {
+  box-shadow: 0 0 0 3px #d08a00;
+}
+
+.lesson-compare .lesson-cell.is-none {
+  opacity: 0.55;
+}
+
+.lesson--color .lesson-cell {
+  border-radius: 50%;
+}
+
+.lesson-score {
+  font-size: 1.5rem;
+  letter-spacing: 0.06em;
+}
+
+.lesson-legend {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+}
+
+.lesson-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lesson-legend li::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--green);
+}
+
+.lesson-legend .is-b::before {
+  background: #d08a00;
+}
+
+.lesson-crack {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lesson-crack .btn {
+  min-height: 50px;
+  padding-inline: 24px;
+}
+
+.lesson-tries {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  width: 220px;
+  min-height: 132px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lesson-tries li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+}
+
+.lesson-tries .lesson-score {
+  font-size: 1.125rem;
+}
+
+/* ---------- 終極密碼 ---------- */
+
+.lesson-numbers {
+  display: grid;
+  grid-template-columns: repeat(5, 52px);
+  gap: 7px;
+}
+
+.lesson-number {
+  height: 46px;
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+}
+
+.lesson-number:disabled {
+  cursor: default;
+}
+
+.lesson-number.is-out {
+  opacity: 0.28;
+  transform: scale(0.86);
+}
+
+.lesson-number.is-mine {
+  background: var(--ink);
+  color: #ffffff;
+  opacity: 0.75;
+}
+
+.lesson-number.is-theirs {
+  background: var(--graphite);
+  color: #ffffff;
+  opacity: 0.75;
+}
+
+.lesson-number.is-boom {
+  border-color: var(--red);
+  background: var(--red);
+  color: #ffffff;
+  opacity: 1;
+  transform: scale(1.14);
+}
+
+.lesson-split {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+  height: 76px;
+  margin-top: 18px;
+}
+
+.lesson-split span,
+.lesson-split b {
+  display: grid;
+  place-items: center;
+  flex: 0 1 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--ink-tint);
+  color: var(--ink);
+  transition: flex-grow 0.2s;
+}
+
+.lesson-split b {
+  flex: none;
+  width: 50px;
+  background: var(--red);
+  color: #ffffff;
+  font-size: 1.375rem;
+}
+
+.lesson-slider {
+  width: 100%;
+  height: 44px;
+  accent-color: var(--ink);
+}
+
+/* ---------- 三重奏 ---------- */
+
+.lesson-trio {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+
+.lesson-trio > div:not(.lesson-table) {
+  display: grid;
+  grid-template-columns: 34px auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.lesson-hand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 220px;
+}
+
+.lesson-hand small {
+  color: var(--muted);
+}
+
+.lesson-table {
+  display: grid;
+  grid-template-columns: repeat(6, 46px);
+  gap: 6px;
+}
+
+.lesson .tr-card {
+  --cw: 46px;
+}
+
+.lesson-card {
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.lesson-card .tr-card.is-back {
+  color: #ffffff;
+  font-size: 0.875rem;
+}
+
+.lesson-hand .is-middle {
+  opacity: 0.45;
+}
+
+.lesson-card:disabled {
+  cursor: default;
+}
+
+.lesson-card.is-on .tr-card {
+  outline: 3px solid var(--ring, #f2b90f);
+  outline-offset: 1px;
+}
+
+.lesson-ask {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+.lesson-ask .tr-card {
+  --cw: 50px;
+}
+
+.lesson-order {
+  width: 100%;
+  border-top: 2px solid var(--grid-strong);
+  color: var(--muted);
+  font-size: var(--step--1);
+  text-align: center;
+}
+
+/* 有關聯的數字用線連起來 */
+.lesson-chains {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+
+.lesson-chain {
+  display: flex;
+  align-items: center;
+}
+
+.lesson-link {
+  width: 24px;
+  height: 4px;
+  background: var(--grid-strong);
+}
+
+.lesson-link.is-on {
+  background: var(--green);
+}
+
+.lesson-chains.is-simple .lesson-link {
+  opacity: 0;
+}
+
+.lesson-chip {
+  width: 50px;
+  height: 50px;
+  border: 2.5px solid var(--tc);
+  border-radius: 14px;
+  background: #ffffff;
+  color: var(--tc);
+  font: inherit;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.lesson-chip.is-on {
+  background: var(--tc);
+  color: #ffffff;
+}
+
+/* ---------- 達文西密碼 ---------- */
+
+.lesson-row {
+  justify-content: center;
+  min-height: 60px;
+  align-items: center;
+}
+
+.lesson-row .is-new,
+.lesson--davinci .lesson-rows .is-new {
+  margin-left: 0;
+}
+
+.lesson-rows {
+  display: grid;
+  gap: 10px;
+}
+
+.lesson-rows > div {
+  display: grid;
+  grid-template-columns: 44px auto;
+  align-items: center;
+}
+
+/* 每個數字的機率：長條越高越可能，直接點它來猜 */
+.lesson-bars {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 3px;
+  width: 100%;
+}
+
+.lesson-bars button {
+  display: grid;
+  grid-template-rows: 16px 44px auto;
+  justify-items: center;
+  align-items: end;
+  gap: 3px;
+  padding: 2px 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ink-tint);
+  color: var(--ink-deep);
+  font: inherit;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.lesson-bars button:disabled {
+  background: none;
+  color: var(--muted);
+  opacity: 0.4;
+  cursor: default;
+}
+
+.lesson-bars small {
+  font-size: 0.75rem;
+}
+
+.lesson-bar {
+  width: 60%;
+  border-radius: 4px 4px 0 0;
+  background: var(--ink);
+  transition: height 0.25s;
+}
+
+.dv-tile.is-exposed {
+  outline: 3px dashed var(--red);
+  outline-offset: 2px;
+}
+
+/* 一回合的流程圖 */
+.flow {
+  position: relative;
+  width: 300px;
+  height: 190px;
+}
+
+.flow svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.flow path {
+  fill: none;
+  stroke: var(--grid-strong);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.flow .flow-head {
+  fill: var(--grid-strong);
+  stroke: none;
+}
+
+.flow .is-on path {
+  stroke: var(--ink);
+  stroke-width: 3.5;
+}
+
+.flow .is-on .flow-head {
+  fill: var(--ink);
+  stroke: none;
+}
+
+.flow .is-bad path {
+  stroke: var(--red);
+}
+
+.flow .is-bad .flow-head {
+  fill: var(--red);
+}
+
+.flow-loop {
+  position: absolute;
+  top: 54px;
+  left: 30px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.flow-box {
+  position: absolute;
+  display: grid;
+  place-content: center;
+  height: 36px;
+  border: 2px solid var(--grid-strong);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--muted);
+  line-height: 1.2;
+  text-align: center;
+}
+
+.flow-box small {
+  font-size: 0.75rem;
+}
+
+.flow-box.is-on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.flow-box--draw {
+  top: 0;
+  left: 85px;
+  width: 130px;
+}
+
+.flow-box--guess {
+  top: 58px;
+  left: 85px;
+  width: 130px;
+}
+
+.flow-box--hit {
+  top: 115px;
+  left: 16px;
+  width: 120px;
+}
+
+.flow-box--miss {
+  top: 115px;
+  left: 164px;
+  width: 120px;
+}
+
+.flow-box--stop {
+  top: 164px;
+  left: 16px;
+  width: 120px;
+  height: 30px;
+}
+
+.flow-box--miss.is-on {
+  border-color: var(--red);
+  background: var(--red);
+}
+
+@media (max-width: 640px) {
+  /* 手機：從下面滑出來，貼齊畫面兩邊 */
+  .modal--lessons {
+    width: 100vw;
+    max-width: 100vw;
+    margin: auto 0 0;
+    border-radius: 24px 24px 0 0;
+  }
+
+  .howto {
+    gap: 6px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* 矮的手機：縮小間距，提示和按鈕才不會被擠到下面 */
+@media (max-width: 640px) and (max-height: 620px) {
+  .modal--lessons {
+    max-height: calc(100dvh - 8px);
+  }
+
+  .howto {
+    gap: 2px;
+    height: calc(100dvh - 8px);
+    padding-top: 6px;
+  }
+
+  .lesson-title {
+    margin-bottom: 6px;
+  }
+
+  .lesson {
+    gap: 7px;
+  }
+
+  .lesson-rules {
+    margin-top: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lesson-number,
+  .lesson-split span,
+  .lesson-bar {
+    transition: none;
+  }
+}

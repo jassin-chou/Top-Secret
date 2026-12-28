@@ -15,7 +15,7 @@ import { NicknameChip, useNickname } from '../components/Nickname';
 import { preferredPegColor } from '../components/PegColorPicker';
 import { useToast } from '../components/Toasts';
 import { editingRoom, stopEditRoom } from '../lib/editRoom';
-import { ALL_MODES, MODE_NAME } from '../lib/modes';
+import { ALL_MODES, MODE_GOAL, MODE_NAME } from '../lib/modes';
 import { challengeTarget, stopChallenge } from '../lib/social';
 import { useTheme } from '../theme/theme';
 import { CreateRoom } from './CreateRoom';
@@ -194,6 +194,7 @@ export function ModeStep({ navigate }: LobbyProps) {
               </span>
               <span className="mode-big-name">{MODE_NAME[mode]}</span>
               <span className="mode-big-desc">{MODE_DESC[mode]}</span>
+              <span className="mode-big-goal">{MODE_GOAL[mode]}</span>
             </button>
             <button type="button" className="help-btn" onClick={() => setHelp(mode)}>
               <span aria-hidden="true">?</span>

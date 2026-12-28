@@ -40,7 +40,7 @@
 }
 
 /* 人很多時也不用往下滑才按得到 */
-.seats-start {
+.seats-start:not(:disabled) {
   position: sticky;
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   z-index: 5;
@@ -83,7 +83,7 @@
 /* 牌背上寫著「最小」「最大」：這兩張可以指定 */
 .tr-end .tr-card.is-back {
   color: #ffffff;
-  font-size: calc(var(--cw) * 0.33);
+  font-size: calc(var(--cw) * 0.36);
 }
 
 .tr-card.is-back svg {
@@ -648,6 +648,7 @@
 
 .dv-slots {
   display: flex;
+  width: 100%;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
@@ -655,7 +656,8 @@
 }
 
 .dv-slot {
-  width: 34px;
+  flex: 1 1 28px;
+  max-width: 34px;
   height: 46px;
   border-radius: 10px;
   background: var(--red);
@@ -694,12 +696,6 @@
 .rule-summary .mini-cards .dv-tile {
   --cw: 26px;
   --tw: 25px;
-}
-
-.party-example {
-  display: grid;
-  gap: 12px;
-  justify-items: center;
 }
 
 .party-replay {
@@ -833,8 +829,9 @@
     --cw: 36px;
   }
 
+  /* 畫面矮的手機牌縮小一點，自己的手牌才不用往下滑（--tr-used 是其他東西的高度） */
   .tr-table {
-    grid-template-columns: repeat(var(--cols), minmax(0, 50px));
+    grid-template-columns: repeat(var(--cols), minmax(0, clamp(36px, (100svh - var(--tr-used, 552px)) * 0.357, 50px)));
     gap: 7px;
     padding: 9px;
   }

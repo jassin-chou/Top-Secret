@@ -60,8 +60,7 @@
 
   /* ---------- 猜測紀錄 ---------- */
 
-  .guess-table li,
-  .ab-example li {
+  .guess-table li {
     border-color: var(--grid);
   }
 
@@ -194,15 +193,20 @@
       margin-inline: 0;
     }
 
-    /* 跳到一半的按鈕：浮在工具列上面 */
-    .ck-chain-actions {
-      --bar-bottom: calc(var(--dock-h) + var(--dock-gap) + 24px);
+    /* 現在要按的按鈕：浮在工具列上面 */
+    .float-bar {
+      --bar-bottom: calc(var(--dock-h) + var(--dock-gap) + 18px);
       border: 0;
       border-radius: 99px;
       box-shadow: var(--lift-high);
     }
 
-    body:has(.ck-chain-actions) .toasts {
+    .float-bar .btn {
+      padding-inline: 10px;
+      font-size: 0.9375rem;
+    }
+
+    body:has(.float-bar) .toasts {
       bottom: calc(var(--dock-h) + var(--dock-gap) + 98px);
     }
   }

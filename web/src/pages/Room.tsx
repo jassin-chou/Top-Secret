@@ -15,7 +15,7 @@ import { ChatWidget } from '../components/chat';
 import { RoomSlots } from '../components/room/slots';
 import { FleetPreview } from '../components/Fleet';
 import type { Backend, ConnectionState } from '../net/backend';
-import { copyText, inviteLink, prettyCode } from '../lib/util';
+import { copyText, inviteLink, prettyCode, useCoarsePointer } from '../lib/util';
 import { NicknameChip, useNickname } from '../components/Nickname';
 import { useToast } from '../components/Toasts';
 import { ConfirmButton } from '../components/ConfirmButton';
@@ -121,6 +121,11 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
       onConnection: setConn,
     });
   }, [backend, code, applyGame, subKey]);
+
+  // 擺好、開戰、分出勝負時畫面整個換掉：回到最上面，不要停在剛剛捲到的地方
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [game?.status, game?.round]);
 
   const gameRef = useRef<GameDoc | null>(null);
   gameRef.current = game;
@@ -329,6 +334,7 @@ function Waiting({
 }) {
   const toast = useToast();
   const link = inviteLink(game.id);
+  const coarse = useCoarsePointer();
   const cap = maxPlayers(game.settings);
   const isHost = game.hostId === uid;
 
@@ -352,12 +358,27 @@ function Waiting({
     const ok = await copyText(text);
     toast(ok ? `已複製${what}，貼給朋友就可以了` : `無法自動複製，請手動選取${what}`, ok ? 'info' : 'error');
   };
+  // 手機有系統的分享選單：直接選 LINE 的聊天室傳出去，不用複製再貼
+  const canShare = coarse && typeof navigator.share === 'function';
+  const share = async () => {
+    try {
+      await navigator.share({ text: `來玩「${MODE_NAME[game.settings.mode]}」！房號 ${prettyCode(game.id)}`, url: link });
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') void copy(link);
+    }
+  };
   const invite = (
     <>
-      <div className="invite">
-        <input className="invite-link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="邀請連結" />
-        <button type="button" className="btn" onClick={() => copy(link)}>
-          複製邀請連結
+      <div className={`invite${canShare ? ' invite--share' : ''}`}>
+        {canShare ? (
+          <button type="button" className="btn" onClick={() => void share()}>
+            傳給朋友
+          </button>
+        ) : (
+          <input className="invite-link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="邀請連結" />
+        )}
+        <button type="button" className={`btn${canShare ? ' btn--outline' : ''}`} onClick={() => copy(link)}>
+          {canShare ? '複製連結' : '複製邀請連結'}
         </button>
       </div>
       {lanLink && (

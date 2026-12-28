@@ -1,0 +1,239 @@
+/* ==========================================================================
+   手機好按、好讀（兩種外觀共用；新版另外的調整在 theme/fresh/phone.css）
+   - 要按的東西至少 44px 高（密密麻麻的色票、小按鈕至少 40px）
+   - 輸入框的字至少 16px，iPhone 才不會一點就把畫面放大
+   - 現在要按的按鈕浮在畫面下方（.float-bar），不用往下滑
+   ========================================================================== */
+
+/* 連點不會被當成「點兩下放大」 */
+button,
+a,
+label,
+summary,
+select,
+.board,
+.ck-board {
+  touch-action: manipulation;
+}
+
+.mode-big-goal {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  /* ---------- 大小 ---------- */
+
+  .btn--small,
+  .help-btn,
+  .info-link,
+  .chat-chip {
+    min-height: 40px;
+  }
+
+  .info-link,
+  .chat-chip {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .segmented label,
+  .create-actions .practice-row .segmented label,
+  .chip-option {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .invite-link {
+    font-size: 1rem;
+  }
+
+  .chat-mute {
+    min-height: 40px;
+  }
+
+  .medal-card-desc,
+  .medal-card-tier,
+  .medal-card-date {
+    font-size: 0.75rem;
+  }
+
+  /* 色票：圓點看起來一樣大，可以點的範圍變大 */
+  .pegcolor-picker {
+    gap: 0;
+  }
+
+  /* 經典版上方選單：字一樣大，可以點的範圍變高 */
+  .top-actions {
+    gap: 4px;
+  }
+
+  .top-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 6px;
+  }
+
+  /* ---------- 選玩法：九種遊戲一眼看完，想知道更多按「?」 ---------- */
+
+  .mode-big-desc {
+    display: none;
+  }
+
+  .mode-big-goal {
+    display: block;
+    align-self: start;
+    color: var(--muted);
+    font-size: var(--step--1);
+    line-height: 1.5;
+  }
+
+  .mode-grid {
+    gap: 8px;
+  }
+
+  .mode-big {
+    padding-block: 8px;
+  }
+
+  .mode-big-art {
+    height: 48px;
+  }
+
+  .mode-option .help-btn {
+    top: 50%;
+    min-height: 44px;
+    transform: translateY(-50%);
+  }
+
+  /* ---------- 擺飛機、擺船 ---------- */
+
+  .placement-board .board {
+    max-width: max(250px, calc(100svh - 370px));
+    margin-inline: auto;
+  }
+
+  .placement {
+    padding-bottom: 76px;
+  }
+
+  /* 按鈕上已經寫「還差幾艘」 */
+  .placement-count .count {
+    display: none;
+  }
+
+  .placement-count {
+    justify-content: flex-end;
+    order: 3;
+  }
+
+  .dir-row {
+    gap: 10px;
+  }
+
+  /* 船排成一排，左右滑 */
+  .ship-picker {
+    display: flex;
+    gap: 6px;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 2px var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .ship-picker::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ship-picker li {
+    flex: none;
+  }
+
+  .ship-pick {
+    grid-template-columns: auto;
+    justify-items: center;
+    gap: 3px;
+    width: auto;
+    min-width: 74px;
+    min-height: 50px;
+    padding: 5px 10px;
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+
+  .ship-pick .muted {
+    display: none;
+  }
+
+  /* ---------- 自己的艦隊：只看船的圖，名字會擠成直的 ---------- */
+
+  .fleet-status ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .fleet-status li > span:not(.ship-icon) {
+    display: none;
+  }
+
+  /* ---------- 等待頁 ---------- */
+
+  .room-code-row {
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+
+  .room-code {
+    white-space: nowrap;
+  }
+
+  .room-code-row .btn {
+    flex: none;
+  }
+
+  .invite--share .btn {
+    flex: 1;
+    min-height: 48px;
+  }
+
+  .invite--share .btn:first-child {
+    flex-grow: 1.7;
+  }
+
+  /* ---------- 三重奏：手牌很多張時，可以亮的兩張寬一點 ---------- */
+
+  .tr-mycard:first-child,
+  .tr-mycard:last-child {
+    flex-grow: 1.45;
+  }
+}
+
+/* 很窄的手機（經典版）：上方只留圖示，選單才放得下 */
+@media (max-width: 375px) {
+  .topbar .wordmark > span:not(.logo-tile) {
+    display: none;
+  }
+}
+
+/* 很矮的手機：三重奏縮小間距，自己的手牌也看得到 */
+@media (max-width: 640px) and (max-height: 600px) {
+  .tr-top {
+    display: flex;
+    margin-bottom: 6px;
+  }
+
+  .tr-stage {
+    gap: 6px;
+  }
+
+  .tr-mine {
+    gap: 0;
+  }
+
+  .tr-table {
+    padding-block: 6px;
+  }
+}

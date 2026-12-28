@@ -1148,8 +1148,7 @@ input {
   padding: 0;
 }
 
-.guess-table li,
-.ab-example li {
+.guess-table li {
   display: grid;
   grid-template-columns: 2em 5em 1fr;
   align-items: baseline;
@@ -1224,38 +1223,6 @@ input {
   color: var(--card);
   background: var(--green);
   border-color: var(--green);
-}
-
-.ab-example {
-  display: grid;
-  gap: 10px;
-  font-size: var(--step--1);
-}
-
-.ab-example ol {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.ab-example li {
-  grid-template-columns: 4em 4em 1fr;
-}
-
-.ab-example .guess-code,
-.ab-example .guess-ab {
-  font-size: var(--step-0);
-}
-
-.ab-example-secret {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--muted);
-}
-
-.ab-example-note {
-  color: var(--muted);
 }
 
 /* 「怎麼玩」彈窗 */
@@ -1346,51 +1313,6 @@ input {
 
 .howto-steps li::marker {
   color: var(--red);
-}
-
-.howto-figure {
-  margin: 0;
-  width: 100%;
-  display: grid;
-  gap: 14px;
-  padding: 18px 20px 20px;
-  border: 1.5px solid var(--grid);
-  border-radius: 16px;
-  background: var(--paper-board);
-}
-
-.howto-figure figcaption {
-  font-size: var(--step--1);
-  color: var(--ink);
-}
-
-.howto-figure-art {
-  min-width: 0;
-}
-
-.howto-figure--plane .howto-figure-art,
-.howto-figure--ship .howto-figure-art {
-  width: min(100%, 260px);
-  justify-self: center;
-}
-
-.howto-figure .ab-example {
-  font-size: var(--step-0);
-  gap: 12px;
-}
-
-.howto-figure .ab-example li {
-  padding: 10px 4px;
-  column-gap: 16px;
-  row-gap: 4px;
-}
-
-.howto-figure .ab-example li:last-child {
-  border-bottom: none;
-}
-
-.howto-figure .ab-example-note {
-  line-height: 1.6;
 }
 
 .howto-hint {
@@ -1541,6 +1463,23 @@ input {
   padding-top: 28px;
 }
 
+.placement-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.placement-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.placement-actions .btn--main {
+  grid-column: 1 / -1;
+}
+
 .count {
   font-size: var(--step-1);
 }
@@ -1555,12 +1494,6 @@ input {
   display: flex;
   align-items: center;
   gap: 16px;
-}
-
-.dir-text {
-  display: grid;
-  gap: 6px;
-  justify-items: start;
 }
 
 .dir-now {
@@ -3591,19 +3524,6 @@ html.is-poked .content {
   .modal--howto .modal-body {
     padding: 22px 18px;
   }
-
-  .howto-figure {
-    padding: 14px;
-  }
-
-  /* 窄螢幕：說明文字換到下一行，不要擠成一個字寬 */
-  .howto-figure .ab-example li {
-    grid-template-columns: auto 1fr;
-  }
-
-  .howto-figure .ab-example-note {
-    grid-column: 1 / -1;
-  }
 }
 
 /* ---------- 獎牌 ---------- */
@@ -4573,14 +4493,9 @@ button.medal-card:focus-visible {
   align-items: flex-end;
 }
 
-.color-guess-table li,
-.color-example li {
+.color-guess-table li {
   grid-template-columns: 2em auto 1fr;
   align-items: center;
-}
-
-.color-example li {
-  grid-template-columns: auto auto 1fr;
 }
 
 .color-note {
@@ -4841,10 +4756,6 @@ button.medal-card:focus-visible {
 .range-answer {
   font-size: var(--step-3);
   color: var(--red);
-}
-
-.range-example .range-track {
-  margin: 4px 0 8px;
 }
 
 .range-record-now {
@@ -5135,23 +5046,6 @@ button.medal-card:focus-visible {
   gap: 8px;
 }
 
-/* 說明視窗裡的示意棋盤 */
-.ck-example {
-  display: grid;
-  gap: 10px;
-  justify-items: center;
-}
-
-.ck-example .ck-board {
-  width: min(100%, 300px);
-}
-
-.ck-example-note {
-  margin: 0;
-  font-size: var(--step--1);
-  line-height: 1.6;
-}
-
 .ck-replay {
   display: grid;
   grid-template-columns: minmax(0, 560px) minmax(200px, 260px);
@@ -5188,9 +5082,11 @@ button.medal-card:focus-visible {
   gap: 8px;
 }
 
-/* 手機、平板：說明排在棋盤下面，按鈕改成浮在畫面下方，不用往下滑 */
+/* 手機、平板：現在要按的按鈕（擺好了、下在這裡、停在這裡）浮在畫面下方，不用往下滑 */
 @media (max-width: 860px) {
-  .ck-chain-actions {
+  .float-bar {
+    display: flex;
+    gap: 8px;
     --bar-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
     position: fixed;
     left: 50%;
@@ -5207,19 +5103,20 @@ button.medal-card:focus-visible {
     box-shadow: 0 6px 20px rgba(31, 42, 60, 0.18);
   }
 
-  .ck-chain-actions .btn {
-    flex: 1 1 0;
+  .float-bar .btn {
+    flex: 1 1 auto;
     min-height: 46px;
     padding-inline: 8px;
+    font-size: 0.9375rem;
     white-space: nowrap;
   }
 
-  .ck-chain-actions .btn:first-child {
-    flex-grow: 1.5;
+  .float-bar .btn--main {
+    flex-grow: 1.6;
   }
 
   /* 「跳不到那個洞」這類提示往上移，不要蓋住按鈕 */
-  body:has(.ck-chain-actions) .toasts {
+  body:has(.float-bar) .toasts {
     bottom: calc(150px + env(safe-area-inset-bottom, 0px));
   }
 }
@@ -6114,23 +6011,6 @@ button.medal-card:focus-visible {
   }
 
   .placement-side {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 10px 12px;
-    padding-top: 0;
-  }
-
-  .placement-side > * {
-    grid-column: 1 / -1;
-  }
-
-  .placement-side > .count {
-    grid-column: 1;
-  }
-
-  .placement-side > .dir-row {
-    grid-column: 2;
-    grid-row: 1;
     gap: 8px;
   }
 
@@ -6139,39 +6019,8 @@ button.medal-card:focus-visible {
     height: 44px;
   }
 
-  .placement-side .dir-text {
-    display: flex;
-    flex-direction: row-reverse;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .placement-side .dir-now {
-    display: none;
-  }
-
   .placement-side > .hint {
     font-size: var(--step--1);
-  }
-
-  .placement-side > .btn-row {
-    grid-column: 1;
-  }
-
-  .placement-side > .btn--wide {
-    grid-column: 2;
-    grid-row: 3;
-    width: auto;
-  }
-
-  .placement-side > .btn-row {
-    flex-wrap: nowrap;
-    gap: 8px;
-  }
-
-  .placement-side > .btn-row .btn {
-    padding-inline: 0.6em;
-    white-space: nowrap;
   }
 
   /* 聊天列薄一點，少擋畫面 */
@@ -6338,14 +6187,6 @@ button.medal-card:focus-visible {
   .mine .tally {
     flex-wrap: wrap;
     gap: 4px;
-  }
-}
-
-/* 手機矮螢幕：擺飛機時棋盤跟著螢幕高度縮小，「準備開戰」才不會被擠到下面 */
-@media (max-width: 640px) {
-  .placement-board .board {
-    max-width: max(260px, calc(100svh - 400px));
-    margin-inline: auto;
   }
 }
 
@@ -6885,16 +6726,6 @@ button.medal-card:focus-visible {
 
 .gm-replay {
   max-width: 620px;
-}
-
-.gm-example {
-  display: grid;
-  gap: 8px;
-  justify-items: center;
-}
-
-.gm-example .gm-board {
-  max-width: 260px;
 }
 
 @media (max-width: 860px) {

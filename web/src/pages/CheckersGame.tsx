@@ -274,8 +274,8 @@ export function CheckersBattle({ game, uid, act, botAct, onLeave, roomLabel }: P
             })}
           </ol>
           {jumping && (
-            <div className="ck-chain-actions">
-              <button type="button" className="btn btn--small" disabled={busy} onClick={finishChain}>
+            <div className="ck-chain-actions float-bar">
+              <button type="button" className="btn btn--small btn--main" disabled={busy} onClick={finishChain}>
                 停在這裡
               </button>
               <button type="button" className="btn btn--outline btn--small" disabled={busy} onClick={() => setChain(chain!.slice(0, -1))}>

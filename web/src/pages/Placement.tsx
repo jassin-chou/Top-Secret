@@ -172,10 +172,10 @@ export function Placement({ game, me, uid, act, onLeave, roomLabel }: Props) {
   const oppStatus = !oppInfo ? '等待對手' : oppInfo.ready ? `${oppInfo.name}已經擺好了` : `${oppInfo.name}還在擺${noun}`;
   const hint = isShip
     ? coarse
-      ? '點一下格子預覽（那格是船頭），再點同一格放下。點已放好的船可以拿起來。'
+      ? '點一下預覽（那格是船頭），再點同一格放下。點擺好的船可以拿起來。'
       : '游標所在的格子是船頭，往右（橫）或往下（直）延伸。按 R 或右鍵切換橫直，點已放好的船可以拿起來。'
     : coarse
-      ? '點一下格子預覽位置（那格是機頭），再點同一格放下。點已放好的飛機可以拿起來。'
+      ? '點一下預覽（那格是機頭），再點同一格放下。點擺好的飛機可以拿起來。'
       : '游標所在的格子就是機頭位置，點一下放下。按 R 或右鍵轉向，點已放好的飛機可以拿起來。';
   const apartHint = n > 1 ? (NO_DIAGONAL_TOUCH ? ` ${noun}之間要完全分開，斜角也不能碰到。` : ` ${noun}之間要分開。`) : '';
 
@@ -203,75 +203,68 @@ export function Placement({ game, me, uid, act, onLeave, roomLabel }: Props) {
         </div>
 
         <aside className="placement-side">
-          <p className="count">
-            已擺 <strong>{placedCount}</strong> / {n} {unit}
-          </p>
+          <div className="placement-count">
+            <p className="count">
+              已擺 <strong>{placedCount}</strong> / {n} {unit}
+            </p>
+            {!ready && placedCount > 0 && (
+              <button
+                type="button"
+                className="btn btn--quiet btn--small"
+                onClick={() => {
+                  setSelected(null);
+                  update(Array<Plane | null>(n).fill(null));
+                }}
+              >
+                全部清除
+              </button>
+            )}
+          </div>
 
           {!ready ? (
             <>
               {isShip ? (
-                <>
-                  <ul className="ship-picker" aria-label="選擇要擺的船">
-                    {shapes.map((s, i) => {
-                      const placed = !!draft[i];
-                      const state = placed ? 'placed' : i === active ? 'active' : 'normal';
-                      return (
-                        <li key={i}>
-                          <button
-                            type="button"
-                            className={`ship-pick ship-pick--${state}`}
-                            aria-pressed={i === active}
-                            onClick={() => (placed ? pickUp(i) : setSelected(i))}
-                          >
-                            <ShipIcon len={s.cells.length} state={state} />
-                            <span>{s.name}</span>
-                            <span className="muted">{placed ? '已擺（點一下拿起）' : `${s.cells.length} 格`}</span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  <div className="dir-row">
-                    <button type="button" className="btn btn--outline" onClick={rotate}>
-                      {isHorizontal(dir) ? '改成直的' : '改成橫的'}
-                    </button>
-                    <span className="dir-now">目前：{isHorizontal(dir) ? '橫放' : '直放'}</span>
-                  </div>
-                </>
+                <ul className="ship-picker" aria-label="選擇要擺的船">
+                  {shapes.map((s, i) => {
+                    const placed = !!draft[i];
+                    const state = placed ? 'placed' : i === active ? 'active' : 'normal';
+                    return (
+                      <li key={i}>
+                        <button
+                          type="button"
+                          className={`ship-pick ship-pick--${state}`}
+                          aria-pressed={i === active}
+                          onClick={() => (placed ? pickUp(i) : setSelected(i))}
+                        >
+                          <ShipIcon len={s.cells.length} state={state} />
+                          <span>{s.name}</span>
+                          <span className="muted">{placed ? '已擺好' : `${s.cells.length} 格`}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
               ) : (
                 <div className="dir-row">
                   <ShapePreview shape={shapes[0]} dir={dir} className="shape-preview--md" label={`目前方向：${DIR_TEXT[dir]}`} />
-                  <div className="dir-text">
-                    <button type="button" className="btn btn--outline" onClick={rotate}>
-                      轉向
-                    </button>
-                    <span className="dir-now">{DIR_TEXT[dir]}</span>
-                  </div>
+                  <span className="dir-now">{DIR_TEXT[dir]}</span>
                 </div>
               )}
               <p className="hint">
                 {hint}
                 {apartHint}
               </p>
-              <div className="btn-row">
+              <div className="placement-actions float-bar">
+                <button type="button" className="btn btn--outline" onClick={rotate}>
+                  {!isShip ? '轉向' : isHorizontal(dir) ? '改成直的' : '改成橫的'}
+                </button>
                 <button type="button" className="btn btn--quiet" onClick={shuffle}>
                   {full ? '重新隨機' : '隨機擺放'}
                 </button>
-                <button
-                  type="button"
-                  className="btn btn--quiet"
-                  onClick={() => {
-                    setSelected(null);
-                    update(Array<Plane | null>(n).fill(null));
-                  }}
-                  disabled={!placedCount}
-                >
-                  全部清除
+                <button type="button" className="btn btn--main" disabled={!full || busy} onClick={submit}>
+                  {busy ? '送出中…' : full ? '擺好了，準備開戰' : `還差 ${n - placedCount} ${unit}`}
                 </button>
               </div>
-              <button type="button" className="btn btn--wide" disabled={!full || busy} onClick={submit}>
-                {busy ? '送出中…' : full ? '擺好了，準備開戰' : `還差 ${n - placedCount} ${unit}`}
-              </button>
             </>
           ) : (
             <>

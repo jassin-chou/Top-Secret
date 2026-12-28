@@ -567,18 +567,6 @@
       padding: 14px;
     }
 
-    /* 「擺好了」自己一行，才不會跟旁邊的按鈕疊在一起 */
-    .placement-side > .btn-row,
-    .placement-side > .btn--wide {
-      grid-column: 1 / -1;
-      grid-row: auto;
-      width: 100%;
-    }
-
-    .placement-side > .btn-row .btn {
-      flex: 1;
-    }
-
     .code-form {
       padding: 18px 16px;
     }
