@@ -224,18 +224,21 @@
 
   .games {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
   }
 
-  /* 八種遊戲加上房號，要在手機的第一個畫面裡看得完 */
+  /* 圖在上、名字在下，九張排成 3×3 */
   .game-tile {
     display: flex;
+    flex-direction: column-reverse;
     align-items: center;
-    justify-content: space-between;
-    min-height: 78px;
-    padding: 0 8px 0 14px;
+    justify-content: center;
+    gap: 6px;
+    min-height: 104px;
+    padding: 10px 6px;
     border-radius: 22px;
+    text-align: center;
     background: #ffffff;
     box-shadow: var(--lift);
     color: var(--navy);
@@ -459,25 +462,26 @@
     }
 
     .game-tile {
+      gap: clamp(4px, 1.4dvh, 12px);
       min-height: 0;
-      padding: 14px 20px 14px 24px;
+      padding: 12px 8px;
       border-radius: 28px;
     }
 
     .game-tile-name {
-      font-size: 1.4375rem;
+      font-size: 1.25rem;
     }
 
     .game-tile-goal {
       display: block;
       color: var(--muted);
-      font-size: 0.9375rem;
+      font-size: 0.875rem;
       font-weight: 700;
     }
 
     .game-art {
-      width: clamp(60px, 11dvh, 104px);
-      height: clamp(60px, 11dvh, 104px);
+      width: clamp(52px, 9dvh, 92px);
+      height: clamp(52px, 9dvh, 92px);
     }
   }
 }

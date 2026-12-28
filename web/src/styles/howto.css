@@ -208,7 +208,8 @@
 /* 二選一的切換 */
 .lesson-switch {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
   gap: 4px;
   width: min(100%, 300px);
   padding: 4px;

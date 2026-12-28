@@ -1,0 +1,165 @@
+/* 新版：對對碰 */
+
+:root[data-ui='fresh'] {
+  .pr-front {
+    border: 0;
+    box-shadow: inset 0 calc(var(--pw) * -0.05) 0 #e3eaee;
+    font-weight: 800;
+  }
+
+  /* 放在白色的地方：牌面要有一點底色才看得出是一張牌 */
+  .pr-won .pr-front,
+  .pr-replay .pr-front,
+  .pr-sample .pr-front,
+  .lesson .pr-front,
+  .rule-summary .pr-front {
+    background: #f3f7f8;
+  }
+
+  .pr-back {
+    border: 0;
+    outline: 0;
+    background:
+      radial-gradient(circle, rgba(255, 255, 255, 0.26) 22%, transparent 25%) 0 0 / 25% 20%,
+      var(--bk);
+    box-shadow: inset 0 calc(var(--pw) * -0.07) 0 color-mix(in srgb, var(--bk) 78%, #000000);
+  }
+
+  .pr-card.is-open .pr-front,
+  .pr-card.is-won .pr-front,
+  .pr-card.is-miss .pr-front {
+    box-shadow:
+      0 0 0 3px var(--edge),
+      inset 0 calc(var(--pw) * -0.05) 0 #e3eaee;
+  }
+
+  .pr-card.is-open {
+    --edge: #f7bd3c;
+  }
+
+  .pr-card.is-won {
+    --edge: var(--green);
+  }
+
+  .pr-card.is-miss {
+    --edge: #9aa8b8;
+  }
+
+  .pr-gone {
+    border: 2px solid var(--grid);
+    opacity: 0.7;
+  }
+
+  .pr-table {
+    padding: 0;
+    border: 0;
+    background: none;
+    scroll-margin-bottom: calc(var(--dock-h) + var(--dock-gap) + 22px);
+  }
+
+  .pr-seats {
+    margin: 0;
+  }
+
+  .pr-seat {
+    align-items: center;
+    padding: 6px 14px 6px 8px;
+    border: 0;
+    border-radius: 99px;
+    background: #ffffff;
+    box-shadow: var(--lift);
+    color: var(--navy);
+    font-weight: 700;
+  }
+
+  .pr-seats--replay .pr-seat {
+    padding-left: 16px;
+    box-shadow: inset 0 0 0 1.5px var(--grid);
+  }
+
+  .pr-seat.is-turn {
+    background: #ffffff;
+    box-shadow:
+      0 0 0 3px var(--brand),
+      var(--lift);
+  }
+
+  .pr-seat .avatar,
+  .pr-collections .avatar {
+    flex: none;
+    width: 30px;
+    height: 30px;
+  }
+
+  .pr-collections li {
+    border: 0;
+    border-radius: 24px;
+    background: #ffffff;
+    box-shadow: var(--lift);
+  }
+
+  .pr-collections li.is-winner {
+    box-shadow:
+      0 0 0 3px var(--green),
+      var(--lift);
+  }
+
+  .pr-collections p {
+    align-items: center;
+    color: var(--navy);
+    font-weight: 700;
+  }
+
+  .pr-back-option.is-on {
+    outline-color: var(--brand);
+  }
+
+  .lesson-lead button {
+    border-color: transparent;
+    background: var(--well);
+    font-weight: 700;
+  }
+
+  .lesson-lead button.is-on {
+    border-color: var(--green);
+  }
+
+  .pr-faces .chip-option {
+    display: grid;
+    padding: 10px 12px 7px;
+    border-radius: 18px;
+  }
+
+  @media (max-width: 640px) {
+    .pr-battle {
+      gap: 9px;
+    }
+
+    .pr-battle .banner {
+      min-height: 53px;
+    }
+
+    .pr-faces .chip-option {
+      padding: 9px 4px 6px;
+    }
+
+    .pr-seat {
+      gap: 4px;
+      padding: 4px 10px 4px 5px;
+    }
+
+    .pr-seat .avatar {
+      width: 24px;
+      height: 24px;
+    }
+
+    .pr-seats--4 .avatar {
+      display: none;
+    }
+
+    .pr-seats--4 .pr-seat {
+      gap: 2px;
+      padding: 4px 9px;
+    }
+  }
+}

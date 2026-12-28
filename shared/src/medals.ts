@@ -152,6 +152,7 @@ export type MedalIcon =
   | 'fiveRow'
   | 'trio'
   | 'tiles'
+  | 'pairs'
   | 'code';
 
 /** 1 普通、2 稀有、3 史詩、4 傳說：排行榜上越稀有的排越前面 */
@@ -252,6 +253,10 @@ const DEFS = [
     check: (_s, e) => vsFriend(e) && e.mode === 'davinci' && (e.bestRun ?? 0) >= 4 },
   { id: 'davinci_general', name: '達文西傳人', desc: '達文西密碼跟真人連贏 3 場', tier: 3, shape: 'shield', color: 'obsidian', icon: 'tiles',
     check: (s) => s.modes.davinci.bestStreak >= 3 },
+  { id: 'pairs_run', name: '過目不忘', desc: '對對碰跟真人對戰，一回合連續收下 4 對', tier: 2, shape: 'star', color: 'emerald', icon: 'pairs',
+    check: (_s, e) => vsFriend(e) && e.mode === 'pairs' && (e.bestRun ?? 0) >= 4 },
+  { id: 'pairs_general', name: '記憶大師', desc: '對對碰跟真人連贏 3 場', tier: 3, shape: 'shield', color: 'teal', icon: 'pairs',
+    check: (s) => s.modes.pairs.bestStreak >= 3 },
   { id: 'pentathlon', name: '五項全能', desc: '尋機頭、海戰棋、幾A幾B、終極密碼、珠璣妙算都贏過真人', tier: 3, shape: 'diamond', color: 'gold', icon: 'pentad',
     check: (s) => (['plane', 'ship', 'ab', 'range', 'color'] as const).every((m) => s.modes[m].wins >= 1) },
   { id: 'review_sharp', name: '料事如神', desc: '尋機頭跟真人對戰（2 架以上、至少 8 砲），賽後覆盤的推理分數 85 分以上', tier: 3, shape: 'hex', color: 'teal', icon: 'lens',

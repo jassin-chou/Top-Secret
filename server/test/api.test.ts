@@ -855,6 +855,38 @@ test('trio room over HTTP: host adds computers and starts; hidden cards stay pri
   await assert.rejects(a('play', { gameId: id, move: { do: 'dance' } }), /沒有這個動作/);
 });
 
+test('pairs room over HTTP: the layout stays secret, players take turns, and the result is saved', async () => {
+  const { renderInvite } = await import('../src/core/invite.js');
+  const [a, b] = [client('token-pairs-aaaaaaaaaaa'), client('token-pairs-bbbbbbbbbbb')];
+  const { game } = await a('create', { name: '記記', settings: { mode: 'pairs', face: 'poker', cards: 12, back: 'red' } });
+  const html = await renderInvite(store, game.id, 'https://x.test');
+  assert.match(html, /記記 邀請你玩「對對碰」/);
+  assert.match(html, /撲克牌 12 張/);
+  assert.match(html, /og\/pairs\.png/);
+  await b('join', { gameId: game.id, name: '憶憶' });
+  let g = (await a('start', { gameId: game.id })).game;
+  const seen = await b('state', { gameId: game.id });
+  assert.equal(seen.game.pairs!.table.length, 12);
+  assert.ok(!JSON.stringify(seen).includes('"v"') && !seen.me?.cards, '看不到蓋著的牌');
+
+  // 兩個人都把看過的記下來，記得一對就收
+  const known = new Map<number, number>();
+  const calls = { [g.playerIds[0]]: a, [g.playerIds[1]]: b };
+  for (let guard = 0; g.status === 'playing' && guard < 400; guard++) {
+    const { table, open } = g.pairs!;
+    const left = table.map((_, i) => i).filter((i) => table[i] && i !== open[0]?.i);
+    const mate = (i: number) => left.find((j) => j !== i && known.has(i) && known.get(j) === known.get(i));
+    const i = open.length ? (mate(open[0].i) ?? left.find((j) => !known.has(j)) ?? left[0]) : (left.find((j) => mate(j) !== undefined) ?? left.find((j) => !known.has(j)) ?? left[0]);
+    g = (await calls[g.turn!]('play', { gameId: game.id, move: { do: 'pick', i } })).game;
+    for (const f of [...g.pairs!.open, ...(g.pairs!.turns.at(-1)?.open ?? [])]) known.set(f.i, Math.floor(f.v / 2));
+  }
+  assert.equal(g.status, 'finished');
+  assert.equal(g.pairs!.final!.length, 12);
+  const { entries } = await b<{ entries: Array<{ mode: string; vs: string; pairs: number; summary: string }> }>('history');
+  assert.deepEqual([entries[0].mode, entries[0].vs, entries[0].summary], ['pairs', 'friend', '2 人，撲克牌 12 張']);
+  assert.equal(entries[0].pairs, g.pairs!.won[g.playerIds[1]].length);
+});
+
 test('davinci invite card tells how many people are in; playing alone with computers is practice, not ranking', async () => {
   const { renderInvite } = await import('../src/core/invite.js');
   const me = client('token-davinci-aaaaaaaa');

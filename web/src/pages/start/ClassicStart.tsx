@@ -41,7 +41,7 @@ export function ClassicStart({ navigate }: LobbyProps) {
             </span>
           </span>
           <span className="choice-title">開新房間</span>
-          <span className="choice-desc">九種遊戲任你選，邀朋友來玩，或先跟電腦練習</span>
+          <span className="choice-desc">十種遊戲任你選，邀朋友來玩，或先跟電腦練習</span>
         </button>
         <button type="button" className="choice-card" onClick={() => go('/join')}>
           <span className="choice-art choice-art--code" aria-hidden="true">

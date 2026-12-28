@@ -13,6 +13,7 @@ export const MODE_GOAL: Record<GameMode, string> = {
   gomoku: '先連成五顆',
   trio: '靠記憶湊三張一樣的',
   davinci: '猜出別人的數字',
+  pairs: '靠記性收最多對',
 };
 
 export const MODE_NAME: Record<GameMode, string> = {
@@ -25,4 +26,5 @@ export const MODE_NAME: Record<GameMode, string> = {
   gomoku: '五子棋',
   trio: '三重奏',
   davinci: '達文西密碼',
+  pairs: '對對碰',
 };

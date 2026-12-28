@@ -50,7 +50,7 @@ export interface ShapeDef {
   cells: Cell[];
 }
 
-export type GameMode = 'plane' | 'ship' | 'ab' | 'range' | 'color' | 'checkers' | 'gomoku' | 'trio' | 'davinci';
+export type GameMode = 'plane' | 'ship' | 'ab' | 'range' | 'color' | 'checkers' | 'gomoku' | 'trio' | 'davinci' | 'pairs';
 
 /** 飛機版：每人 planes 架一樣形狀的飛機，找齊所有機頭獲勝 */
 export interface PlaneSettings {
@@ -151,6 +151,43 @@ export interface DavinciSettings {
   joker: boolean;
 }
 
+/** 對對碰的牌面 */
+export type PairsFace = 'fruit' | 'animal' | 'shape' | 'poker' | 'number';
+
+/**
+ * 對對碰：2～6 人。輪流翻兩張牌，一樣就收下再翻一次，收到最多對的人贏。
+ */
+export interface PairsSettings {
+  mode: 'pairs';
+  face: PairsFace;
+  /** 桌上總共幾張 */
+  cards: number;
+  /** 牌面全部同一個顏色（比較難記） */
+  mono: boolean;
+  /** 牌背的顏色（PAIRS_BACKS 的 key） */
+  back: string;
+}
+
+/** 對對碰翻開的一張牌：i 是桌上第幾個位置，v 是牌的編號（見 pairs.ts） */
+export interface PairsFlip {
+  i: number;
+  v: number;
+}
+
+/** 對對碰的公開狀態：沒翻開過的牌不在這裡 */
+export interface PairsState {
+  /** 每個位置的牌還在不在 */
+  table: boolean[];
+  /** 這一次已經翻開的牌（最多一張，翻第二張就會有結果） */
+  open: PairsFlip[];
+  /** 翻過的每一次（兩張）；最後一個就是「剛剛那次」，畫面會留著給大家看 */
+  turns: Array<{ by: string; open: PairsFlip[]; ok: boolean }>;
+  /** 每人收下了哪幾種 */
+  won: Record<string, number[]>;
+  /** 結束後公開整副牌 */
+  final?: number[] | null;
+}
+
 /** 三重奏翻開的一張牌 */
 export interface TrioReveal {
   /** 'table' 是桌上的牌，不然就是哪位玩家的手牌 */
@@ -227,7 +264,7 @@ export type BoardSettings = PlaneSettings | ShipSettings;
 export type CodeSettings = AbSettings | ColorSettings;
 
 /** 可以很多人玩、由開房的人按開始的玩法 */
-export type PartySettings = TrioSettings | DavinciSettings;
+export type PartySettings = TrioSettings | DavinciSettings | PairsSettings;
 
 export type Settings = BoardSettings | CodeSettings | RangeSettings | CheckersSettings | GomokuSettings | PartySettings;
 
@@ -321,6 +358,8 @@ export interface GameDoc {
   trio?: TrioState | null;
   /** 達文西密碼 */
   davinci?: DavinciState | null;
+  /** 對對碰 */
+  pairs?: PairsState | null;
   rematch: string[];
   round: number;
   seq: number;
@@ -346,14 +385,14 @@ export interface PrivateDoc {
   planes: Plane[] | null;
   /** 幾A幾B、珠璣妙算的密碼；終極密碼由系統（HOUSE_ID）保管 */
   secret: string | null;
-  /** 三重奏：手牌（由小到大）；達文西密碼：自己那一排（牌的編號，見 davinci.ts）。系統那份是桌上的牌／牌堆 */
+  /** 三重奏：手牌（由小到大）；達文西密碼：自己那一排（牌的編號，見 davinci.ts）。系統那份是桌上的牌／牌堆（對對碰也在這裡） */
   cards?: Array<number | null>;
   /** 達文西密碼：這回合拿到的牌 */
   drawn?: number | null;
 }
 
 /**
- * 不屬於任何玩家、只有後端讀得到的私密資料（終極密碼的數字、三重奏桌上的牌、達文西密碼的牌堆）。
+ * 不屬於任何玩家、只有後端讀得到的私密資料（終極密碼的數字、三重奏和對對碰桌上的牌、達文西密碼的牌堆）。
  * Firestore 規則只讓 uid 跟文件名稱相同的人讀，這個名字不會是任何人的 uid。
  */
 export const HOUSE_ID = '_house';

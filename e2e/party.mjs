@@ -1,4 +1,4 @@
-// 端對端實測（三重奏、達文西密碼）：線上房間加電腦、按開始、輪流玩到結束、有人離開、重播；手機上的按鈕不用往下滑。
+// 端對端實測（三重奏、達文西密碼、對對碰）：線上房間加電腦、按開始、輪流玩到結束、有人離開、重播；手機上的按鈕不用往下滑。
 // UI=classic node e2e/party.mjs 可以改測經典版
 import { BASE, openBrowser, setNick, shot, shotAll, step, watchErrors } from './helpers.mjs';
 
@@ -212,6 +212,53 @@ try {
   for (let i = 0; i < 3; i++) await B.getByRole('button', { name: '上一步' }).click();
   await fits(B, '重播');
   await shot(B, `p08-${ui}-davinci-replay-mobile`);
+
+  step('對對碰：選撲克牌、藍色牌背、12 張，兩個人加一台電腦');
+  await A.goto(`${BASE}#/new/pairs`);
+  await A.locator('.pr-faces .chip-option', { hasText: '撲克牌' }).click();
+  must((await A.getByText('圖案的顏色').count()) === 0, '撲克牌固定紅黑兩色');
+  await A.getByText('52 張（整副）').click();
+  await A.locator('.pr-faces .chip-option', { hasText: '動物' }).click();
+  must(await A.getByRole('radio', { name: /^36 張/ }).isChecked(), '動物最多 36 張');
+  await A.locator('.pr-faces .chip-option', { hasText: '撲克牌' }).click();
+  await A.getByText('12 張', { exact: true }).click();
+  await A.getByRole('radio', { name: '藍', exact: true }).check({ force: true });
+  await shot(A, `p09-${ui}-pairs-setup`);
+  const c = await openRoom('pairs', ['簡單']);
+  await A.getByRole('button', { name: '3 個人開始玩' }).click();
+  for (const p of [A, B]) await p.locator('.pr-table').waitFor();
+  const hidden = await view(B, c);
+  must(hidden.game.pairs.table.length === 12 && !JSON.stringify(hidden).includes('"v"'), '看不到蓋著的牌');
+  must(hidden.game.settings.back === 'blue' && hidden.game.settings.face === 'poker', '設定要跟選的一樣');
+
+  step('對對碰：翻牌、收下、換人，玩到收完；手機上整張桌子不用往下滑');
+  let pairsChecked = false;
+  await playOut(async (p) => {
+    const cards = p.locator('.pr-card:not(:disabled)');
+    await cards.first().waitFor(quick);
+    if (p === B && !pairsChecked) {
+      pairsChecked = true;
+      await reachable(p, cards.last(), '最後一張牌');
+      await reachable(p, cards.first(), '第一張牌');
+      await fits(p, '對對碰');
+      await shot(p, `p10-${ui}-pairs-mobile`);
+      await cards.first().click(quick);
+      await p.locator('.pr-card.is-open .pr-poker').waitFor(quick);
+      return;
+    }
+    await (await some(cards)).click(quick);
+  }, 420_000);
+  await A.locator('dialog.result[open]').getByRole('button', { name: '看大家收的牌' }).click();
+  must((await A.locator('.pr-collections .pr-mini').count()) === 6, '六對都要列出來');
+  await shot(A, `p11-${ui}-pairs-end`);
+  await B.goto(`${BASE}#/history/${c}-1`);
+  await B.locator('.pr-replay').waitFor();
+  await B.getByRole('button', { name: '回到開局' }).click();
+  must((await B.locator('.pr-replay .pr-mini').count()) === 12, '開局要有 12 張牌');
+  await B.getByRole('button', { name: '下一步' }).click();
+  must((await B.locator('.pr-replay .is-hit, .pr-replay .is-miss').count()) === 2, '翻的兩張要標出來');
+  await fits(B, '對對碰重播');
+  await shot(B, `p12-${ui}-pairs-replay-mobile`);
 
   step('跟電腦練習：三台電腦，達文西密碼加「－」');
   await B.goto(`${BASE}#/new/davinci`);

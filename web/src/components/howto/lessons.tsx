@@ -6,6 +6,7 @@ import { CheckersGoal, CheckersHops, CheckersSuper } from './checkers';
 import { AbCompare, AbCrack, ColorCompare, ColorCrack } from './code';
 import { DavinciGuess, DavinciSort, DavinciTurn } from './davinci';
 import { GomokuFive, GomokuRules } from './gomoku';
+import { PairsFlipping, PairsLead, PairsMatch } from './pairs';
 import { RangeCall, RangeMiddle } from './range';
 import { HINTS, RULES } from './rules';
 import { TrioAsk, TrioFlip, TrioGoal } from './trio';
@@ -50,6 +51,11 @@ const LESSONS: Record<GameMode, Array<[title: string, Demo: ComponentType]>> = {
     ['由小到大排，黑的在左邊', DavinciSort],
     ['看顏色和位置，猜是幾', DavinciGuess],
     ['一回合怎麼走', DavinciTurn],
+  ],
+  pairs: [
+    ['翻兩張，一樣就收下', PairsFlipping],
+    ['怎樣算一對', PairsMatch],
+    ['收最多對的人贏', PairsLead],
   ],
 };
 

@@ -226,6 +226,16 @@ function iconPaths(icon: MedalIcon, c: string, bg: string): ReactNode {
           <path d="M10.6 6.4a1 1 0 1 1 1.4 1l-.4.7M11.6 10.2v.1" {...stroke} strokeWidth={1.1} />
         </>
       );
+    case 'pairs':
+      // 兩張一樣的牌：對對碰
+      return (
+        <>
+          <rect x="1.2" y="2.6" width="7.4" height="10.8" rx="1.7" transform="rotate(-7 4.900 8)" fill={c} />
+          <rect x="7.600" y="2.600" width="7.400" height="10.800" rx="1.700" transform="rotate(7 11.300 8)" fill={c} stroke={bg} strokeWidth={1} />
+          <circle cx="4.300" cy="8" r="1.700" fill={bg} />
+          <circle cx="11.400" cy="8" r="1.700" fill={bg} />
+        </>
+      );
     case 'fiveRow':
       // 五顆連成一線
       return (

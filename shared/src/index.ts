@@ -10,6 +10,8 @@ export * from './trio.js';
 export * from './trioBot.js';
 export * from './davinci.js';
 export * from './davinciBot.js';
+export * from './pairs.js';
+export * from './pairsBot.js';
 export * from './party.js';
 export * from './lookback.js';
 export * from './bot.js';
