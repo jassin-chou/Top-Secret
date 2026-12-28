@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import './styles.css';
 import './styles/party.css';
+import './styles/pairs.css';
 import './styles/howto.css';
 import './styles/version.css';
 import './styles/phone.css';

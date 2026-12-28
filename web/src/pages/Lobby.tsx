@@ -165,6 +165,7 @@ const MODE_DESC: Record<GameMode, string> = {
   gomoku: '兩人輪流在棋盤上下黑白子，先把五顆連成一直線（橫、直、斜都可以）的人獲勝。',
   trio: '2～6 人。一次翻一張牌，靠記憶湊齊三張一樣的，先收下三組的人獲勝。',
   davinci: '2～4 人。每人一排黑白數字牌，輪流猜別人蓋著的數字，最後還沒被猜光的人獲勝。',
+  pairs: '2～6 人。輪流翻兩張牌，一樣就收下，靠記性收到最多對的人獲勝。圖案、張數、顏色都可以選。',
 };
 
 export function ModeStep({ navigate }: LobbyProps) {

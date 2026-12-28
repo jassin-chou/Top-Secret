@@ -10,12 +10,13 @@ import { ALL_MODES } from './modes.js';
 import { isBot } from './record.js';
 import { TABLE, TRIO_PLAYERS } from './trio.js';
 import { DASH, DAVINCI_PLAYERS } from './davinci.js';
+import { PAIRS_FACES, PAIRS_PLAYERS, bestPairsRun, maxPairsCards } from './pairs.js';
 import { CELLS, checkerColorOf, hopCount, pegColor, seatsFor } from './checkers.js';
 import { isBoardSettings, pieceCount, validatePlacement } from './plane.js';
 import { codeLength, codeSymbols, isCodeSettings } from './code.js';
 import { reviewShots, summarizeReview } from './review.js';
 import { HOUSE_ID } from './types.js';
-import type { DvEvent, GameDoc, GameMode, GameRecord, Guess, Plane, PlaneSettings, Settings, Shot, ShotResult } from './types.js';
+import type { DvEvent, GameDoc, GameMode, GameRecord, Guess, PairsSettings, Plane, PlaneSettings, Settings, Shot, ShotResult } from './types.js';
 
 /** 飛機版覆盤摘要：推理分數、幾砲打在最好的格子、最幸運的一砲、幾次推到 100% */
 export interface PlaneReviewStats {
@@ -61,6 +62,14 @@ export interface GameDetail {
   gomoku?: GomokuDetail;
   trio?: TrioDetail;
   davinci?: DavinciDetail;
+  pairs?: PairsDetail;
+}
+
+/** 對對碰：整副牌（牌的編號）和每一次翻了哪兩個位置；p 是第幾位玩家 */
+export interface PairsDetail {
+  players: Array<{ name: string; me: boolean }>;
+  cards: number[];
+  turns: Array<{ p: number; ok: boolean; open: number[] }>;
 }
 
 /** 三重奏：開局的牌和每一回合翻了什麼。s 是 -1 代表桌上，否則是第幾位玩家 */
@@ -137,11 +146,13 @@ export interface HistoryEntry {
   closeCall?: boolean;
   /** 跳棋：我一步最多連跳幾次 */
   longestHop?: number;
-  /** 跳棋、三重奏、達文西密碼：這局幾個人玩 */
+  /** 跳棋、三重奏、達文西密碼、對對碰：這局幾個人玩 */
   players?: number;
   /** 三重奏：我收下了哪幾組 */
   trios?: number[];
-  /** 達文西密碼：一回合最多連續猜中幾張 */
+  /** 對對碰：我收下幾對 */
+  pairs?: number;
+  /** 達文西密碼、對對碰：一回合最多連續猜中幾張、連續收下幾對 */
   bestRun?: number;
   finishedAt: number;
   /** 逐步紀錄（加入這個功能之前打的局沒有） */
@@ -158,6 +169,7 @@ export function settingsSummary(s: Settings): string {
   if (s.mode === 'checkers') return `${s.players} 人、每人 ${s.pieces} 顆${s.superJump ? '，超級跳' : ''}${s.assist ? '' : '，自己跳'}`;
   if (s.mode === 'trio') return s.rule === 'simple' ? '簡單規則' : '進階規則';
   if (s.mode === 'davinci') return s.joker ? '有「－」牌' : '經典';
+  if (s.mode === 'pairs') return `${PAIRS_FACES[s.face].name} ${s.cards} 張${s.mono ? '，單色' : ''}`;
   if (s.mode === 'gomoku') return `${s.size} 路，${s.rule === 'exact' ? '標準規則（長連不算）' : '自由規則'}`;
   if (s.mode === 'range') return `1～${s.max}`;
   if (s.mode === 'color') return `${s.pegs} 顆珠子、${s.colors} 種顏色${s.repeat ? '，顏色可重複' : ''}`;
@@ -200,6 +212,10 @@ export function historyEntryFor(
     entry.hits = dvGuessesOf(g, uid).filter((e) => e.ok).length;
     entry.bestRun = bestRun(g, uid);
   }
+  if (g.pairs) {
+    entry.pairs = g.pairs.won[uid]?.length ?? 0;
+    entry.bestRun = bestPairsRun(g.pairs, uid);
+  }
   if (g.settings.mode === 'checkers') {
     entry.players = g.playerIds.length;
     entry.longestHop = Math.max(0, ...(g.moves ?? []).filter((m) => m.by === uid).map((m) => hopCount(m.path)));
@@ -234,6 +250,7 @@ function countMoves(g: GameDoc, uid: string): number {
   if (g.settings.mode === 'gomoku') return mine(g.stones);
   if (g.trio) return mine(g.trio.turns);
   if (g.davinci) return dvGuessesOf(g, uid).length;
+  if (g.pairs) return mine(g.pairs.turns);
   return g.guesses?.[uid]?.length ?? 0;
 }
 
@@ -314,7 +331,18 @@ export function gameDetail(rec: GameRecord, uid: string, opp: string): GameDetai
   }
   if (rec.pub.trio) detail.trio = trioDetail(rec.pub, uid);
   if (rec.pub.davinci) detail.davinci = davinciDetail(rec.pub, uid);
+  if (rec.pub.pairs) detail.pairs = pairsDetail(rec.pub, uid);
   return detail;
+}
+
+function pairsDetail(g: GameDoc, uid: string): PairsDetail {
+  const { final, turns } = g.pairs!;
+  const ids = g.playerIds;
+  return {
+    players: ids.map((id) => ({ name: g.players[id]?.name ?? '', me: id === uid })),
+    cards: [...(final ?? [])],
+    turns: turns.map((t) => ({ p: ids.indexOf(t.by), ok: t.ok, open: t.open.map((o) => o.i) })),
+  };
 }
 
 function trioDetail(g: GameDoc, uid: string): TrioDetail {
@@ -433,6 +461,11 @@ export function normalizePracticeEntry(raw: unknown, now: number): HistoryEntry 
     if (mode === 'davinci' && o.bestRun !== undefined) entry.bestRun = count(o.bestRun, '連續猜中');
     if (mode === 'trio' && isInts(o.trios, 1, 12, 12)) entry.trios = o.trios;
   }
+  if (mode === 'pairs') {
+    if (isInt(o.players, 2, PAIRS_PLAYERS.max)) entry.players = o.players;
+    if (o.pairs !== undefined) entry.pairs = count(o.pairs, '收下幾對');
+    if (o.bestRun !== undefined) entry.bestRun = count(o.bestRun, '連續收下');
+  }
   if (BOT_LEVELS.includes(o.level as BotLevel)) entry.level = o.level as BotLevel;
   const detail = normalizeDetail(o.detail, mode);
   if (detail) entry.detail = detail;
@@ -538,6 +571,10 @@ export function normalizeDetail(raw: unknown, mode: GameMode): GameDetail | null
     const davinci = normalizeDavinci(o.davinci);
     return davinci && { settings, meFirst: o.meFirst === true, me: {}, opp: {}, davinci };
   }
+  if (settings.mode === 'pairs') {
+    const pairs = normalizePairs(o.pairs, settings);
+    return pairs && { settings, meFirst: o.meFirst === true, me: {}, opp: {}, pairs };
+  }
   const me = normalizeSide(o.me, settings);
   const opp = normalizeSide(o.opp, settings);
   if (!me || !opp) return null;
@@ -613,6 +650,19 @@ function normalizeTrio(raw: unknown): TrioDetail | null {
     turns.push({ p: x.p, ok: x.ok === true, open });
   }
   return { players, table: o.table, turns };
+}
+
+function normalizePairs(raw: unknown, { face, cards: size }: PairsSettings): PairsDetail | null {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  const players = normalizePlayers(o.players, PAIRS_PLAYERS.max, () => ({}));
+  if (!players || !isInts(o.cards, 0, maxPairsCards(face) - 1, size) || new Set(o.cards).size !== size) return null;
+  if (!Array.isArray(o.turns) || o.turns.length > 2000) return null;
+  const turns: PairsDetail['turns'] = [];
+  for (const x of o.turns as Array<Record<string, unknown>>) {
+    if (!isInt(x?.p, 0, players.length - 1) || !isInts(x.open, 0, size - 1, 2) || x.open.length !== 2) return null;
+    turns.push({ p: x.p, ok: x.ok === true, open: x.open });
+  }
+  return { players, cards: o.cards, turns };
 }
 
 const STEP_KINDS: DavinciStep['t'][] = ['draw', 'guess', 'place', 'open', 'leave'];

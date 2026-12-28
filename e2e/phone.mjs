@@ -1,4 +1,4 @@
-// 端對端實測（手機）：版本紀錄、九個遊戲的「怎麼玩」圖解每一步都點得動；現在要按的按鈕不用往下滑；分享連結。兩種外觀都跑一次。
+// 端對端實測（手機）：版本紀錄、十個遊戲的「怎麼玩」圖解每一步都點得動；現在要按的按鈕不用往下滑；分享連結。兩種外觀都跑一次。
 import { BASE, cellPoint, openBrowser, readLessons, setNick, shot, shotAll, step, watchErrors } from './helpers.mjs';
 
 const must = (ok, msg) => {
@@ -160,6 +160,35 @@ for (const ui of ['fresh', 'classic']) {
           await says('攤開');
         },
       ],
+      pairs: [
+        async () => {
+          // 一張一張記下來，直到收完四對
+          const cards = lesson.locator('.lesson-pairs > *');
+          for (let i = 0; i < 60 && !(await say.innerText()).includes('全部收完'); i++) {
+            const free = lesson.locator('.pr-card:not(:disabled)');
+            if (await free.count()) await free.nth(Math.floor(Math.random() * (await free.count()))).click({ timeout: 500 }).catch(() => {});
+            else await P.waitForTimeout(150);
+          }
+          must((await cards.count()) === 8, '要有八個位置');
+        },
+        async () => {
+          await button('撲克牌').click();
+          const picks = lesson.locator('.lesson-pick');
+          await picks.nth(0).click();
+          await picks.nth(1).click();
+          await says('同樣是紅色或黑色');
+          await picks.nth(0).click();
+          await picks.nth(2).click();
+          await says('就是一對');
+        },
+        async () => {
+          await button(/^小明收下一對/).click();
+          await button(/^你收下一對/).click();
+          await says('先收到的小明領先');
+          await button(/^你收下一對/).click();
+          await says('你收最多');
+        },
+      ],
     };
 
     for (const [mode, plays] of Object.entries(PLAY)) {
@@ -172,7 +201,7 @@ for (const ui of ['fresh', 'classic']) {
         await P.waitForTimeout(150);
         await fits(`${mode} 第 ${n} 步`);
         await onScreen(P.locator('.lesson-foot .btn').last(), `${mode} 第 ${n} 步的「下一步」`);
-        must(await lesson.locator('svg, .lesson-number, .lesson-split, .lesson-card, .lesson-chip, .dv-tile, .lesson-cell').count(), `${mode} 第 ${n} 步要有圖`);
+        must(await lesson.locator('svg, .lesson-number, .lesson-split, .lesson-card, .lesson-chip, .dv-tile, .lesson-cell, .pr-card, .pr-mini').count(), `${mode} 第 ${n} 步要有圖`);
         await plays[n - 1]();
         await P.screenshot({ path: new URL(`./screens/h-${ui}-${mode}-${n}.png`, import.meta.url).pathname });
       });

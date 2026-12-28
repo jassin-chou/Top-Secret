@@ -6,7 +6,7 @@
  * 也看不到網址 # 後面的部分，所以邀請連結要指到這個由伺服器產生的頁面：
  * 卡片顯示「誰邀請你玩哪一種」，真人打開後立刻轉到 /#/r/<房號> 進房。
  */
-import { isParty, isRoomExpired, maxPlayers, normalizeRoomCode, type GameDoc, type GameMode } from '@planehunt/shared';
+import { PAIRS_FACES, isParty, isRoomExpired, maxPlayers, normalizeRoomCode, type GameDoc, type GameMode } from '@planehunt/shared';
 import type { GameStore } from '../store/types.js';
 
 export const MODE_TITLE: Record<GameMode, string> = {
@@ -19,6 +19,7 @@ export const MODE_TITLE: Record<GameMode, string> = {
   gomoku: '五子棋',
   trio: '三重奏',
   davinci: '達文西密碼',
+  pairs: '對對碰',
 };
 
 const MODE_PITCH: Record<GameMode, string> = {
@@ -31,6 +32,7 @@ const MODE_PITCH: Record<GameMode, string> = {
   gomoku: '輪流下黑白子，先把五顆棋子連成一直線（橫、直、斜都可以）的人獲勝',
   trio: '一次翻一張牌，靠記憶湊齊三張一樣的，先收下三組的人獲勝',
   davinci: '每人一排黑白數字牌，輪流猜別人蓋著的數字，最後還沒被猜光的人獲勝',
+  pairs: '輪流翻開兩張牌，一樣就收下，靠記性收到最多對的人獲勝',
 };
 
 const SITE = '絕對機密 Top Secret';
@@ -44,6 +46,7 @@ export function inviteRules(g: GameDoc): string {
   }
   if (s.mode === 'trio') return `2～6 人，${s.rule === 'simple' ? '簡單規則' : '進階規則（要湊兩組有關聯的）'}`;
   if (s.mode === 'davinci') return `2～4 人${s.joker ? '，有「－」牌' : ''}`;
+  if (s.mode === 'pairs') return `2～6 人，${PAIRS_FACES[s.face].name} ${s.cards} 張${s.mono ? '（單色）' : ''}`;
   if (s.mode === 'gomoku') return `${s.size} 路棋盤，${s.rule === 'exact' ? '標準規則（剛好五顆才算）' : '自由規則（五顆以上都算）'}`;
   if (s.mode === 'range') return `密碼在 1～${s.max} 之間`;
   if (s.mode === 'color') return `${s.pegs} 顆珠子、${s.colors} 種顏色${s.repeat ? '（顏色可以重複）' : ''}`;

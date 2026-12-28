@@ -192,9 +192,22 @@ function davinciArt() {
   return `<svg width="460" height="280" viewBox="0 0 460 280">${parts.join('')}<rect x="0" y="228" width="452" height="16" rx="8" fill="#c9a660"/></svg>`;
 }
 
+function pairsArt() {
+  // 兩排牌：翻開的兩張一樣，其他蓋著
+  const heart = 'M0 34C-38 10-38-28-14-28-6-28 0-22 0-14 0-22 6-28 14-28 38-28 38 10 0 34z';
+  const card = (x, y, up) => {
+    const box = `x="${x}" y="${y}" width="102" height="134" rx="18"`;
+    if (up) return `<rect ${box} fill="#fff" stroke="${RED}" stroke-width="7"/><path d="${heart}" transform="translate(${x + 51} ${y + 64})" fill="${RED}"/>`;
+    const dots = [28, 51, 74].flatMap((dx) => [36, 67, 98].map((dy) => `<circle cx="${x + dx}" cy="${y + dy}" r="5" fill="#fff" opacity=".35"/>`)).join('');
+    return `<rect ${box} fill="${INK}"/>${dots}`;
+  };
+  const cards = [0, 1, 2, 3, 4, 5].map((i) => card(16 + (i % 3) * 124, 26 + Math.floor(i / 3) * 158, i === 1 || i === 3));
+  return `<svg width="400" height="340" viewBox="0 0 400 340">${cards.join('')}</svg>`;
+}
+
 function homeArt() {
   const chip = (t) => `<span style="padding:4px 22px;border:3px solid ${INK};border-radius:999px;font-size:27px;color:${INK};background:#fff">${t}</span>`;
-  const games = ['尋機頭', '海戰棋', '幾A幾B', '終極密碼', '珠璣妙算', '跳棋', '五子棋', '三重奏', '達文西密碼'];
+  const games = ['尋機頭', '海戰棋', '幾A幾B', '終極密碼', '珠璣妙算', '跳棋', '五子棋', '三重奏', '達文西密碼', '對對碰'];
   return `<div style="display:flex;flex-wrap:wrap;gap:12px;width:400px">${games.map(chip).join('')}</div>`;
 }
 
@@ -208,6 +221,7 @@ const PAGES = {
   gomoku: { kicker: '朋友邀請你來下棋', title: '五子棋', sub: '輪流下黑白子，先把五顆<br>連成一直線就贏', art: gomokuArt() },
   trio: { kicker: '朋友邀請你來玩牌', title: '三重奏', sub: '2～6 人一起玩，靠記憶湊齊<br>三張一樣的就收下', art: trioArt() },
   davinci: { kicker: '朋友邀請你來對戰', title: '達文西密碼', size: 104, sub: '2～4 人輪流猜別人蓋著的數字，<br>最後還有秘密的人就贏', art: davinciArt() },
+  pairs: { kicker: '朋友邀請你來玩牌', title: '對對碰', sub: '2～6 人輪流翻牌，靠記性<br>收到最多對的人贏', art: pairsArt() },
   home: { kicker: '跟朋友線上對戰', title: '絕對機密', sub: '藏好你的機密，看誰先破解對方', art: homeArt() },
 };
 

@@ -1,4 +1,4 @@
-/** 三重奏、達文西密碼共用的部分：玩家的動作入口、讓電腦走一步 */
+/** 三重奏、達文西密碼、對對碰共用的部分：玩家的動作入口、讓電腦走一步 */
 import type { BotLevel } from './bot.js';
 import {
   arrangeDavinci,
@@ -11,15 +11,17 @@ import {
 } from './davinci.js';
 import { chooseDavinciColor, chooseDavinciGuess, chooseDavinciSlot } from './davinciBot.js';
 import { GameError } from './errors.js';
+import { pickPair } from './pairs.js';
+import { choosePairsPick } from './pairsBot.js';
 import type { Rng } from './record.js';
 import { revealTrio } from './trio.js';
 import { chooseTrioPick } from './trioBot.js';
 import type { GameDoc, GameRecord, Settings } from './types.js';
 
 /** 人數不固定、由開房的人按「開始」的玩法 */
-export const isParty = (settings: Settings) => settings.mode === 'trio' || settings.mode === 'davinci';
+export const isParty = (settings: Settings) => settings.mode === 'trio' || settings.mode === 'davinci' || settings.mode === 'pairs';
 
-/** 玩家在這兩種遊戲裡能做的事（瀏覽器送來的，格式要再檢查） */
+/** 玩家在這幾種遊戲裡能做的事（瀏覽器送來的，格式要再檢查） */
 export type PartyMove =
   | { do: 'flip'; from: string; i: number }
   | { do: 'take'; black: number }
@@ -28,7 +30,8 @@ export type PartyMove =
   | { do: 'guess'; to: string; k: number; v: number }
   | { do: 'stop'; at?: number }
   | { do: 'place'; at: number }
-  | { do: 'open'; k: number };
+  | { do: 'open'; k: number }
+  | { do: 'pick'; i: number };
 
 export function partyMove(rec: GameRecord, uid: string, raw: unknown, now: number, rng: Rng = Math.random): GameRecord {
   const o = (raw ?? {}) as Record<string, unknown>;
@@ -53,6 +56,8 @@ export function partyMove(rec: GameRecord, uid: string, raw: unknown, now: numbe
       return placeDavinci(rec, uid, int(o.at), now);
     case 'open':
       return openDavinci(rec, uid, int(o.k), now);
+    case 'pick':
+      return pickPair(rec, uid, int(o.i), now);
   }
   throw new GameError('BAD_REQUEST', '沒有這個動作');
 }
@@ -65,6 +70,7 @@ export function partyBotStep(input: GameRecord, bot: string, level: BotLevel, no
     const pick = chooseTrioPick({ state: g.trio, ids: g.playerIds, me: bot, hand: cards, rule: g.settings.rule, level }, rng);
     return revealTrio(input, bot, pick.from, pick.i, now);
   }
+  if (g.pairs) return pickPair(input, bot, choosePairsPick(g.pairs, bot, level, rng), now);
   const state = g.davinci;
   if (g.settings.mode !== 'davinci' || !state) return input;
   const drawn = input.priv[bot]?.drawn ?? null;
@@ -82,6 +88,11 @@ export function partyBotStep(input: GameRecord, bot: string, level: BotLevel, no
 /** 電腦走下一步之前要等多久（毫秒）：剛翻完牌、剛猜完要留時間給大家看 */
 export function partyBotDelay(g: GameDoc): number {
   if (g.trio) return g.trio.open.length ? 1100 : g.trio.turns.length ? 2600 : 1300;
+  if (g.pairs) {
+    // 沒中的兩張牌要留久一點，大家才記得住
+    const prev = g.pairs.turns.at(-1);
+    return g.pairs.open.length ? 1200 : prev ? (prev.ok ? 1500 : 2600) : 1300;
+  }
   const last = g.davinci?.log.at(-1);
   if (g.davinci?.phase === 'draw') return last ? 1900 : 1200;
   return last?.t === 'guess' ? 1900 : 1400;

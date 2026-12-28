@@ -13,6 +13,7 @@ import {
   DEFAULT_TRIO,
   ALL_MODES,
   isParty,
+  normalizePairsSettings,
   maxPlayers,
   type TrioSettings,
   DEFAULT_RANGE_MAX,
@@ -50,6 +51,7 @@ import { ShapeEditor } from '../components/ShapeEditor';
 import { FleetPreview, ShipIcon } from '../components/Fleet';
 import { Peg } from '../components/Pegs';
 import { SuperJumpHelp } from '../components/SuperJumpHelp';
+import { PairsSetup, type PairsChoice } from '../components/pairs/PairsSetup';
 import { PegColorPicker, preferredPegColor, savePegColor } from '../components/PegColorPicker';
 
 const SETTINGS_KEY = 'planehunt.lastSettings';
@@ -81,7 +83,8 @@ interface Saved {
   gmRule: GomokuRule;
   trioRule: TrioSettings['rule'];
   dvJoker: boolean;
-  /** 三重奏、達文西密碼練習時幾台電腦 */
+  pairs: PairsChoice;
+  /** 人數不固定的玩法，練習時幾台電腦 */
   bots: number;
 }
 
@@ -111,6 +114,7 @@ function loadSaved(): Saved {
     gmRule: DEFAULT_GOMOKU.rule,
     trioRule: DEFAULT_TRIO.rule,
     dvJoker: DEFAULT_DAVINCI.joker,
+    pairs: normalizePairsSettings({}),
     bots: 2,
   };
   try {
@@ -144,10 +148,20 @@ function loadSaved(): Saved {
       gmRule: s.gmRule === 'exact' ? 'exact' : 'free',
       trioRule: s.trioRule === 'spicy' ? 'spicy' : 'simple',
       dvJoker: s.dvJoker === true,
+      pairs: savedPairs(s.pairs),
       bots: okInt(s.bots, 1, 5) ? s.bots! : 2,
     };
   } catch {
     return fallback;
+  }
+}
+
+/** 上次的對對碰設定；存的東西不認得就用預設 */
+function savedPairs(raw: unknown): PairsChoice {
+  try {
+    return normalizePairsSettings((raw ?? {}) as Record<string, unknown>);
+  } catch {
+    return normalizePairsSettings({});
   }
 }
 
@@ -195,9 +209,10 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
   // 五子棋
   const [gmSize, setGmSize] = useState(saved.gmSize);
   const [gmRule, setGmRule] = useState<GomokuRule>(saved.gmRule);
-  // 三重奏、達文西密碼
+  // 三重奏、達文西密碼、對對碰
   const [trioRule, setTrioRule] = useState(saved.trioRule);
   const [dvJoker, setDvJoker] = useState(saved.dvJoker);
+  const [pairs, setPairs] = useState(saved.pairs);
   const [bots, setBots] = useState(saved.bots);
   // 自己的棋子顏色：記在這台裝置上，進房間後自動換成它
   const [pegPref, setPegPref] = useState(() => preferredPegColor() ?? 'ink');
@@ -243,6 +258,9 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
   } else if (mode === 'davinci') {
     status = { text: '', error: false };
     settings = { mode: 'davinci', joker: dvJoker };
+  } else if (mode === 'pairs') {
+    status = { text: '', error: false };
+    settings = normalizePairsSettings({ ...pairs });
   } else if (mode === 'gomoku') {
     status = { text: '', error: false };
     settings = { mode: 'gomoku', size: gmSize, rule: gmRule };
@@ -325,6 +343,7 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
         gmRule,
         trioRule,
         dvJoker,
+        pairs,
         bots,
       };
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
@@ -476,6 +495,8 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
           </div>
         </fieldset>
       )}
+
+      {mode === 'pairs' && <PairsSetup value={pairs} onChange={setPairs} />}
 
       {mode === 'davinci' && (
         <fieldset className="setting">

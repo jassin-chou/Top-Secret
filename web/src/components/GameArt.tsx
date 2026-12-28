@@ -123,6 +123,22 @@ const ART: Record<GameMode, ReactNode> = {
       <rect x="2" y="56" width="68" height="6" rx="3" fill="#d9b67c" />
     </>
   ),
+  pairs: (
+    <>
+      <rect x="21" y="6" width="30" height="42" rx="8" fill="var(--brand)" />
+      <g fill="#ffffff" opacity=".45">
+        <circle cx="30" cy="14" r="2.2" />
+        <circle cx="42" cy="14" r="2.2" />
+        <circle cx="36" cy="20" r="2.2" />
+      </g>
+      <g stroke="#dfe7ec" strokeWidth="2">
+        <rect x="6" y="23" width="29" height="42" rx="8" transform="rotate(-8 20 44)" fill="#ffffff" />
+        <rect x="37" y="23" width="29" height="42" rx="8" transform="rotate(8 52 44)" fill="#ffffff" />
+      </g>
+      <path d="M0 10C-11 3-11-8-4-8-1.500-8 0-6 0-4.500 0-6 1.500-8 4-8 11-8 11 3 0 10z" transform="translate(20.500 44) rotate(-8)" fill="#e5575a" />
+      <path d="M0 10C-11 3-11-8-4-8-1.500-8 0-6 0-4.500 0-6 1.500-8 4-8 11-8 11 3 0 10z" transform="translate(51.500 44) rotate(8)" fill="#e5575a" />
+    </>
+  ),
   gomoku: (
     <>
       <rect x="3" y="3" width="66" height="66" rx="16" fill="#f7dfb4" />

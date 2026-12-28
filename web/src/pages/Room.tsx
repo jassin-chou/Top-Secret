@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   checkerColorOf,
+  PAIRS_FACES,
   isParty,
   isRoomExpired,
   maxPlayers,
@@ -26,8 +27,10 @@ import { ColorBattle, ColorSetup } from './ColorGame';
 import { RangeBattle } from './RangeGame';
 import { CheckersBattle } from './CheckersGame';
 import { GomokuBattle } from './GomokuGame';
+import { PairsGame } from './PairsGame';
 import { TrioGame, trioGoal } from './TrioGame';
 import { DavinciGame, DavinciSetup } from './DavinciGame';
+import { MiniPair } from '../components/pairs/PairCard';
 import { TrioCard } from '../components/trio/TrioCard';
 import { DvTile } from '../components/davinci/Tile';
 import { SeatList } from '../components/room/SeatList';
@@ -280,6 +283,8 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
       {reconnecting}
       {game.settings.mode === 'trio' ? (
         <TrioGame game={game} me={me} uid={uid} act={act} botAct={quietAct} onLeave={leave} roomLabel={roomLabel} />
+      ) : game.settings.mode === 'pairs' ? (
+        <PairsGame game={game} me={me} uid={uid} act={act} botAct={quietAct} onLeave={leave} roomLabel={roomLabel} />
       ) : game.settings.mode === 'davinci' ? (
         game.status === 'placing' ? (
           <DavinciSetup game={game} me={me} uid={uid} act={act} botAct={quietAct} onLeave={leave} roomLabel={roomLabel} />
@@ -549,6 +554,23 @@ export function RuleSummary({ settings }: { settings: Settings }) {
         <p>
           <span className="rule-line">三重奏：2～6 人，湊三張一樣的</span>
           <span className="rule-line muted">{trioGoal(settings.rule)}，就贏了</span>
+        </p>
+      </div>
+    );
+  }
+  if (settings.mode === 'pairs') {
+    return (
+      <div className="rule-summary">
+        <span className="mini-cards" aria-hidden="true">
+          <MiniPair v={6} look={settings} />
+          <MiniPair look={settings} />
+          <MiniPair v={7} look={settings} />
+        </span>
+        <p>
+          <span className="rule-line">
+            對對碰：{PAIRS_FACES[settings.face].name} {settings.cards} 張{settings.mono ? '，單色' : ''}
+          </span>
+          <span className="rule-line muted">2～6 人，翻到一樣的就收下，收最多對的人贏</span>
         </p>
       </div>
     );

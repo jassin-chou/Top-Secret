@@ -13,12 +13,13 @@ function storable(v: unknown, path: string) {
   } else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) storable(x, `${path}.${k}`);
 }
 
-test('whole games of both party modes only ever hold data that Firestore accepts, and always end', () => {
+test('whole games of every party mode only ever hold data that Firestore accepts, and always end', () => {
   const rooms: Array<[object, BotLevel[]]> = [
     [{ mode: 'trio' }, ['easy', 'normal', 'hard', 'hard', 'easy']],
     [{ mode: 'trio', rule: 'spicy' }, ['hard']],
     [{ mode: 'davinci' }, ['easy', 'hard']],
     [{ mode: 'davinci', joker: true }, ['normal', 'hard', 'easy']],
+    [{ mode: 'pairs', face: 'poker', cards: 24 }, ['normal', 'hard', 'easy']],
   ];
   for (const [settings, bots] of rooms) {
     for (let round = 0; round < 8; round++) {

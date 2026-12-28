@@ -640,7 +640,7 @@ try {
   await A.getByRole('heading', { name: '排行榜' }).waitFor();
   await A.getByRole('heading', { name: '登入 Google 才會上榜' }).waitFor();
   await A.locator('.medal-card.is-earned', { hasText: '初登場勝利' }).waitFor();
-  await A.getByText(/已獲得 \d+ \/ 43/).waitFor();
+  await A.getByText(/已獲得 \d+ \/ 45/).waitFor();
 
   step('排行榜：幾位（模擬的）Google 玩家互相打幾A幾B，名字用 Gmail 前綴');
   const G = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
@@ -738,14 +738,14 @@ try {
   if (overflow > 0) throw new Error(`手機版排行榜橫向溢出 ${overflow}px`);
 
   // ---------- 終極密碼：線上對戰（桌機 × 手機）----------
-  step('選玩法頁有九種玩法；打開「終極密碼怎麼玩」');
+  step('選玩法頁有十種玩法；打開「終極密碼怎麼玩」');
   const R1 = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   R1.on('pageerror', (e) => console.error('[R1 pageerror]', e.message));
   await R1.goto(BASE);
   await setNick(R1, '阿炸');
   await R1.getByRole('button', { name: /開新房間/ }).click();
   await R1.locator('.mode-big', { hasText: '跳棋' }).waitFor();
-  if ((await R1.locator('.mode-big').count()) !== 9) throw new Error('要有九種玩法');
+  if ((await R1.locator('.mode-big').count()) !== 10) throw new Error('要有十種玩法');
   await shot(R1, '25-modes');
   await R1.getByRole('button', { name: '終極密碼怎麼玩' }).click();
   await R1.getByRole('heading', { name: '終極密碼怎麼玩' }).waitFor();

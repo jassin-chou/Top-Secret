@@ -47,6 +47,7 @@ import { PEG_PALETTE, pegColor } from '@planehunt/shared';
 import { homeCount, moveWords } from './CheckersGame';
 import { GomokuBoard } from '../components/GomokuBoard';
 import { ReplayControls, useReplay } from '../components/Replay';
+import { PairsReplay } from './record/PairsReplay';
 import { DavinciReplay, TrioReplay } from './record/PartyReplay';
 import { OddsLayer, OddsTag, ReviewCard, ReviewScores, pct, usePlaneReviews, type ReviewSideData } from '../components/PlaneReview';
 
@@ -143,6 +144,8 @@ export function GameRecordPage({ backend, id, navigate }: Props) {
         <TrioReplay detail={d.trio} rule={d.settings.rule} />
       ) : d.davinci ? (
         <DavinciReplay detail={d.davinci} />
+      ) : d.pairs && d.settings.mode === 'pairs' ? (
+        <PairsReplay detail={d.pairs} look={d.settings} />
       ) : isParty(d.settings) ? (
         <p className="record-missing">這局沒有留下逐步紀錄。</p>
       ) : d.settings.mode === 'checkers' ? (

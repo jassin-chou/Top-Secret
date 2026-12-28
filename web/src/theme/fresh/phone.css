@@ -8,7 +8,7 @@
   }
 
   @media (max-width: 640px) {
-    /* ---------- 首頁：玩家、九種遊戲、房號都在第一個畫面 ---------- */
+    /* ---------- 首頁：玩家、十種遊戲、房號都在第一個畫面 ---------- */
 
     .fstart {
       gap: 10px;
@@ -16,7 +16,7 @@
 
     .hero {
       /* 剩多少高度就用多少 */
-      height: clamp(84px, calc(100svh - 506px), 190px);
+      height: clamp(84px, calc(100svh - 532px), 190px);
       border-radius: 24px;
     }
 
@@ -39,28 +39,24 @@
     }
 
     .games {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 8px;
     }
 
     .game-tile {
-      flex-direction: column-reverse;
-      justify-content: center;
-      gap: 6px;
-      min-height: 96px;
-      padding: 8px 2px;
-      border-radius: 20px;
-      text-align: center;
+      gap: 3px;
+      min-height: 70px;
+      padding: 5px 2px;
+      border-radius: 18px;
     }
 
     .game-tile-name {
-      font-size: 0.875rem;
+      font-size: 0.9375rem;
       line-height: 1.3;
     }
 
     .game-tile .game-art {
-      width: 46px;
-      height: 46px;
+      width: 38px;
+      height: 38px;
     }
 
     /* ---------- 選玩法 ---------- */
@@ -108,6 +104,15 @@
   @media (max-width: 640px) and (max-height: 630px) {
     .hero-go {
       display: none;
+    }
+
+    .game-tile {
+      min-height: 62px;
+    }
+
+    .game-tile .game-art {
+      width: 32px;
+      height: 32px;
     }
 
     .tr-mine {

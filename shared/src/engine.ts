@@ -57,6 +57,7 @@ import { DEFAULT_GOMOKU, GOMOKU_SIZES, chooseGomokuMove, fiveFrom } from './gomo
 import { DEFAULT_TRIO, TRIO_PLAYERS, revealRest, startTrio } from './trio.js';
 import { DAVINCI_PLAYERS, DEFAULT_DAVINCI, dvAlive, leaveDavinci, resumeDavinci, revealDavinci, startDavinci } from './davinci.js';
 import { isParty, partyBotStep } from './party.js';
+import { PAIRS_PLAYERS, normalizePairsSettings, revealPairs, startPairs } from './pairs.js';
 import { clone, emptyPrivate, endGame, isBot, isOnlineBot, isPracticeBot, nextPlayer, requirePlayer, touch, type Rng } from './record.js';
 import { CHAT_GAP_MS, CHAT_KEEP, POKE_GAP_MS, POKE_LINE, cleanChatText, isQuickLine } from './chat.js';
 import { HOUSE_ID } from './types.js';
@@ -94,6 +95,8 @@ export function normalizeSettings(input: unknown): Settings {
   const s = (input ?? {}) as Record<string, unknown>;
   const mode = s.mode ?? 'plane';
   if (!ALL_MODES.includes(mode as GameMode)) throw new GameError('BAD_REQUEST', '沒有這個玩法');
+
+  if (mode === 'pairs') return normalizePairsSettings(s);
 
   if (mode === 'trio') {
     const rule = s.rule ?? DEFAULT_TRIO.rule;
@@ -221,6 +224,7 @@ export function maxPlayers(settings: Settings): number {
   if (settings.mode === 'checkers') return settings.players;
   if (settings.mode === 'trio') return TRIO_PLAYERS.max;
   if (settings.mode === 'davinci') return DAVINCI_PLAYERS.max;
+  if (settings.mode === 'pairs') return PAIRS_PLAYERS.max;
   return 2;
 }
 
@@ -482,7 +486,7 @@ export function moveChecker(
   return rec;
 }
 
-/** 這間房間在私密文件裡有哪些人的資料（終極密碼、三重奏、達文西密碼多一份系統保管的） */
+/** 這間房間在私密文件裡有哪些人的資料（終極密碼、三重奏、達文西密碼、對對碰多一份系統保管的） */
 export function privateIds(game: Pick<GameDoc, 'playerIds' | 'settings'>): string[] {
   return game.settings.mode === 'range' || isParty(game.settings) ? [...game.playerIds, HOUSE_ID] : game.playerIds;
 }
@@ -531,7 +535,7 @@ export function joinGame(
   return rec;
 }
 
-/** 人到齊了就進入下一階段（跳棋三人房還沒到齊就繼續等；三重奏、達文西密碼等開房的人按開始） */
+/** 人到齊了就進入下一階段（跳棋三人房還沒到齊就繼續等；三重奏這類人數不固定的，等開房的人按開始） */
 function startIfFull(rec: GameRecord, rng: Rng) {
   const g = rec.pub;
   if (g.status !== 'waiting' || isParty(g.settings) || g.playerIds.length < maxPlayers(g.settings)) return;
@@ -546,9 +550,10 @@ function startRound(rec: GameRecord, rng: Rng) {
   startGomoku(rec, rng);
   if (rec.pub.settings.mode === 'trio') startTrio(rec, rng);
   if (rec.pub.settings.mode === 'davinci') startDavinci(rec, rng);
+  if (rec.pub.settings.mode === 'pairs') startPairs(rec, rng);
 }
 
-/** 三重奏、達文西密碼：開房的人覺得人夠了就開始 */
+/** 人數不固定的玩法（isParty）：開房的人覺得人夠了就開始 */
 export function startGame(input: GameRecord, uid: string, now: number, rng: Rng = Math.random): GameRecord {
   const rec = clone(input);
   const g = rec.pub;
@@ -849,6 +854,8 @@ function finish(rec: GameRecord, winner: string, reason: 'cleared' | 'forfeit') 
     revealRest(rec);
   } else if (g.settings.mode === 'davinci') {
     revealDavinci(rec);
+  } else if (g.settings.mode === 'pairs') {
+    revealPairs(rec);
   } else if (g.settings.mode === 'checkers' || g.settings.mode === 'gomoku') {
     // 跳棋、五子棋的棋子本來就是公開的，沒有要揭曉的東西
   } else if (g.settings.mode === 'range') {
@@ -870,7 +877,7 @@ export function voteRematch(input: GameRecord, uid: string, now: number, rng: Rn
   const g = rec.pub;
   requirePlayer(g, uid);
   if (g.status !== 'finished') throw new GameError('WRONG_PHASE', '這局還沒結束');
-  // 三重奏、達文西密碼：有人走了，剩下的人還是可以接著玩
+  // 人數不固定的玩法：有人走了，剩下的人還是可以接著玩
   if (isParty(g.settings)) for (const id of g.playerIds.filter((id) => g.players[id].left)) removeSeat(rec, id);
   const others = othersOf(g, uid);
   if (!others.length || others.some((id) => g.players[id].left)) {
@@ -953,7 +960,7 @@ function removeSeat(rec: GameRecord, uid: string) {
 /**
  * 多人房有人離開：
  *   - 還在等人：讓出位子
- *   - 對戰中：他的棋子收走（三重奏的手牌留著給大家問、達文西密碼的牌全部攤開），剩下的人繼續；只剩一個人就算他贏
+ *   - 對戰中：他的棋子收走（三重奏的手牌留著給大家問、達文西密碼的牌全部攤開、對對碰收下的就算他的），剩下的人繼續；只剩一個人就算他贏
  *   - 結束後：大家都走了就關房
  */
 function leaveCrowd(rec: GameRecord, uid: string, now: number, rng: Rng): GameRecord {
@@ -981,6 +988,7 @@ function leaveCrowd(rec: GameRecord, uid: string, now: number, rng: Rng): GameRe
     }
     // 走的人剛好翻到一半：翻開的牌先蓋回去
     if (g.trio && wasTurn) g.trio.open = [];
+    if (g.pairs && wasTurn) g.pairs.open = [];
   } else if (g.status === 'finished') {
     g.rematch = g.rematch.filter((id) => id !== uid);
     if (!humans.length) g.status = 'closed';

@@ -90,6 +90,20 @@ function DavinciMini() {
   );
 }
 
+function PairsMini() {
+  const heart = 'M0 5C-6 1-6-5-2-5-.8-5 0-4 0-3 0-4 .8-5 2-5 6-5 6 1 0 5z';
+  return (
+    <svg className="mode-big-ck" viewBox="0 0 54 36" aria-hidden="true">
+      {[1, 19, 37].map((x, i) => (
+        <g key={x}>
+          <rect x={x} y="4" width="16" height="26" rx="3" fill={i === 1 ? 'var(--ink)' : '#ffffff'} stroke="var(--ink)" strokeWidth="1.5" />
+          {i === 1 ? <circle cx={x + 8} cy="17" r="3" fill="#ffffff" /> : <path d={heart} transform={`translate(${x + 8} 17)`} fill="var(--red)" />}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 const CLASSIC_ART: Record<GameMode, ReactNode> = {
   plane: <ShapePreview shape={CLASSIC_SHAPE} decorative />,
   ship: (
@@ -122,6 +136,7 @@ const CLASSIC_ART: Record<GameMode, ReactNode> = {
   gomoku: <GomokuMini />,
   trio: <TrioMini />,
   davinci: <DavinciMini />,
+  pairs: <PairsMini />,
 };
 
 function ClassicModeArt({ mode }: { mode: GameMode }) {

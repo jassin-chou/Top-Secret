@@ -41,6 +41,7 @@ function statsText(e: HistoryEntry) {
   if (e.mode === 'ab' || e.mode === 'color') return `猜了 ${e.moves} 次`;
   if (e.mode === 'trio') return `收下 ${e.trios?.length ? `${e.trios.length} 組（${e.trios.join('、')}）` : '0 組'}`;
   if (e.mode === 'davinci') return `猜了 ${e.moves} 次，猜中 ${e.hits ?? 0} 次`;
+  if (e.mode === 'pairs') return `收下 ${e.pairs ?? 0} 對${(e.bestRun ?? 0) > 1 ? `，最多連收 ${e.bestRun} 對` : ''}`;
   if (e.mode === 'gomoku') return `下了 ${e.moves} 手${e.second ? '（白子）' : '（黑子）'}`;
   if (e.mode === 'checkers') return `走了 ${e.moves} 步${e.longestHop ? `，最多連跳 ${e.longestHop} 次` : ''}`;
   return `開了 ${e.moves} 砲，打中 ${e.hits ?? 0} 砲`;
