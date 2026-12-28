@@ -10,6 +10,7 @@
  */
 import { createContext, useCallback, useContext, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import { applyAccent, savedAccent, saveAccent, type Accent } from './accent';
+import { syncSiteIcon } from './siteIcon';
 
 export type UiTheme = 'fresh' | 'classic';
 
@@ -48,6 +49,7 @@ export async function applyTheme(theme: UiTheme) {
   document.documentElement.dataset.ui = theme;
   applyAccent(savedAccent());
   syncBrowserColor(theme);
+  syncSiteIcon(theme === 'classic' ? theme : savedAccent());
 }
 
 interface ThemeApi {
@@ -87,6 +89,7 @@ export function ThemeProvider({ initial, children }: { initial: UiTheme; childre
     saveAccent(a);
     applyAccent(a);
     syncBrowserColor('fresh'); // 只有新版可以換主色
+    syncSiteIcon(a);
     showAccent(a);
   }, []);
 

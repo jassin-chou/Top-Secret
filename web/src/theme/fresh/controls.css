@@ -392,16 +392,22 @@
     font-size: var(--step--1);
   }
 
+  /* 現在這個顏色的名字 */
+  .accent-picker legend b {
+    margin-left: 10px;
+    color: var(--ink);
+  }
+
   .accent-swatches {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 10px;
   }
 
   .accent-swatch {
     position: relative;
-    height: 46px;
-    border-radius: 16px;
+    height: 42px;
+    border-radius: 14px;
     cursor: pointer;
   }
 
@@ -425,6 +431,10 @@
   .accent-swatch:has(input:focus-visible) {
     outline: 3px solid var(--ink);
     outline-offset: 6px;
+  }
+
+  .accent-tune {
+    display: grid;
   }
 
   .accent-hue {
@@ -458,6 +468,11 @@
     );
   }
 
+  /* 鮮豔：左邊灰、右邊是現在這個顏色最飽和的樣子 */
+  .accent-vivid input {
+    --track: linear-gradient(to right, oklch(0.65 0.011 var(--accent-h)), oklch(0.65 0.1 var(--accent-h)), oklch(0.65 0.19 var(--accent-h)));
+  }
+
   .accent-hue input::-webkit-slider-runnable-track {
     height: 16px;
     border-radius: 99px;
@@ -488,5 +503,17 @@
     border-radius: 50%;
     background: var(--brand);
     box-shadow: 0 2px 8px rgba(20, 30, 50, 0.35);
+  }
+
+  /* 網站圖示的預覽 */
+  .accent-icon {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
   }
 }

@@ -103,20 +103,22 @@ export function startServer(deps: ServerDeps, port: number, host = '0.0.0.0'): P
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     // 不是 /api/<動作> 的網址（跟 Vercel 上的路由一樣，見 scripts/build-vercel.mjs）：
-    // /i/<房號> 邀請連結的預覽頁、/api/avatar/<代號> 頭貼圖檔
+    // /i/<房號> 邀請連結的預覽頁、/api/avatar/<代號> 頭貼圖檔、/api/icon/<檔名> 手機桌面的圖示、/api/manifest
     const invite = /^\/i\/([A-Za-z0-9-]{1,20})\/?$/.exec(url.pathname);
-    const avatar = /^\/api\/avatar\/([\w.-]+)$/.exec(url.pathname);
-    if ((invite || avatar) && req.method === 'GET') {
+    const image = /^\/api\/(avatar|icon)\/([\w.-]+)$/.exec(url.pathname);
+    const manifest = url.pathname === '/api/manifest';
+    if ((invite || image || manifest) && req.method === 'GET') {
       if (invite) url.searchParams.set('code', invite[1]);
-      if (avatar) url.searchParams.set('id', avatar[1]);
+      if (image) url.searchParams.set('id', image[2]);
       const out = await api({
         method: 'GET',
-        action: invite ? 'invite' : 'avatar',
+        action: invite ? 'invite' : (image?.[1] ?? 'manifest'),
         authorization: null,
         origin: req.headers.origin,
         rawBody: '',
         query: url.searchParams,
         siteUrl: siteUrlFrom(req.headers, 'http'),
+        cookie: req.headers.cookie,
       });
       res.writeHead(out.status, out.headers);
       res.end(out.body);

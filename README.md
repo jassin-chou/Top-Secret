@@ -390,7 +390,7 @@ plane-hunt/
 
 有兩種外觀，玩家自己選，記在自己的裝置上；同一個房間裡兩個人可以用不同的外觀。
 
-- **新版**（預設）：淡色底、白色圓角卡片、下方選單；首頁直接選遊戲和輸入房號。點玩家卡片可以換外觀，還可以選主色（八個配好的顏色，或自己拉色相）
+- **新版**（預設）：淡色底、白色圓角卡片、下方選單；首頁直接選遊戲和輸入房號。點玩家卡片可以換外觀，還可以選主色（24 個配好的顏色，或自己拉顏色和鮮豔度；沒選過是矢車菊藍）
 - **經典**：方格紙和原子筆、上方選單。首頁下方有「換外觀」
 
 改畫面時的分工：
@@ -398,6 +398,7 @@ plane-hunt/
 - 遊戲規則、連線、每一頁的邏輯都只有一份。邏輯放在 `use…` 開頭的函式，畫面只負責排版
 - 只差顏色、字體、圓角的地方共用元件：共用樣式在 `web/src/styles.css`（同時也是經典版的樣子），新版在 `web/src/theme/fresh/` 用同名變數和 `:root[data-ui='fresh']` 蓋過去
 - 版面真的不同的地方各寫一個元件，用 `themed({ classic, fresh })` 合成一個（例：`Shell`、`StartStep`、`Battle`、`ChatWidget`、`RoomHead`、`components/marks`）
+- 網站圖示跟著外觀換（新版跟主色、經典版固定），設計只有一份 `shared/src/icon.ts`：瀏覽器分頁用 SVG（`theme/siteIcon.ts` 馬上換），手機桌面用的 PNG 由後端現畫（`/api/icon/<版本>.<顏色>.<大小>.png`，`server/src/core/icon.ts`）。Android 從 `/api/manifest` 知道要用哪張圖，顏色看 cookie `planehunt_icon`（網址不能變，變了手機就不會再檢查更新）。改圖示設計時把 `ICON_VERSION` 加一，再照 `shared/test/icon.test.ts` 的提示更新 `favicon.svg` 和 `index.html`
 - 主色只存色相和彩度（`theme/accent.ts`），所有深淺都由 `fresh/tokens.css` 用 `oklch` 算；亮度固定，所以換任何顏色字都看得清楚。新版的樣式裡要用主色時，用 `--brand`、`--fill`、`--ink` 這些變數，不要寫死色碼
 - 每種風格的字體和樣式只在選用時才下載（`theme/classic.ts`、`theme/fresh.ts`）
 - 加新遊戲時兩種外觀都要看過：新遊戲要加 `components/ModeArt.tsx`（經典小圖）、`components/GameArt.tsx`（新版插圖）和 `components/howto/`（「怎麼玩」圖解）
