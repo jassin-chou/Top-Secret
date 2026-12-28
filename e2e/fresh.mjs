@@ -178,7 +178,7 @@ try {
     await fits(B, mode);
     await tool(B, '怎麼玩').click();
     await B.getByRole('heading', { name: `${mode}怎麼玩` }).waitFor();
-    await B.getByRole('button', { name: '知道了' }).click();
+    await B.getByRole('button', { name: '關閉說明' }).click();
   }
 
   step('海戰棋跟電腦打幾發');

@@ -117,6 +117,10 @@
       border-radius: 20px;
     }
 
+    .tr-table {
+      --tr-used: 492px;
+    }
+
     .tr-seat-head .avatar {
       width: 22px;
       height: 22px;

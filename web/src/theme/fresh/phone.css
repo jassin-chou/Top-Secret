@@ -1,0 +1,117 @@
+/* 新版：手機的版面 */
+
+:root[data-ui='fresh'] {
+  @media (max-width: 860px) {
+    .placement {
+      padding-bottom: 84px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    /* ---------- 首頁：玩家、九種遊戲、房號都在第一個畫面 ---------- */
+
+    .fstart {
+      gap: 10px;
+    }
+
+    .hero {
+      /* 剩多少高度就用多少 */
+      height: clamp(84px, calc(100svh - 506px), 190px);
+      border-radius: 24px;
+    }
+
+    .hero-text {
+      top: 12px;
+      left: 18px;
+    }
+
+    .hero-name {
+      font-size: 1.5rem;
+    }
+
+    .hero-goal {
+      font-size: 0.9375rem;
+    }
+
+    .hero-go {
+      bottom: 14px;
+      padding: 7px 18px;
+    }
+
+    .games {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .game-tile {
+      flex-direction: column-reverse;
+      justify-content: center;
+      gap: 6px;
+      min-height: 96px;
+      padding: 8px 2px;
+      border-radius: 20px;
+      text-align: center;
+    }
+
+    .game-tile-name {
+      font-size: 0.875rem;
+      line-height: 1.3;
+    }
+
+    .game-tile .game-art {
+      width: 46px;
+      height: 46px;
+    }
+
+    /* ---------- 選玩法 ---------- */
+
+    .mode-big-art .game-art {
+      width: 46px;
+      height: 46px;
+    }
+
+    /* ---------- 等待頁 ---------- */
+
+    .room-code {
+      padding: 4px 14px;
+      font-size: clamp(1.5rem, 7.6vw, 2rem);
+      letter-spacing: 0.06em;
+    }
+
+    /* ---------- 擺飛機、擺船 ---------- */
+
+    /* 棋盤跟著螢幕高度縮，船的清單和按鈕才會在同一個畫面 */
+    .placement-board .board {
+      max-width: max(250px, calc(100svh - 352px));
+    }
+
+    .placement .room-sub {
+      display: none;
+    }
+
+    .placement-side {
+      gap: 8px;
+      padding: 10px 14px;
+    }
+
+    .ship-picker {
+      margin-inline: -14px;
+      padding-inline: 14px;
+    }
+
+    .chat-chip {
+      padding-inline: 14px;
+    }
+  }
+
+  /* 很矮的畫面：大卡片只留名字，整張都可以點 */
+  @media (max-width: 640px) and (max-height: 630px) {
+    .hero-go {
+      display: none;
+    }
+
+    .tr-mine {
+      padding: 4px 11px 9px;
+    }
+  }
+}

@@ -401,7 +401,7 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
               </label>
               <label className={`chip-option${ckSuper ? ' is-on' : ''}`}>
                 <input type="radio" name="ck-super" checked={ckSuper} onChange={() => setCkSuper(true)} />
-                超級跳：隔著空位也能跳，前後距離一樣就行
+                超級跳：隔著空位也能跳
               </label>
             </div>
           </fieldset>

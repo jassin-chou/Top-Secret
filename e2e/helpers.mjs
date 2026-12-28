@@ -1,4 +1,4 @@
-// 兩支端對端測試共用的工具
+// 端對端測試共用的工具
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 
@@ -32,6 +32,23 @@ export async function setNick(page, name) {
   await dlg.getByLabel('暱稱', { exact: true }).fill(name);
   await dlg.getByRole('button', { name: /開始玩|儲存/ }).click();
   await dlg.waitFor({ state: 'hidden' });
+}
+
+/** 「怎麼玩」：一路按下一步看完，最後一步按「知道了」。回傳總共幾步 */
+export async function readLessons(page, eachStep = async () => {}) {
+  const dlg = page.locator('.modal--lessons');
+  await dlg.locator('.lesson').waitFor();
+  for (let n = 1; ; n++) {
+    await eachStep(n);
+    const next = dlg.getByRole('button', { name: '下一步' });
+    if (await next.count()) {
+      await next.click();
+      continue;
+    }
+    await dlg.getByRole('button', { name: '知道了' }).click();
+    await dlg.waitFor({ state: 'hidden' });
+    return n;
+  }
 }
 
 export const shot = (p, name) => p.screenshot({ path: `${OUT}${name}.png`, fullPage: true });

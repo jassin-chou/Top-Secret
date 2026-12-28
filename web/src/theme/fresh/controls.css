@@ -299,16 +299,11 @@
     color: var(--navy);
   }
 
-  .howto-figure,
   .new-medals,
   .sj-demo {
     border: 0;
     border-radius: 22px;
     background: var(--well);
-  }
-
-  .howto-figure figcaption {
-    color: var(--muted);
   }
 
   .howto-steps li::marker {

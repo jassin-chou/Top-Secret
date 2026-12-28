@@ -141,8 +141,8 @@ export function GomokuBattle({ game, uid, act, onLeave, roomLabel }: Props) {
             label={`五子棋棋盤 ${size} 路，你拿${iAmBlack ? '黑' : '白'}子，已經下了 ${stones.length} 手`}
           />
           {pending !== null && myTurn && (
-            <div className="gm-confirm">
-              <button type="button" className="btn" disabled={busy} onClick={() => void place(pending)}>
+            <div className="gm-confirm float-bar">
+              <button type="button" className="btn btn--main" disabled={busy} onClick={() => void place(pending)}>
                 下在 {pointLabel(pending, size)}
               </button>
               <button type="button" className="btn btn--quiet" onClick={() => setPending(null)}>

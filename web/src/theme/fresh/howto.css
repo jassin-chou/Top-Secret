@@ -1,0 +1,175 @@
+/* 新版：「怎麼玩」圖解教學 */
+
+:root[data-ui='fresh'] {
+  .modal--lessons {
+    --soft: var(--well);
+    --soft-brand: var(--ink-tint);
+  }
+
+  .lesson-title,
+  .lesson-say,
+  .lesson-switch button,
+  .lesson-number,
+  .lesson-chip,
+  .lesson-split,
+  .flow-box {
+    font-weight: 800;
+  }
+
+  .lesson-title {
+    color: var(--navy);
+  }
+
+  .lesson-steps .is-now::before {
+    background: var(--brand);
+  }
+
+  .lesson-steps .is-done::before {
+    background: var(--brand-bright);
+  }
+
+  .lesson-say {
+    border-radius: 18px;
+    background: var(--well);
+    color: var(--navy);
+  }
+
+  .lesson-say.is-good {
+    background: #d9f3ec;
+    color: #0a5f55;
+  }
+
+  .lesson-say.is-bad {
+    background: #fdecec;
+    color: #a3272e;
+  }
+
+  .lesson-switch {
+    border-radius: 18px;
+    background: var(--well);
+  }
+
+  .lesson-switch button {
+    border-radius: 14px;
+    color: var(--navy);
+  }
+
+  .lesson-switch .is-on {
+    background: var(--fill);
+    color: #ffffff;
+  }
+
+  .lesson-gm {
+    padding: 6px;
+    box-sizing: border-box;
+    border-radius: 20px;
+    background: #f9e6c2;
+  }
+
+  .lesson-number {
+    border: 0;
+    border-radius: 14px;
+    background: var(--tile);
+    box-shadow: inset 0 -4px 0 var(--tile-shade);
+    color: var(--navy);
+  }
+
+  .lesson-number.is-mine {
+    background: var(--brand);
+    box-shadow: inset 0 -4px 0 var(--brand-dark);
+    color: #ffffff;
+  }
+
+  .lesson-number.is-theirs {
+    background: #7c8ba5;
+    box-shadow: inset 0 -4px 0 #5b6a7f;
+    color: #ffffff;
+  }
+
+  .lesson-number.is-boom {
+    background: #33415a;
+    box-shadow: 0 0 0 4px var(--yellow);
+    color: #ffffff;
+  }
+
+  .lesson-split span {
+    border-radius: 18px;
+    background: var(--ink-tint-strong);
+  }
+
+  .lesson-split b {
+    border-radius: 16px;
+    background: #33415a;
+    color: #ffffff;
+  }
+
+  .lesson-card .tr-card.is-back {
+    color: #ffffff;
+    font-weight: 800;
+  }
+
+  @media (max-width: 640px) {
+    .modal--lessons {
+      border-radius: 28px 28px 0 0;
+    }
+  }
+
+  .lesson-slider {
+    accent-color: var(--fill);
+  }
+
+  .lesson-chip {
+    border: 0;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--tc) 16%, #ffffff);
+    box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--tc) 28%, #ffffff);
+  }
+
+  .lesson-chip.is-on {
+    background: var(--tc);
+    box-shadow: none;
+  }
+
+  .lesson-bars button {
+    background: var(--well);
+    color: var(--navy);
+  }
+
+  .lesson-bars button:disabled {
+    background: none;
+  }
+
+  .lesson-bar {
+    background: var(--brand);
+  }
+
+  .flow-box {
+    border: 0;
+    border-radius: 14px;
+    background: var(--well);
+  }
+
+  .flow-box.is-on {
+    background: var(--navy);
+  }
+
+  .flow-box--miss.is-on {
+    background: var(--red);
+  }
+
+  .flow .is-on:not(.is-bad) path {
+    stroke: var(--brand);
+  }
+
+  .flow .is-on:not(.is-bad) .flow-head {
+    fill: var(--brand);
+    stroke: none;
+  }
+
+  .lesson-rules summary {
+    background: var(--well);
+    color: var(--ink);
+    font-weight: 700;
+    text-decoration: none;
+  }
+}

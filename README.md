@@ -187,11 +187,13 @@ plane-hunt/
 │  ├─ src/components/room/SeatList 多人房的等待頁：加電腦、移除電腦、按開始
 │  ├─ src/components/shell/ 外框：經典版的上方選單、新版的下方選單與玩家卡片
 │  ├─ src/components/marks/ 棋盤、飛機、船、開火標記（classic.tsx／fresh.tsx 兩種畫法）
+│  ├─ src/components/howto/ 「怎麼玩」的互動圖解（每個遊戲 2～3 步，順序與標題在 lessons.tsx、完整文字規則在 rules.ts）
+│  ├─ src/styles/          共用樣式：party.css 牌類、howto.css 圖解教學、phone.css 手機
 │  └─ src/components/      其他共用元件
 ├─ scripts/build-vercel.mjs  產生 Vercel 部署檔（.vercel/output）
 ├─ vercel.json             Vercel 專案設定（安裝與建置指令）
 ├─ DEPLOY.md               一步一步部署上線
-├─ e2e/                    瀏覽器端對端測試（選用）：play.mjs 測經典版、fresh.mjs 測新版與換外觀、party.mjs 測三重奏與達文西密碼
+├─ e2e/                    瀏覽器端對端測試（選用）：play.mjs 測經典版、fresh.mjs 測新版與換外觀、party.mjs 測三重奏與達文西密碼、phone.mjs 測手機與「怎麼玩」圖解
 ├─ firestore.rules         Firestore 安全規則（部署時貼到 Firebase 主控台）
 └─ firebase.json           模擬器設定
 ```
@@ -369,7 +371,9 @@ plane-hunt/
 - 版面真的不同的地方各寫一個元件，用 `themed({ classic, fresh })` 合成一個（例：`Shell`、`StartStep`、`Battle`、`ChatWidget`、`RoomHead`、`components/marks`）
 - 主色只存色相和彩度（`theme/accent.ts`），所有深淺都由 `fresh/tokens.css` 用 `oklch` 算；亮度固定，所以換任何顏色字都看得清楚。新版的樣式裡要用主色時，用 `--brand`、`--fill`、`--ink` 這些變數，不要寫死色碼
 - 每種風格的字體和樣式只在選用時才下載（`theme/classic.ts`、`theme/fresh.ts`）
-- 加新遊戲時兩種外觀都要看過：新遊戲要加 `components/ModeArt.tsx`（經典小圖）和 `components/GameArt.tsx`（新版插圖）
+- 加新遊戲時兩種外觀都要看過：新遊戲要加 `components/ModeArt.tsx`（經典小圖）、`components/GameArt.tsx`（新版插圖）和 `components/howto/`（「怎麼玩」圖解）
+- 「怎麼玩」盡量用動手玩的圖解，少用文字：直接用遊戲本身的規則函式和棋盤元件，規則改了教學也會跟著變。一步只講一件事，提示一句話；完整文字規則收在下面，要看再打開
+- 手機：現在要按的按鈕放在 `.float-bar`（浮在畫面下方），不用往下滑；按鈕至少 40～44px；換頁會回到最上面
 
 ### 共通規則
 

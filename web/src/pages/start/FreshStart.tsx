@@ -2,24 +2,12 @@
 import type { GameMode } from '@planehunt/shared';
 import { GameArt, PlaneArt } from '../../components/GameArt';
 import { PlayerCard } from '../../components/shell/PlayerCard';
-import { ALL_MODES, MODE_NAME } from '../../lib/modes';
+import { ALL_MODES, MODE_GOAL, MODE_NAME } from '../../lib/modes';
 import { useMyStats } from '../../lib/useMyStats';
 import { APP_NAME, useMedia } from '../../lib/util';
 import type { LobbyProps } from '../Lobby';
 import { useJoinRoom } from './useJoinRoom';
 import { useStart } from './useStart';
-
-const GOAL: Record<GameMode, string> = {
-  plane: '先找到機頭就贏',
-  ship: '先擊沉所有船',
-  ab: '先猜中對方的密碼',
-  range: '喊中密碼的人輸',
-  color: '猜顏色和位置',
-  checkers: '先走到對面的家',
-  gomoku: '先連成五顆',
-  trio: '靠記憶湊三張一樣的',
-  davinci: '猜出別人的數字',
-};
 
 export function FreshStart(props: LobbyProps) {
   const { backend, account, navigate, onSignIn, onSignOut } = props;
@@ -38,7 +26,7 @@ export function FreshStart(props: LobbyProps) {
         {wide ? <HeroArt w={480} h={546} cell={74} x={96} y={142} /> : <HeroArt w={358} h={174} cell={40} x={168} y={12} />}
         <span className="hero-text">
           <span className="hero-name">{MODE_NAME.plane}</span>
-          <span className="hero-goal">{GOAL.plane}</span>
+          <span className="hero-goal">{MODE_GOAL.plane}</span>
         </span>
         <span className="hero-go">開始玩</span>
       </button>
@@ -48,7 +36,7 @@ export function FreshStart(props: LobbyProps) {
           <button key={m} type="button" className="game-tile" onClick={() => open(m)}>
             <span>
               <span className="game-tile-name">{MODE_NAME[m]}</span>
-              <span className="game-tile-goal">{GOAL[m]}</span>
+              <span className="game-tile-goal">{MODE_GOAL[m]}</span>
             </span>
             <GameArt mode={m} />
           </button>

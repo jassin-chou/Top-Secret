@@ -1,6 +1,7 @@
 /** 經典版首頁：大標題、示意棋盤，選「開新房間」或「加入朋友的房間」 */
 import { CLASSIC_SHAPE } from '@planehunt/shared';
-import { PlaneExample } from '../../components/Examples';
+import { Board } from '../../components/Board';
+import { PencilMark, PlaneShape, ShotMark } from '../../components/marks';
 import { ShipIcon } from '../../components/Fleet';
 import { ShapePreview } from '../../components/ShapePreview';
 import { APP_NAME, APP_NAME_EN } from '../../lib/util';
@@ -39,7 +40,7 @@ export function ClassicStart({ navigate }: LobbyProps) {
             </span>
           </span>
           <span className="choice-title">開新房間</span>
-          <span className="choice-desc">選飛機版、海戰棋、幾A幾B、終極密碼或珠璣妙算，邀朋友來玩，也可以先跟電腦練習</span>
+          <span className="choice-desc">九種遊戲任你選，邀朋友來玩，或先跟電腦練習</span>
         </button>
         <button type="button" className="choice-card" onClick={() => go('/join')}>
           <span className="choice-art choice-art--code" aria-hidden="true">
@@ -57,5 +58,21 @@ export function ClassicStart({ navigate }: LobbyProps) {
         </button>
       </div>
     </section>
+  );
+}
+
+/** 飛機版示意：一架飛機，機頭已被找到 */
+function PlaneExample() {
+  return (
+    <Board size={6} label="示意圖：一架藏在方格裡的飛機，機頭已被找到" variant="side">
+      <PlaneShape plane={{ x: 3, y: 1, dir: 'up' }} shape={CLASSIC_SHAPE} />
+      <ShotMark shot={{ x: 5, y: 0, r: 'miss', n: 1 }} />
+      <ShotMark shot={{ x: 0, y: 4, r: 'miss', n: 2 }} />
+      <ShotMark shot={{ x: 1, y: 2, r: 'body', n: 3 }} onPiece />
+      <ShotMark shot={{ x: 3, y: 4, r: 'body', n: 4 }} onPiece />
+      <ShotMark shot={{ x: 3, y: 1, r: 'head', n: 5 }} />
+      <PencilMark cell={{ x: 5, y: 4 }} />
+      <PencilMark cell={{ x: 0, y: 5 }} />
+    </Board>
   );
 }

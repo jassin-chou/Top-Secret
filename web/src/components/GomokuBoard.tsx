@@ -117,7 +117,7 @@ export function GomokuBoard({ size, stones, last = null, winLine = null, canPlay
       }}
       onClick={(e) => pick(pointAt(e), pointerKind.current !== 'mouse')}
     >
-      <rect x={0.4} y={0.4} width={size + 0.2} height={size + 0.2} rx={0.25} className="gm-wood" />
+      <rect x={0.03} y={0.03} width={size + 0.94} height={size + 0.94} rx={0.3} className="gm-wood" />
       {lines}
       <rect x={1} y={1} width={size - 1} height={size - 1} className="gm-frame" />
       {starPoints(size).map((c) => (

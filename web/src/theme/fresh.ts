@@ -15,3 +15,5 @@ import './fresh/battle.css';
 import './fresh/games.css';
 import './fresh/party.css';
 import './fresh/records.css';
+import './fresh/howto.css';
+import './fresh/phone.css';
