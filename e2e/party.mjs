@@ -108,6 +108,16 @@ try {
         await reachable(p, s, '翻牌');
       await fits(p, '三重奏');
       await shot(p, `p02-${ui}-trio-mobile`);
+      const back = p.getByRole('button', { name: '上一步' });
+      if (await back.isEnabled()) {
+        // 往回看的時候不能翻牌；按「輪到你了」回來
+        await back.click();
+        await p.locator('.banner--past').waitFor();
+        must((await spots.count()) === 0, '往回看時不能翻牌');
+        await fits(p, '三重奏往回看');
+        await p.getByRole('button', { name: '輪到你了' }).click();
+        await spots.first().waitFor(quick);
+      }
     }
     await (await some(spots)).click(quick);
   }, 240_000);
@@ -116,6 +126,21 @@ try {
   await B.locator('dialog.result[open]').getByRole('button', { name: '看牌' }).click();
   await B.locator('.tr-seat .tr-rest').first().waitFor();
   await shot(B, `p04-${ui}-trio-end-mobile`);
+
+  step('三重奏：每回合都記成一格，可以一步一步往回看');
+  const { turns, table } = (await view(B, t)).game.trio;
+  must((await B.locator('.trail-step').count()) === turns.length, '每一回合都要有一格');
+  await reachable(B, B.getByRole('button', { name: '上一步' }), '上一步');
+  for (let i = 0; i < turns.length; i++) await B.getByRole('button', { name: '上一步' }).click();
+  await B.locator('.banner--past', { hasText: '第 1 輪' }).waitFor();
+  must(!(await B.getByRole('button', { name: '上一步' }).isEnabled()), '第一回合不能再往前');
+  must((await B.locator('.tr-spot.is-gone').count()) === 0 && (await B.locator('.tr-spot').count()) === table.length, '第一回合桌上的牌都還在');
+  must((await B.locator('.is-open').count()) >= 1, '那回合翻的牌要標出來');
+  await shot(B, `p04b-${ui}-trio-lookback-mobile`);
+  await B.getByRole('button', { name: '下一步' }).click();
+  await B.locator('.trail-step').nth(1).and(B.locator('.is-at')).waitFor();
+  await B.getByRole('button', { name: '回到現在' }).click();
+  await B.locator('.banner--past').waitFor({ state: 'detached' });
 
   step('三重奏：小華離開後，阿明還是可以跟電腦再來一局');
   await B.getByRole('button', { name: '回首頁' }).first().click();
@@ -174,6 +199,14 @@ try {
   await A.locator('dialog.result[open]').getByRole('button', { name: '看牌' }).click();
   must((await A.locator('.dv-others .dv-tile.is-hidden').count()) === 0, '結束後要全部攤開');
   await shot(A, `p07-${ui}-davinci-end`);
+
+  step('達文西密碼：往回看，當時還蓋著的牌要蓋回去');
+  await A.locator('.trail-step').first().click();
+  await A.locator('.banner--past', { hasText: '第 1 輪' }).waitFor();
+  must((await A.locator('.dv-others .dv-tile.is-hidden').count()) >= 5, '第一回合大部分的牌還蓋著');
+  await shot(A, `p07b-${ui}-davinci-lookback`);
+  await A.locator('.trail-step').first().click();
+  await A.locator('.banner--past').waitFor({ state: 'detached' });
   await B.goto(`${BASE}#/history/${d}-1`);
   await B.locator('.party-replay').waitFor();
   for (let i = 0; i < 3; i++) await B.getByRole('button', { name: '上一步' }).click();

@@ -11,6 +11,7 @@ export * from './trioBot.js';
 export * from './davinci.js';
 export * from './davinciBot.js';
 export * from './party.js';
+export * from './lookback.js';
 export * from './bot.js';
 export * from './engine.js';
 export * from './history.js';

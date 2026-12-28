@@ -4,13 +4,14 @@
  *   輪到你   → 深藍底白字，左邊有會呼吸的小圓點
  *   輪到對手 → 淺灰底灰字
  *   贏 / 輸  → 螢光黃底紅字 / 淺灰底
+ *   往回看   → 白底虛線框，小膠囊寫那一回合發生什麼事（可以換行）
  *
  * 右邊的小膠囊是「上一手」：一般結果是淡色；
  * 找到機頭、擊沉船時換成醒目的顏色（自己打到是黃色，被打到是紅色）。
  */
 import type { ReactNode } from 'react';
 
-export type TurnKind = 'mine' | 'theirs' | 'win' | 'lose';
+export type TurnKind = 'mine' | 'theirs' | 'win' | 'lose' | 'past';
 export type TurnEvent = 'good' | 'bad' | null;
 
 interface Props {

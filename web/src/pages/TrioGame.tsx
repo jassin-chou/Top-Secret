@@ -1,6 +1,7 @@
 /**
  * 三重奏：2～6 個人。輪到你就一張一張翻：桌上的牌，或請某個人亮出最小、最大的一張。
  * 三張一樣就收下；翻到不一樣就換人。剛翻完的牌會留在畫面上，等下一個人開始翻才蓋回去。
+ * 每一回合都記在中間那一排，可以一步一步往回看。
  */
 import { useEffect, useState, type CSSProperties } from 'react';
 import {
@@ -8,7 +9,9 @@ import {
   TRIO_LUCKY,
   canReveal,
   othersOf,
+  roundsOf,
   shownFrom,
+  trioAt,
   trioLinks,
   type GameDoc,
   type PrivateDoc,
@@ -18,7 +21,8 @@ import {
 } from '@planehunt/shared';
 import { SeatAvatar } from '../components/avatar/Avatar';
 import { RoomHead } from '../components/room/RoomHead';
-import { TrioCard, TrioWon } from '../components/trio/TrioCard';
+import { Trail, TrailMark, useLookback } from '../components/trail/Trail';
+import { TrioCard, TrioNum, TrioWon } from '../components/trio/TrioCard';
 import { TurnBanner, inlineName, shortName, type TurnEvent, type TurnKind } from '../components/TurnBanner';
 import { RematchActions, ResultModal, useResultModal } from '../components/ResultModal';
 import { PokeButton } from '../components/chat';
@@ -55,7 +59,8 @@ export function TrioGame({ game, me, uid, act, botAct, onLeave, roomLabel }: Pro
     return () => clearTimeout(t);
   }, [state.turns.length]);
   const [busy, setBusy] = useState(false);
-  const canFlip = myTurn && !busy && !settling;
+  const { at, go } = useLookback(state.turns.length, finished);
+  const canFlip = myTurn && !busy && !settling && at === null;
   const flip = async (from: string, i: number) => {
     if (!canFlip || !canReveal(state, from, i)) return;
     setBusy(true);
@@ -63,14 +68,19 @@ export function TrioGame({ game, me, uid, act, botAct, onLeave, roomLabel }: Pro
     setBusy(false);
   };
 
+  const cards = ((finished ? state.final?.hands[uid] : me?.cards) ?? []) as number[];
+
   // 畫面上攤開的牌：這回合翻的；還沒開始翻就是上一回合的
   const prev = state.turns.at(-1) ?? null;
   const fresh = state.open.length > 0;
   const shown = fresh ? state.open : (prev?.open ?? []);
   const taken = !fresh && !!prev?.ok;
-  const mark = { shown: taken ? [] : shown, old: !fresh };
+  const live = { game, cards, tray: shown, trayState: taken ? 'ok' : fresh || !prev ? 'now' : 'miss', mark: { shown: taken ? [] : shown, old: !fresh } } as const;
 
-  const { kind, status, detail, event } = describeTurn(game, uid, nameOf);
+  // 往回看：牌、張數都換成那一回合的樣子
+  const view = at === null ? live : lookAt(game, at, uid, cards);
+
+  const { kind, status, detail, event } = at === null ? describeTurn(game, uid, nameOf) : describePast(game, at, nameOf);
   const result = useResultModal(game);
   const reason = finished ? resultReason(game, uid) : '';
 
@@ -83,10 +93,10 @@ export function TrioGame({ game, me, uid, act, botAct, onLeave, roomLabel }: Pro
           status={status}
           detail={detail}
           event={event}
-          eventKey={state.turns.length}
-          action={<PokeButton game={game} uid={uid} act={act} inline />}
+          eventKey={at ?? state.turns.length}
+          action={at === null && <PokeButton game={game} uid={uid} act={act} inline />}
         />
-        <Tray shown={shown} state={taken ? 'ok' : fresh || !prev ? 'now' : 'miss'} rule={rule} />
+        <Tray shown={view.tray} state={view.trayState} rule={rule} />
       </div>
       {finished && !result.open && (
         <RematchActions
@@ -103,19 +113,28 @@ export function TrioGame({ game, me, uid, act, botAct, onLeave, roomLabel }: Pro
       )}
       <ResultModal game={game} uid={uid} act={act} onLeave={onLeave} reason={reason} closeLabel="看牌" open={result.open} onClose={result.close} />
 
-      <div className={`tr-stage${canFlip ? ' is-my-turn' : ''}`}>
+      <Trail
+        game={game}
+        uid={uid}
+        steps={state.turns.map((t) => ({ by: t.by, big: t.ok, what: <Flips open={t.open} ok={t.ok} />, words: flipWords(t.by, t.open, t.ok, nameOf) }))}
+        now={fresh && game.turn ? { by: game.turn, what: <Flips open={state.open} />, words: `${nameOf(game.turn)}翻出 ${state.open.map((r) => r.v).join('、')}` } : null}
+        at={at}
+        go={go}
+      />
+
+      <div className={`tr-stage${canFlip ? ' is-my-turn' : ''}${at === null ? '' : ' is-past'}`}>
         <ul className={`tr-others tr-others--${othersOf(game, uid).length}`}>
           {othersOf(game, uid).map((id) => (
-            <Seat key={id} id={id} game={game} state={state} mark={mark} rule={rule} canFlip={canFlip} onFlip={(i) => void flip(id, i)} />
+            <Seat key={id} id={id} game={view.game} state={view.game.trio!} mark={view.mark} rule={rule} canFlip={canFlip} onFlip={(i) => void flip(id, i)} />
           ))}
         </ul>
 
-        <TableCards state={state} mark={mark} rule={rule} canFlip={canFlip} onFlip={(i) => void flip(TABLE, i)} />
+        <TableCards state={view.game.trio!} mark={view.mark} rule={rule} canFlip={canFlip} onFlip={(i) => void flip(TABLE, i)} />
 
         <MyHand
-          cards={(finished ? state.final?.hands[uid] : me?.cards) as number[] | undefined}
-          won={state.won[uid] ?? []}
-          mark={mark}
+          cards={view.cards}
+          won={view.game.trio!.won[uid] ?? []}
+          mark={view.mark}
           uid={uid}
           rule={rule}
           canFlip={canFlip}
@@ -124,6 +143,25 @@ export function TrioGame({ game, me, uid, act, botAct, onLeave, roomLabel }: Pro
         <p className="hint tr-goal">{trioGoal(rule)}</p>
       </div>
     </section>
+  );
+}
+
+/** 往回看第 at 回合：那時候的牌、輪到誰、翻了哪三張 */
+function lookAt(game: GameDoc, at: number, uid: string, mine: number[]) {
+  const turn = game.trio!.turns[at];
+  const { state, cards } = trioAt(game.trio!, at, uid, mine);
+  return { game: { ...game, turn: turn.by, trio: state }, cards, tray: turn.open, trayState: turn.ok ? 'ok' : 'miss', mark: { shown: turn.open, old: false } } as const;
+}
+
+/** 那一排裡的一格：翻了哪幾張、有沒有湊成 */
+function Flips({ open, ok }: { open: TrioReveal[]; ok?: boolean }) {
+  return (
+    <>
+      {open.map((r, n) => (
+        <TrioNum key={n} v={r.v} />
+      ))}
+      {ok !== undefined && <TrailMark ok={ok} />}
+    </>
   );
 }
 
@@ -226,7 +264,7 @@ function TableCards({
 }) {
   // 六張以內排一列，再多就排兩列
   const n = state.table.length;
-  const cols = { '--cols': n > 6 ? Math.ceil(n / 2) : n } as CSSProperties;
+  const cols = { '--cols': n > 6 ? Math.ceil(n / 2) : n, '--all': n } as CSSProperties;
   return (
     <div className="tr-table" style={cols} role="group" aria-label="桌上的牌">
       {state.table.map((on, i) => {
@@ -324,6 +362,19 @@ function describeTurn(game: GameDoc, uid: string, nameOf: (id: string) => string
     event = prev.by === uid ? 'good' : 'bad';
   } else if (prev) detail = `${nameOf(prev.by)}翻出 ${prev.open.map((r) => r.v).join('、')}，沒湊成`;
   return { kind, status, detail, event };
+}
+
+const flipWords = (by: string, open: TrioReveal[], ok: boolean, nameOf: (id: string) => string) =>
+  `${nameOf(by)}翻出 ${open.map((r) => r.v).join('、')}，${ok ? '收下了' : '沒湊成'}`;
+
+/** 往回看時的說明：每張牌是從哪裡翻的 */
+function describePast(game: GameDoc, at: number, nameOf: (id: string) => string) {
+  const { turns } = game.trio!;
+  const { by, open, ok } = turns[at];
+  const round = roundsOf(turns.map((t) => t.by), game)[at];
+  const from = (r: TrioReveal) => (r.from === TABLE ? '桌上' : `${r.from === by ? '自己' : nameOf(r.from)}最${r.i ? '大' : '小'}`);
+  const detail = `${open.map((r) => `${from(r)}的 ${r.v}`).join('、')}，${ok ? '收下了' : '沒湊成'}`.trim();
+  return { kind: 'past' as TurnKind, status: `第 ${round} 輪：${nameOf(by).trim()}`, detail, event: null };
 }
 
 function resultReason(game: GameDoc, uid: string): string {

@@ -188,7 +188,9 @@ plane-hunt/
 │  ├─ src/components/shell/ 外框：經典版的上方選單、新版的下方選單與玩家卡片
 │  ├─ src/components/marks/ 棋盤、飛機、船、開火標記（classic.tsx／fresh.tsx 兩種畫法）
 │  ├─ src/components/howto/ 「怎麼玩」的互動圖解（每個遊戲 2～3 步，順序與標題在 lessons.tsx、完整文字規則在 rules.ts）
-│  ├─ src/styles/          共用樣式：party.css 牌類、howto.css 圖解教學、phone.css 手機
+│  ├─ src/components/trail/ 三重奏、達文西密碼的「誰做了什麼」那一排，可以往回看（倒回去的算法在 shared/src/lookback.ts）
+│  ├─ src/components/version/ 版本號和歷次更新（changelog.ts，每次改版在最上面加一筆）
+│  ├─ src/styles/          共用樣式：party.css 牌類、howto.css 圖解教學、version.css 版本紀錄、phone.css 手機
 │  └─ src/components/      其他共用元件
 ├─ scripts/build-vercel.mjs  產生 Vercel 部署檔（.vercel/output）
 ├─ vercel.json             Vercel 專案設定（安裝與建置指令）
@@ -290,6 +292,7 @@ plane-hunt/
 - 電腦輪到時由房裡真人的瀏覽器提醒伺服器（`botMove`，`web/src/lib/useBotDriver.ts`；一次一位提醒，前面的人沒成功才換下一位），用 `seq` 避免重複走
 - 房裡只有一位真人時，結果算「跟電腦練習」，不列入排行榜；難度照最弱的那台算
 - 有人離開後，剩下的人可以繼續玩、也可以再來一局（三重奏、達文西密碼）
+- 每個人做了什麼會排成一排（一回合一格，標第幾輪）。點一格，或按「‹」一步一步往回看，牌會變回那一回合的樣子；別人照樣可以繼續玩，輪到你時按鈕會寫「輪到你了」。只看得到本來就公開過的牌
 
 ### 跳棋
 
@@ -356,6 +359,10 @@ plane-hunt/
 - 一局結束時後端算戰績和獎牌（`applyResult`，同一局只算一次），勝負彈窗會顯示「新獎牌！」
 - 訪客也會累積戰績和獎牌，登入 Google 後一起帶進帳號
 - 跟電腦有關的獎牌（勤奮練習生、電腦剋星、人機大戰冠軍）是用瀏覽器回報的練習結果算的，懂程式的人可以造假；它們不影響勝率和排名
+
+### 版本紀錄
+
+版本號放在不顯眼的地方：新版在首頁玩家卡片「我的」最下面，經典版在首頁最下面，點開看歷次更新。內容在 `web/src/components/version/changelog.ts`，**每次改版都在最上面加一筆**，第一筆就是目前的版本：換了整個介面加第一個數字，新遊戲、新功能加第二個，小修改加第三個。
 
 ### 介面風格（換外觀）
 

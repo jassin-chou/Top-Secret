@@ -302,6 +302,10 @@
     justify-items: stretch;
   }
 
+  .me-modal .version-link {
+    background: var(--well);
+  }
+
   .me-row {
     display: grid;
     grid-template-columns: 3em minmax(0, 1fr) auto;

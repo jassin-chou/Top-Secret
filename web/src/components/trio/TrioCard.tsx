@@ -35,6 +35,15 @@ export function TrioCard({ v, rule, back, className = '' }: Props) {
   );
 }
 
+/** 小小一個數字，顏色跟牌一樣 */
+export function TrioNum({ v }: { v: number }) {
+  return (
+    <span className="tr-num" style={{ '--tc': trioColor(v) } as CSSProperties}>
+      {v}
+    </span>
+  );
+}
+
 /** 收下的三條：一個數字代表一組 */
 export function TrioWon({ won }: { won: number[] }) {
   if (!won.length) return null;

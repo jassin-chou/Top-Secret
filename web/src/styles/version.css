@@ -1,0 +1,82 @@
+/* 版本號和版本紀錄（兩種外觀共用） */
+
+.version-link {
+  justify-self: center;
+  min-height: 40px;
+  margin: 0;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--ink-tint);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.version-modal .modal-body {
+  justify-items: stretch;
+  padding-top: 0;
+}
+
+.version-modal .modal-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  padding: 18px 0 12px;
+  background: var(--card);
+}
+
+.version-list,
+.version-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.version-list {
+  display: grid;
+  gap: 20px;
+}
+
+.version-list ul {
+  padding-left: 1.2em;
+  list-style: disc;
+}
+
+.version-list ul li {
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+
+.version-list ul li::marker {
+  color: var(--grid-strong);
+}
+
+.version-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: none;
+  margin: 0 0 4px;
+}
+
+.version-head b {
+  color: var(--ink);
+  font-size: var(--step-1);
+}
+
+.version-head time {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.version-now {
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 0.75rem;
+}
