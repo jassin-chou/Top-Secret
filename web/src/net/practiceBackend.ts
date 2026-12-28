@@ -16,7 +16,15 @@ import {
   pegOccupancy,
   chooseBotShot,
   chooseRangeGuess,
+  isBoardSettings,
   isCodeSettings,
+  isParty,
+  isPracticeBot,
+  maxPlayers,
+  partyBotDelay,
+  partyBotStep,
+  partyMove,
+  startGame,
   createGameRecord,
   fire,
   POKE_LINE,
@@ -46,9 +54,10 @@ import type { Backend, ViewPatch } from './backend';
 
 export const PRACTICE_ME = 'p_you';
 const BOT = 'p_bot';
-/** 三人跳棋的第二台電腦 */
-const BOT2 = 'p_bot2';
-const isBot = (id: string | null) => id === BOT || id === BOT2;
+/** 第 i 台電腦的 id 和名字；只有一台就不編號 */
+const botId = (i: number) => (i ? `${BOT}${i + 1}` : BOT);
+const botName = (i: number, total: number, level: BotLevel) => `電腦${total > 1 ? ` ${'ABCDE'[i]}` : ''}（${BOT_LEVEL_NAME[level]}）`;
+const isBot = (id: string | null) => !!id && isPracticeBot(id);
 const KEY = (id: string) => `planehunt.practice.${id}`;
 
 interface PracticeGame {
@@ -86,7 +95,7 @@ function botSay(id: string, msg: { line?: QuickLineId; text?: string }) {
   }
 }
 
-/** 要說話的是哪台電腦：三人跳棋時讓正在走的（或第一台）說 */
+/** 要說話的是哪台電腦：有好幾台時讓正在走的（或第一台）說 */
 function botFor(g: PracticeGame): string {
   return isBot(g.rec.pub.turn) ? g.rec.pub.turn! : BOT;
 }
@@ -162,8 +171,8 @@ function save(g: PracticeGame) {
 function botPrepare(rec: GameRecord): GameRecord {
   if (rec.pub.status !== 'placing' || rec.pub.players[BOT]?.ready) return rec;
   const { settings } = rec.pub;
-  if (settings.mode === 'range' || settings.mode === 'checkers' || settings.mode === 'gomoku') return rec; // 終極密碼、跳棋、五子棋不用準備
   if (isCodeSettings(settings)) return setSecret(rec, BOT, randomCode(settings), Date.now());
+  if (!isBoardSettings(settings)) return rec; // 其他玩法的電腦不用準備
   const planes = randomPlacement(settings)?.planes;
   if (!planes) throw new GameError('INTERNAL', '電腦找不到位置擺飛機');
   return placePlanes(rec, BOT, planes, Date.now());
@@ -175,7 +184,7 @@ function schedule(id: string) {
   if (!g || timers.has(id)) return;
   const { pub } = g.rec;
   if (pub.status !== 'playing' || !isBot(pub.turn)) return;
-  const delay = 600 + Math.random() * 600;
+  const delay = isParty(pub.settings) ? partyBotDelay(pub) : 600 + Math.random() * 600;
   timers.set(
     id,
     setTimeout(() => {
@@ -183,6 +192,10 @@ function schedule(id: string) {
       const cur = games.get(id);
       if (!cur || cur.rec.pub.status !== 'playing' || !isBot(cur.rec.pub.turn)) return;
       const { settings } = cur.rec.pub;
+      if (isParty(settings)) {
+        save({ ...cur, rec: partyBotStep(cur.rec, cur.rec.pub.turn!, cur.level, Date.now()) });
+        return;
+      }
       if (settings.mode === 'gomoku') {
         const g = cur.rec.pub;
         const bot = g.turn!;
@@ -213,6 +226,7 @@ function schedule(id: string) {
         save({ ...cur, rec: makeGuess(cur.rec, BOT, guess, Date.now()) });
         return;
       }
+      if (!isBoardSettings(settings)) return;
       const target = chooseBotShot(settings, cur.rec.pub.shots[BOT] ?? [], cur.level, Math.random, cur.rec.pub.sunk?.[BOT] ?? []);
       save({ ...cur, rec: fire(cur.rec, BOT, target.x, target.y, Date.now()) });
     }, delay),
@@ -253,13 +267,11 @@ export function createPracticeBackend(): Backend {
           let id = generateRoomCode();
           while (load(id)) id = generateRoomCode();
           let rec = createGameRecord({ id, uid: PRACTICE_ME, name, settings, now, color: body.color, avatar: loadMyAvatar() });
-          if (settings.mode === 'checkers' && settings.players === 3) {
-            // 三人跳棋：兩台電腦
-            rec = joinGame(rec, BOT, `電腦 A（${BOT_LEVEL_NAME[level]}）`, now);
-            rec = joinGame(rec, BOT2, `電腦 B（${BOT_LEVEL_NAME[level]}）`, now);
-          } else {
-            rec = joinGame(rec, BOT, `電腦（${BOT_LEVEL_NAME[level]}）`, now);
-          }
+          // 三重奏、達文西密碼可以選幾台電腦，其他玩法就坐滿
+          const most = maxPlayers(settings) - 1;
+          const bots = isParty(settings) ? Math.min(most, Math.max(1, Math.floor(Number(body.bots) || 1))) : most;
+          for (let i = 0; i < bots; i++) rec = joinGame(rec, botId(i), botName(i, bots, level), now);
+          if (isParty(settings)) rec = startGame(rec, PRACTICE_ME, now);
           rec = botPrepare(rec);
           return done({ rec, level });
         }
@@ -295,6 +307,11 @@ export function createPracticeBackend(): Backend {
           return done({ ...g, rec: placeStone(g.rec, PRACTICE_ME, Number(body.at), now) });
         }
 
+        case 'play': {
+          const g = requireGame(body.gameId);
+          return done({ ...g, rec: partyMove(g.rec, PRACTICE_ME, body.move, now) });
+        }
+
         case 'unready': {
           const g = requireGame(body.gameId);
           return done({ ...g, rec: unready(g.rec, PRACTICE_ME, now) });
@@ -309,10 +326,7 @@ export function createPracticeBackend(): Backend {
         case 'rematch': {
           // 電腦永遠願意再來一局
           const g = requireGame(body.gameId);
-          let rec = voteRematch(g.rec, PRACTICE_ME, now);
-          for (const id of rec.pub.playerIds) if (isBot(id)) rec = voteRematch(rec, id, now);
-          rec = botPrepare(rec);
-          return done({ ...g, rec });
+          return done({ ...g, rec: botPrepare(voteRematch(g.rec, PRACTICE_ME, now)) });
         }
 
         case 'say': {

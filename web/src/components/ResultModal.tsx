@@ -3,7 +3,7 @@
  * 每一局只自動跳一次；關掉之後，色帶下方有「看結果」可以再打開。
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { medalById, opponentOf, othersOf, sortMedals, tierName, type GameDoc, type MedalId } from '@planehunt/shared';
+import { isParty, medalById, opponentOf, othersOf, sortMedals, tierName, type GameDoc, type MedalId } from '@planehunt/shared';
 import { useSessionState } from '../lib/util';
 import { useMainBackend, type MyStats } from '../lib/api';
 import { useTheme } from '../theme/theme';
@@ -33,10 +33,13 @@ export function RematchActions({
   onLeave,
   extra,
 }: Pick<Props, 'game' | 'uid' | 'act' | 'onLeave'> & { extra?: ReactNode }) {
-  // 三人跳棋：要等其他兩位都同意
-  const others = othersOf(game, uid);
+  // 三個人以上：要等其他人都同意
+  const everyone = othersOf(game, uid);
   const nameOf = (id: string) => game.players[id]?.name ?? '對手';
-  const gone = others.filter((id) => game.players[id]?.left);
+  const left = everyone.filter((id) => game.players[id]?.left);
+  // 三重奏、達文西密碼：有人走了，剩下的人還是可以再來一局
+  const others = isParty(game.settings) ? everyone.filter((id) => !left.includes(id)) : everyone;
+  const gone = others.length && isParty(game.settings) ? [] : left;
   const iVoted = game.rematch.includes(uid);
   const waiting = others.filter((id) => !game.rematch.includes(id));
   const voted = others.filter((id) => game.rematch.includes(id));

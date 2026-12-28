@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './styles.css';
+import './styles/party.css';
 import { guardDomAgainstExtensions } from './lib/domGuard';
 import { ThemeProvider, applyTheme, savedTheme } from './theme/theme';
 

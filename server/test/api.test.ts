@@ -816,3 +816,60 @@ test('專屬獎牌：只給名單上的帳號，名字一樣的別人拿不到�
   // 不寫進資料庫：從名單拿掉就收回
   assert.deepEqual(Object.keys((await db.getStats(PARTNER))!.medals), ['first_win']);
 });
+
+test('trio room over HTTP: host adds computers and starts; hidden cards stay private; the result is saved', async () => {
+  const [a, b] = [client('token-trio-aaaaaaaaaaaa'), client('token-trio-bbbbbbbbbbbb')];
+  const made = await a('create', { name: '房主', settings: { mode: 'trio' } });
+  const id = made.game.id;
+  await assert.rejects(a('start', { gameId: id }), /至少要兩位/);
+  await a('addBot', { gameId: id, level: 'hard' });
+  const two = await a('addBot', { gameId: id, level: 'hard' });
+  await a('removeBot', { gameId: id, bot: two.game.playerIds[1] });
+  await b('join', { gameId: id, name: '朋友' });
+  await assert.rejects(b('start', { gameId: id }), /開房的人/);
+  await assert.rejects(b('addBot', { gameId: id }), /開房的人/);
+  let g = (await a('start', { gameId: id })).game;
+  assert.equal(g.status, 'playing');
+
+  const seen = await b('state', { gameId: id });
+  assert.equal(seen.me!.cards!.length, 9);
+  assert.ok(!JSON.stringify(seen.game).includes('cards'));
+  assert.equal(seen.game.trio!.table.length, 9);
+
+  // 兩個真人隨便翻、電腦由任何一位提醒，直到有人贏
+  const callers = { [made.game.hostId]: a, [seen.game.playerIds[2]]: b };
+  for (let guard = 0; g.status === 'playing' && guard < 2000; guard++) {
+    const { trio, turn } = g;
+    const call = callers[turn!];
+    if (!call) {
+      g = (await b('botMove', { gameId: id, seq: g.seq })).game;
+      continue;
+    }
+    const at = trio!.table.findIndex((on, i) => on && !trio!.open.some((r) => r.from === 'table' && r.i === i));
+    const from = at >= 0 ? 'table' : g.playerIds.find((p) => trio!.hands[p] > 2)!;
+    g = (await call('play', { gameId: id, move: { do: 'flip', from, i: Math.max(0, at) } })).game;
+  }
+  assert.equal(g.status, 'finished');
+  const { entries } = await b<{ entries: Array<{ id: string; mode: string; vs: string; players: number }> }>('history');
+  assert.deepEqual([entries[0].id, entries[0].mode, entries[0].vs, entries[0].players], [`${id}-1`, 'trio', 'friend', 3]);
+  await assert.rejects(a('play', { gameId: id, move: { do: 'dance' } }), /沒有這個動作/);
+});
+
+test('davinci invite card tells how many people are in; playing alone with computers is practice, not ranking', async () => {
+  const { renderInvite } = await import('../src/core/invite.js');
+  const me = client('token-davinci-aaaaaaaa');
+  const { game } = await me('create', { name: '達達', settings: { mode: 'davinci', joker: true } });
+  await me('addBot', { gameId: game.id, level: 'easy' });
+  const html = await renderInvite(store, game.id, 'https://x.test');
+  assert.match(html, /達達 邀請你玩「達文西密碼」/);
+  assert.match(html, /已經有 2 位，還可以再加 2 位/);
+  assert.match(html, /og\/davinci\.png/);
+  let v = await me('start', { gameId: game.id });
+  assert.equal(v.game.status, 'placing');
+  v = await me('play', { gameId: game.id, move: { do: 'take', black: 2 } });
+  assert.equal(v.me!.cards!.length, 4);
+  // 自己離開：只剩電腦，房間直接關掉
+  assert.equal((await me('leave', { gameId: game.id })).game.status, 'closed');
+  const { stats } = await me<{ stats: { games: number } }>('stats');
+  assert.equal(stats.games, 0);
+});

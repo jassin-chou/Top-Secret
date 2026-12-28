@@ -9,6 +9,12 @@ import {
   DEFAULT_GOMOKU,
   GOMOKU_SIZES,
   type GomokuRule,
+  DEFAULT_DAVINCI,
+  DEFAULT_TRIO,
+  ALL_MODES,
+  isParty,
+  maxPlayers,
+  type TrioSettings,
   DEFAULT_RANGE_MAX,
   MAX_COLORS,
   MAX_DIGITS,
@@ -73,6 +79,10 @@ interface Saved {
   ckAssist: boolean;
   gmSize: number;
   gmRule: GomokuRule;
+  trioRule: TrioSettings['rule'];
+  dvJoker: boolean;
+  /** 三重奏、達文西密碼練習時幾台電腦 */
+  bots: number;
 }
 
 const DEFAULT_COUNTS = [0, 0, 1, 2, 1, 1, 0]; // 經典艦隊：2、3、3、4、5
@@ -99,6 +109,9 @@ function loadSaved(): Saved {
     ckAssist: DEFAULT_CHECKERS.assist,
     gmSize: DEFAULT_GOMOKU.size,
     gmRule: DEFAULT_GOMOKU.rule,
+    trioRule: DEFAULT_TRIO.rule,
+    dvJoker: DEFAULT_DAVINCI.joker,
+    bots: 2,
   };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -106,10 +119,7 @@ function loadSaved(): Saved {
     const s = JSON.parse(raw) as Partial<Saved>;
     const okInt = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
     return {
-      mode:
-        s.mode === 'ship' || s.mode === 'ab' || s.mode === 'range' || s.mode === 'color' || s.mode === 'checkers' || s.mode === 'gomoku'
-          ? s.mode
-          : 'plane',
+      mode: ALL_MODES.includes(s.mode as GameMode) ? s.mode! : 'plane',
       choice: s.choice === 'custom' || SHAPE_PRESETS.some((p) => p.id === s.choice) ? s.choice! : 'classic',
       custom: s.custom ? checkShape(s.custom)[0] : null,
       size: okInt(s.size, MIN_SIZE, MAX_SIZE) ? s.size! : 10,
@@ -132,6 +142,9 @@ function loadSaved(): Saved {
       ckAssist: typeof s.ckAssist === 'boolean' ? s.ckAssist : DEFAULT_CHECKERS.assist,
       gmSize: (GOMOKU_SIZES as readonly number[]).includes(s.gmSize as number) ? s.gmSize! : DEFAULT_GOMOKU.size,
       gmRule: s.gmRule === 'exact' ? 'exact' : 'free',
+      trioRule: s.trioRule === 'spicy' ? 'spicy' : 'simple',
+      dvJoker: s.dvJoker === true,
+      bots: okInt(s.bots, 1, 5) ? s.bots! : 2,
     };
   } catch {
     return fallback;
@@ -148,7 +161,7 @@ interface Props {
   mode: GameMode;
   busy: boolean;
   onCreate(settings: Settings): void;
-  onPractice(settings: Settings, level: BotLevel): void;
+  onPractice(settings: Settings, level: BotLevel, bots: number): void;
   /** 正在幫已經開好的房間改玩法：按鈕改成「套用到房間」，不顯示跟電腦練習 */
   applyTo?: string | null;
 }
@@ -182,6 +195,10 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
   // 五子棋
   const [gmSize, setGmSize] = useState(saved.gmSize);
   const [gmRule, setGmRule] = useState<GomokuRule>(saved.gmRule);
+  // 三重奏、達文西密碼
+  const [trioRule, setTrioRule] = useState(saved.trioRule);
+  const [dvJoker, setDvJoker] = useState(saved.dvJoker);
+  const [bots, setBots] = useState(saved.bots);
   // 自己的棋子顏色：記在這台裝置上，進房間後自動換成它
   const [pegPref, setPegPref] = useState(() => preferredPegColor() ?? 'ink');
   // 珠璣妙算
@@ -220,7 +237,13 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
   // ----- 狀態文字 -----
   let status: { text: string; error: boolean };
   let settings: Settings | null = null;
-  if (mode === 'gomoku') {
+  if (mode === 'trio') {
+    status = { text: '', error: false };
+    settings = { mode: 'trio', rule: trioRule };
+  } else if (mode === 'davinci') {
+    status = { text: '', error: false };
+    settings = { mode: 'davinci', joker: dvJoker };
+  } else if (mode === 'gomoku') {
     status = { text: '', error: false };
     settings = { mode: 'gomoku', size: gmSize, rule: gmRule };
   } else if (mode === 'checkers') {
@@ -274,6 +297,8 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
   }
 
   const canCreate = !!settings && !busy;
+  const maxBots = settings && isParty(settings) ? maxPlayers(settings) - 1 : 1;
+  const botCount = Math.min(bots, maxBots);
 
   const remember = () => {
     try {
@@ -298,6 +323,9 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
         ckAssist,
         gmSize,
         gmRule,
+        trioRule,
+        dvJoker,
+        bots,
       };
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
     } catch {
@@ -314,7 +342,7 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
   const practice = () => {
     if (!settings || busy) return;
     remember();
-    onPractice(settings, level);
+    onPractice(settings, level, botCount);
   };
 
   const setCount = (len: number, delta: number) => {
@@ -431,6 +459,38 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
             </div>
           </fieldset>
         </>
+      )}
+
+      {mode === 'trio' && (
+        <fieldset className="setting">
+          <legend>怎樣算贏</legend>
+          <div className="chips">
+            <label className={`chip-option${trioRule === 'simple' ? ' is-on' : ''}`}>
+              <input type="radio" name="trio-rule" checked={trioRule === 'simple'} onChange={() => setTrioRule('simple')} />
+              簡單：收下三組，或一組 7
+            </label>
+            <label className={`chip-option${trioRule === 'spicy' ? ' is-on' : ''}`}>
+              <input type="radio" name="trio-rule" checked={trioRule === 'spicy'} onChange={() => setTrioRule('spicy')} />
+              進階：收下兩組有關聯的，或一組 7
+            </label>
+          </div>
+        </fieldset>
+      )}
+
+      {mode === 'davinci' && (
+        <fieldset className="setting">
+          <legend>「－」牌</legend>
+          <div className="chips">
+            <label className={`chip-option${!dvJoker ? ' is-on' : ''}`}>
+              <input type="radio" name="dv-joker" checked={!dvJoker} onChange={() => setDvJoker(false)} />
+              不加：只有 0～11
+            </label>
+            <label className={`chip-option${dvJoker ? ' is-on' : ''}`}>
+              <input type="radio" name="dv-joker" checked={dvJoker} onChange={() => setDvJoker(true)} />
+              加黑白各一張，可以放在任何位置（比較難）
+            </label>
+          </div>
+        </fieldset>
       )}
 
       {mode === 'range' && (
@@ -640,6 +700,20 @@ export function CreateRoom({ mode, busy, onCreate, onPractice, applyTo = null }:
                 </label>
               );
             })}
+          </div>
+        </fieldset>
+      )}
+
+      {maxBots > 1 && !applyTo && (
+        <fieldset className="setting">
+          <legend>跟電腦練習的話，要幾台電腦</legend>
+          <div className="chips">
+            {Array.from({ length: maxBots }, (_, i) => i + 1).map((n) => (
+              <label key={n} className={`chip-option${botCount === n ? ' is-on' : ''}`}>
+                <input type="radio" name="bot-count" checked={botCount === n} onChange={() => setBots(n)} />
+                {n} 台
+              </label>
+            ))}
           </div>
         </fieldset>
       )}

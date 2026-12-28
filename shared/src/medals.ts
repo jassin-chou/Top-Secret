@@ -8,6 +8,7 @@
 import type { BotLevel } from './bot.js';
 import { GameError } from './errors.js';
 import type { HistoryEntry } from './history.js';
+import { ALL_MODES } from './modes.js';
 import type { GameMode } from './types.js';
 
 export interface ModeRecord {
@@ -53,7 +54,6 @@ export interface PlayerStats {
   updatedAt: number;
 }
 
-export const MODES: GameMode[] = ['plane', 'ship', 'ab', 'range', 'color', 'checkers', 'gomoku'];
 export const MIN_RANKED_GAMES = 3;
 /** 自己挑的展示獎牌最多幾面 */
 export const SHOWCASE_MAX = 4;
@@ -61,6 +61,8 @@ export const SHOWCASE_MAX = 4;
 export const DEFAULT_SHOWN = SHOWCASE_MAX;
 
 const emptyMode = (): ModeRecord => ({ games: 0, wins: 0, streak: 0, bestStreak: 0 });
+
+const everyMode = (of: (m: GameMode) => ModeRecord) => Object.fromEntries(ALL_MODES.map((m) => [m, of(m)])) as Record<GameMode, ModeRecord>;
 
 export function emptyStats(): PlayerStats {
   return {
@@ -71,7 +73,7 @@ export function emptyStats(): PlayerStats {
     wins: 0,
     streak: 0,
     bestStreak: 0,
-    modes: { plane: emptyMode(), ship: emptyMode(), ab: emptyMode(), range: emptyMode(), color: emptyMode(), checkers: emptyMode(), gomoku: emptyMode() },
+    modes: everyMode(emptyMode),
     opponents: [],
     botGames: 0,
     botWins: 0,
@@ -90,15 +92,7 @@ export function normalizeStats(raw: Partial<PlayerStats> | null | undefined): Pl
   return {
     ...base,
     ...raw,
-    modes: {
-      plane: { ...emptyMode(), ...raw.modes?.plane },
-      ship: { ...emptyMode(), ...raw.modes?.ship },
-      ab: { ...emptyMode(), ...raw.modes?.ab },
-      range: { ...emptyMode(), ...raw.modes?.range },
-      color: { ...emptyMode(), ...raw.modes?.color },
-      checkers: { ...emptyMode(), ...raw.modes?.checkers },
-      gomoku: { ...emptyMode(), ...raw.modes?.gomoku },
-    },
+    modes: everyMode((m) => ({ ...emptyMode(), ...raw.modes?.[m] })),
     opponents: raw.opponents ?? [],
     medals: raw.medals ?? {},
     showcase: Array.isArray(raw.showcase) ? raw.showcase : null,
@@ -156,6 +150,8 @@ export type MedalIcon =
   | 'dice'
   | 'stones'
   | 'fiveRow'
+  | 'trio'
+  | 'tiles'
   | 'code';
 
 /** 1 普通、2 稀有、3 史詩、4 傳說：排行榜上越稀有的排越前面 */
@@ -248,6 +244,14 @@ const DEFS = [
     check: (s) => s.modes.gomoku.bestStreak >= 5 },
   { id: 'checkers_general', name: '跳棋國手', desc: '跳棋跟真人連贏 5 場', tier: 3, shape: 'shield', color: 'midnight', icon: 'hexstar',
     check: (s) => s.modes.checkers.bestStreak >= 5 },
+  { id: 'trio_seven', name: '幸運七', desc: '三重奏跟真人對戰，湊齊三張 7 獲勝', tier: 2, shape: 'star', color: 'gold', icon: 'trio',
+    check: (_s, e) => vsFriend(e) && e.mode === 'trio' && cleanWin(e) && (e.trios ?? []).includes(7) },
+  { id: 'trio_general', name: '金頭腦', desc: '三重奏跟真人連贏 3 場', tier: 3, shape: 'shield', color: 'rose', icon: 'trio',
+    check: (s) => s.modes.trio.bestStreak >= 3 },
+  { id: 'davinci_run', name: '勢如破竹', desc: '達文西密碼跟真人對戰，一回合連續猜中 4 張', tier: 2, shape: 'star', color: 'midnight', icon: 'tiles',
+    check: (_s, e) => vsFriend(e) && e.mode === 'davinci' && (e.bestRun ?? 0) >= 4 },
+  { id: 'davinci_general', name: '達文西傳人', desc: '達文西密碼跟真人連贏 3 場', tier: 3, shape: 'shield', color: 'obsidian', icon: 'tiles',
+    check: (s) => s.modes.davinci.bestStreak >= 3 },
   { id: 'pentathlon', name: '五項全能', desc: '尋機頭、海戰棋、幾A幾B、終極密碼、珠璣妙算都贏過真人', tier: 3, shape: 'diamond', color: 'gold', icon: 'pentad',
     check: (s) => (['plane', 'ship', 'ab', 'range', 'color'] as const).every((m) => s.modes[m].wins >= 1) },
   { id: 'review_sharp', name: '料事如神', desc: '尋機頭跟真人對戰（2 架以上、至少 8 砲），賽後覆盤的推理分數 85 分以上', tier: 3, shape: 'hex', color: 'teal', icon: 'lens',

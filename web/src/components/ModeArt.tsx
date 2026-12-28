@@ -59,6 +59,37 @@ export function GomokuMini() {
   );
 }
 
+/** 首頁卡片上的三張一樣的牌、一排黑白牌（字用圖畫，縮放才不會跑掉） */
+function TrioMini() {
+  return (
+    <svg className="mode-big-ck" viewBox="0 0 54 36" aria-hidden="true">
+      {[1, 19, 37].map((x) => (
+        <g key={x}>
+          <rect x={x} y="4" width="16" height="26" rx="3" fill="#ffffff" stroke="var(--ink)" strokeWidth="1.5" />
+          <text x={x + 8} y="22" textAnchor="middle" fontSize="14" fill="var(--red)">
+            7
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function DavinciMini() {
+  return (
+    <svg className="mode-big-ck" viewBox="0 0 54 36" aria-hidden="true">
+      {['3', '?', '8'].map((s, i) => (
+        <g key={s}>
+          <rect x={1 + i * 18} y="4" width="16" height="26" rx="3" fill={i === 1 ? '#ffffff' : 'var(--ink-deep)'} stroke="var(--ink-deep)" strokeWidth="1.5" />
+          <text x={9 + i * 18} y="22" textAnchor="middle" fontSize="13" fill={i === 1 ? 'var(--red)' : '#ffffff'}>
+            {s}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 const CLASSIC_ART: Record<GameMode, ReactNode> = {
   plane: <ShapePreview shape={CLASSIC_SHAPE} decorative />,
   ship: (
@@ -89,6 +120,8 @@ const CLASSIC_ART: Record<GameMode, ReactNode> = {
   color: <PegRow code="0425" length={4} label="彩色珠子" />,
   checkers: <CheckersMini />,
   gomoku: <GomokuMini />,
+  trio: <TrioMini />,
+  davinci: <DavinciMini />,
 };
 
 function ClassicModeArt({ mode }: { mode: GameMode }) {

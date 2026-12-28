@@ -1,6 +1,6 @@
 /** 玩家頭像（只有新版外觀有）：有上傳頭貼就用照片，沒有就是小動物，電腦是機器人 */
 import { useState } from 'react';
-import { isPracticeBot, type GameDoc } from '@planehunt/shared';
+import { isBot, type GameDoc } from '@planehunt/shared';
 import { avatarUrl } from '../../lib/avatar';
 import { themed } from '../../theme/theme';
 import { ROBOT, animalOf, tableAnimal, type Drawing } from './animals';
@@ -39,8 +39,10 @@ export const ListAvatar = themed<AvatarProps>({ classic: () => null, fresh: Avat
 
 /** 對局裡的頭像：電腦是機器人；同一桌不會有兩隻一樣的動物 */
 export function PlayerAvatar({ game, id }: { game: GameDoc; id: string }) {
-  const isBot = (p: string) => !!game.players[p]?.bot || isPracticeBot(p);
-  if (isBot(id)) return <Face drawing={ROBOT} />;
-  const people = game.playerIds.filter((p) => !isBot(p));
+  if (isBot(game, id)) return <Face drawing={ROBOT} />;
+  const people = game.playerIds.filter((p) => !isBot(game, p));
   return <Face drawing={tableAnimal(people, id)} photo={game.players[id]?.avatar} />;
 }
+
+/** 兩種外觀共用的對戰畫面用：經典版沒有頭像 */
+export const SeatAvatar = themed<{ game: GameDoc; id: string }>({ classic: () => null, fresh: PlayerAvatar });

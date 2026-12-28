@@ -641,7 +641,7 @@ try {
   await A.getByRole('heading', { name: '排行榜' }).waitFor();
   await A.getByRole('heading', { name: '登入 Google 才會上榜' }).waitFor();
   await A.locator('.medal-card.is-earned', { hasText: '初登場勝利' }).waitFor();
-  await A.getByText(/已獲得 \d+ \/ 39/).waitFor();
+  await A.getByText(/已獲得 \d+ \/ 43/).waitFor();
 
   step('排行榜：幾位（模擬的）Google 玩家互相打幾A幾B，名字用 Gmail 前綴');
   const G = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
@@ -739,14 +739,14 @@ try {
   if (overflow > 0) throw new Error(`手機版排行榜橫向溢出 ${overflow}px`);
 
   // ---------- 終極密碼：線上對戰（桌機 × 手機）----------
-  step('選玩法頁有七種玩法；打開「終極密碼怎麼玩」');
+  step('選玩法頁有九種玩法；打開「終極密碼怎麼玩」');
   const R1 = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   R1.on('pageerror', (e) => console.error('[R1 pageerror]', e.message));
   await R1.goto(BASE);
   await setNick(R1, '阿炸');
   await R1.getByRole('button', { name: /開新房間/ }).click();
   await R1.locator('.mode-big', { hasText: '跳棋' }).waitFor();
-  if ((await R1.locator('.mode-big').count()) !== 7) throw new Error('要有七種玩法');
+  if ((await R1.locator('.mode-big').count()) !== 9) throw new Error('要有九種玩法');
   await shot(R1, '25-modes');
   await R1.getByRole('button', { name: '終極密碼怎麼玩' }).click();
   await R1.getByRole('heading', { name: '終極密碼怎麼玩' }).waitFor();
@@ -1106,7 +1106,7 @@ try {
   await shot(L2, '41a-join-color');
   await L2.getByLabel('先取個暱稱').fill('朋友');
   await L2.getByRole('button', { name: '加入房間' }).click();
-  await L2.getByText('開房的人也可以加一台電腦').waitFor();
+  await L2.getByText('還差 1 位').waitFor();
   // 等人的時候還能換：換成桃紅，房主那邊的座位馬上跟著變
   const waitPick = L2.getByRole('radiogroup', { name: '你的棋子顏色' });
   if ((await waitPick.getByRole('radio', { checked: true }).getAttribute('aria-label')) !== '草綠') throw new Error('要用加入時選的顏色');
@@ -1122,7 +1122,7 @@ try {
   await L1.getByRole('button', { name: '加電腦開始' }).click();
   for (const pg of [L1, L2]) {
     await pg.locator('.ck-battle').waitFor();
-    await pg.locator('.ck-players li', { hasText: '電腦（簡單）' }).waitFor();
+    await pg.locator('.ck-players li', { hasText: '電腦 A（簡單）' }).waitFor();
   }
   // 開始了：顏色照等人時選的，不能再換
   await L1.locator('.ck-players li', { hasText: '朋友' }).locator('.ck-dot[style*="208, 58, 140"], .ck-dot[style*="#d03a8c"]').waitFor();

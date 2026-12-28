@@ -22,6 +22,7 @@ import { TurnBanner, shortName, type TurnEvent, type TurnKind } from '../compone
 import { RematchActions, ResultModal, useResultModal } from '../components/ResultModal';
 import { PokeButton } from '../components/chat';
 import { CheckersBoard, type BoardPlayer } from '../components/CheckersBoard';
+import { useBotDriver } from '../lib/useBotDriver';
 import type { Act } from './Room';
 
 interface Props {
@@ -74,19 +75,7 @@ export function CheckersBattle({ game, uid, act, botAct, onLeave, roomLabel }: P
   const colorOf = (id: string) => checkerColorOf(game, id);
   const myColor = colorOf(uid);
 
-  // 輪到房裡的電腦：等一下再請伺服器讓電腦走（兩位真人都會送，伺服器用 seq 擋掉重複的）
-  const botTurn = playing && !!game.turn && !!game.players[game.turn]?.bot;
-  useEffect(() => {
-    if (!botTurn) return;
-    const seq = game.seq;
-    const t = setTimeout(() => void botAct('botMove', { seq }), 800 + Math.random() * 500);
-    // 萬一第一次沒成功（網路不穩），過一陣子再提醒一次
-    const retry = setTimeout(() => void botAct('botMove', { seq }), 6000);
-    return () => {
-      clearTimeout(t);
-      clearTimeout(retry);
-    };
-  }, [botTurn, game.seq, botAct]);
+  useBotDriver(game, uid, botAct);
 
   // 換人或局面變了就取消選取
   useEffect(() => {

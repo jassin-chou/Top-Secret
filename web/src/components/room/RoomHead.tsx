@@ -16,14 +16,16 @@ interface Props {
   onLeave(): void;
   /** 準備階段的標題；有標題就不顯示比數 */
   title?: string;
+  /** 按離開時要確認的話 */
+  leaveWarning?: string;
   /** 名字旁邊的棋子（五子棋的黑白子、跳棋的顏色） */
   piece?: { kind: 'gm' | 'ck'; of(id: string): ReactNode };
 }
 
-function useHead({ game, title }: Props) {
+function useHead({ game, title, leaveWarning }: Props) {
   return {
     canLeave: game.status !== 'finished',
-    confirmLabel: title ? '確定離開？對手會直接獲勝' : '確定離開？這局會判你輸',
+    confirmLabel: leaveWarning ?? (title ? '確定離開？對手會直接獲勝' : '確定離開？這局會判你輸'),
     winsOf: (id: string) => game.players[id]?.wins ?? 0,
     nameOf: (id: string, i: number) => game.players[id]?.name ?? (i === 0 ? '你' : '對手'),
   };

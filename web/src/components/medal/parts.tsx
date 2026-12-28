@@ -208,6 +208,24 @@ function iconPaths(icon: MedalIcon, c: string, bg: string): ReactNode {
           <circle cx="10.6" cy="6.4" r="4" fill={bg} stroke={c} strokeWidth={1.6} />
         </>
       );
+    case 'trio':
+      // 三張牌：三重奏
+      return (
+        <>
+          <rect x=".9" y="4" width="6" height="9" rx="1.4" transform="rotate(-14 3.9 8.5)" fill={c} />
+          <rect x="9.1" y="4" width="6" height="9" rx="1.4" transform="rotate(14 12.1 8.5)" fill={c} />
+          <rect x="4.4" y="2" width="7.2" height="11" rx="1.6" fill={c} stroke={bg} strokeWidth={1.1} />
+        </>
+      );
+    case 'tiles':
+      // 一黑一白兩張牌：達文西密碼
+      return (
+        <>
+          <rect x="1.4" y="2.4" width="6" height="11.2" rx="1.5" fill={c} />
+          <rect x="9" y="2.8" width="5.2" height="10.4" rx="1.3" fill={bg} stroke={c} strokeWidth={1.3} />
+          <path d="M10.6 6.4a1 1 0 1 1 1.4 1l-.4.7M11.6 10.2v.1" {...stroke} strokeWidth={1.1} />
+        </>
+      );
     case 'fiveRow':
       // 五顆連成一線
       return (

@@ -168,9 +168,34 @@ function gomokuArt() {
   return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${parts.join('')}</svg>`;
 }
 
+function trioArt() {
+  // 三張 7：中間那張在最上面
+  const card = (x, y, turn, color) =>
+    `<g transform="rotate(${turn} ${x + 85} ${y + 120})"><rect x="${x}" y="${y}" width="170" height="240" rx="26" fill="#fff" stroke="${color}" stroke-width="7"/><text x="${x + 85}" y="${y + 160}" text-anchor="middle" font-size="120" font-weight="900" fill="${color}">7</text></g>`;
+  return `<svg width="440" height="380" viewBox="0 0 440 380">${card(28, 76, -13, INK)}${card(242, 76, 13, INK)}${card(135, 48, 0, RED)}</svg>`;
+}
+
+function davinciArt() {
+  // 一排立起來的黑白牌，有兩張還蓋著
+  const tiles = [
+    ['1', 1],
+    ['?', 0],
+    ['6', 1],
+    ['?', 0],
+    ['11', 1],
+  ];
+  const parts = tiles.map(([t, black], i) => {
+    const x = 6 + i * 90;
+    const text = black ? '#fff' : t === '?' ? RED : INK;
+    return `<rect x="${x}" y="70" width="80" height="150" rx="16" fill="${black ? '#1d2431' : '#fff'}" stroke="#1d2431" stroke-width="5"/><text x="${x + 40}" y="166" text-anchor="middle" font-size="58" font-weight="900" fill="${text}">${t}</text>`;
+  });
+  return `<svg width="460" height="280" viewBox="0 0 460 280">${parts.join('')}<rect x="0" y="228" width="452" height="16" rx="8" fill="#c9a660"/></svg>`;
+}
+
 function homeArt() {
   const chip = (t) => `<span style="padding:4px 22px;border:3px solid ${INK};border-radius:999px;font-size:27px;color:${INK};background:#fff">${t}</span>`;
-  return `<div style="display:grid;gap:7px;justify-items:start">${chip('尋機頭（飛機版）')}${chip('海戰棋')}${chip('幾A幾B')}${chip('終極密碼')}${chip('珠璣妙算')}${chip('跳棋')}${chip('五子棋')}</div>`;
+  const games = ['尋機頭', '海戰棋', '幾A幾B', '終極密碼', '珠璣妙算', '跳棋', '五子棋', '三重奏', '達文西密碼'];
+  return `<div style="display:flex;flex-wrap:wrap;gap:12px;width:400px">${games.map(chip).join('')}</div>`;
 }
 
 const PAGES = {
@@ -181,6 +206,8 @@ const PAGES = {
   color: { kicker: '朋友邀請你來對戰', title: '珠璣妙算', sub: '藏好一排彩色珠子，先猜中就贏', art: colorArt() },
   checkers: { kicker: '朋友邀請你來下棋', title: '跳棋', sub: '2～3 人輪流跳，先把棋子全部<br>移到對面角落就贏', art: checkersArt() },
   gomoku: { kicker: '朋友邀請你來下棋', title: '五子棋', sub: '輪流下黑白子，先把五顆<br>連成一直線就贏', art: gomokuArt() },
+  trio: { kicker: '朋友邀請你來玩牌', title: '三重奏', sub: '2～6 人一起玩，靠記憶湊齊<br>三張一樣的就收下', art: trioArt() },
+  davinci: { kicker: '朋友邀請你來對戰', title: '達文西密碼', size: 104, sub: '2～4 人輪流猜別人蓋著的數字，<br>最後還有秘密的人就贏', art: davinciArt() },
   home: { kicker: '跟朋友線上對戰', title: '絕對機密', sub: '藏好你的機密，看誰先破解對方', art: homeArt() },
 };
 
@@ -200,7 +227,7 @@ function html(p) {
   </style></head><body>
     <div class="band">${LOGO}<b>絕對機密</b><span>Top Secret</span></div>
     <div class="stamp">TOP SECRET</div>
-    <div class="main"><div class="text"><span class="kicker">${p.kicker}</span><h1>${p.title}</h1><p class="sub">${p.sub}</p></div><div>${p.art}</div></div>
+    <div class="main"><div class="text"><span class="kicker">${p.kicker}</span><h1${p.size ? ` style="font-size:${p.size}px"` : ''}>${p.title}</h1><p class="sub">${p.sub}</p></div><div>${p.art}</div></div>
   </body></html>`;
 }
 

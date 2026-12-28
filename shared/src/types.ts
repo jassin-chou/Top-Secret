@@ -50,7 +50,7 @@ export interface ShapeDef {
   cells: Cell[];
 }
 
-export type GameMode = 'plane' | 'ship' | 'ab' | 'range' | 'color' | 'checkers' | 'gomoku';
+export type GameMode = 'plane' | 'ship' | 'ab' | 'range' | 'color' | 'checkers' | 'gomoku' | 'trio' | 'davinci';
 
 /** 飛機版：每人 planes 架一樣形狀的飛機，找齊所有機頭獲勝 */
 export interface PlaneSettings {
@@ -133,6 +133,86 @@ export interface GomokuStone {
   n: number;
 }
 
+/**
+ * 三重奏（Trio）：2～6 人。一次翻一張牌，翻出三張一樣的就收下；靠記憶和推理先湊到目標的人贏。
+ */
+export interface TrioSettings {
+  mode: 'trio';
+  /** simple：三組，或一組 7；spicy：兩組「有關聯」的（加起來或相差剛好 7），或一組 7 */
+  rule: 'simple' | 'spicy';
+}
+
+/**
+ * 達文西密碼：2～4 人。每人一排由小到大的黑白牌，輪流猜別人蓋著的數字，最後還有牌沒被猜到的人贏。
+ */
+export interface DavinciSettings {
+  mode: 'davinci';
+  /** 要不要加黑白各一張「－」（可以放在任何位置的萬用牌） */
+  joker: boolean;
+}
+
+/** 三重奏翻開的一張牌 */
+export interface TrioReveal {
+  /** 'table' 是桌上的牌，不然就是哪位玩家的手牌 */
+  from: string;
+  /** 桌上的牌：第幾個位置；玩家的手牌：0 是最小、1 是最大 */
+  i: number;
+  v: number;
+}
+
+export interface TrioTurn {
+  by: string;
+  open: TrioReveal[];
+  /** 三張都一樣，收下了 */
+  ok: boolean;
+}
+
+/** 三重奏的公開狀態：只有張數和翻開過的牌，沒翻開的數字不在這裡 */
+export interface TrioState {
+  /** 每人手上還有幾張 */
+  hands: Record<string, number>;
+  /** 桌上每個位置的牌還在不在 */
+  table: boolean[];
+  /** 這一回合已經翻開的牌 */
+  open: TrioReveal[];
+  /** 打完的每一回合；最後一個就是「剛剛那回合」，畫面會留著給大家看 */
+  turns: TrioTurn[];
+  /** 每人收下的三條是哪些數字 */
+  won: Record<string, number[]>;
+  /** 結束後公開剩下的牌 */
+  final?: { hands: Record<string, number[]>; table: Array<number | null> } | null;
+}
+
+/** 達文西密碼的一張牌：c 0 黑、1 白；v 是數字（12 代表「－」），還蓋著就是 null */
+export interface DvTile {
+  /** 這張牌的代號，插進新的牌之後位置會變，代號不變 */
+  k: number;
+  c: 0 | 1;
+  v: number | null;
+}
+
+export type DvEvent =
+  | { t: 'draw'; by: string; c: 0 | 1; k: number }
+  | { t: 'guess'; by: string; to: string; k: number; v: number; ok: boolean }
+  /** 把這回合拿的牌插進自己那一排；open：猜錯了，要攤開 */
+  | { t: 'place'; by: string; k: number; open: boolean }
+  /** 牌堆空了又猜錯：自己攤開一張 */
+  | { t: 'open'; by: string; k: number }
+  | { t: 'leave'; by: string };
+
+export interface DavinciState {
+  rows: Record<string, DvTile[]>;
+  /** 牌堆還剩幾張（黑、白） */
+  pile: { b: number; w: number };
+  /** draw 要先拿牌；guess 猜數字；place 猜錯了、要選新牌攤開在哪；open 猜錯了、要攤開自己的一張 */
+  phase: 'draw' | 'guess' | 'place' | 'open';
+  /** 這一回合拿的牌（顏色大家都看得到） */
+  drawn: { k: number; c: 0 | 1 } | null;
+  /** 這一回合猜中幾次了；猜中過才可以停手 */
+  hits: number;
+  log: DvEvent[];
+}
+
 /** 跳棋的一步：path 是走過的洞（起點、每次落點…終點） */
 export interface CheckersMove {
   by: string;
@@ -146,7 +226,10 @@ export type BoardSettings = PlaneSettings | ShipSettings;
 /** 各自藏密碼、互猜的玩法（幾A幾B、珠璣妙算） */
 export type CodeSettings = AbSettings | ColorSettings;
 
-export type Settings = BoardSettings | CodeSettings | RangeSettings | CheckersSettings | GomokuSettings;
+/** 可以很多人玩、由開房的人按開始的玩法 */
+export type PartySettings = TrioSettings | DavinciSettings;
+
+export type Settings = BoardSettings | CodeSettings | RangeSettings | CheckersSettings | GomokuSettings | PartySettings;
 
 /**
  * 一次猜測（幾A幾B、珠璣妙算、終極密碼共用）
@@ -170,7 +253,7 @@ export interface PlayerInfo {
   wins: number;
   /** 自己上傳的頭貼（代號，見 avatar.ts）；沒有上傳就沒有這個欄位 */
   avatar?: string;
-  /** 線上房間裡的電腦玩家（目前只有三人跳棋會加）：電腦的難度 */
+  /** 線上房間裡的電腦玩家：電腦的難度 */
   bot?: 'easy' | 'normal' | 'hard';
 }
 
@@ -234,6 +317,10 @@ export interface GameDoc {
   winLine?: number[] | null;
   /** 五子棋：這間房間棋盤下滿、平手重來過幾次（畫面用來提示「平手」） */
   draws?: number;
+  /** 三重奏 */
+  trio?: TrioState | null;
+  /** 達文西密碼 */
+  davinci?: DavinciState | null;
   rematch: string[];
   round: number;
   seq: number;
@@ -259,10 +346,14 @@ export interface PrivateDoc {
   planes: Plane[] | null;
   /** 幾A幾B、珠璣妙算的密碼；終極密碼由系統（HOUSE_ID）保管 */
   secret: string | null;
+  /** 三重奏：手牌（由小到大）；達文西密碼：自己那一排（牌的編號，見 davinci.ts）。系統那份是桌上的牌／牌堆 */
+  cards?: Array<number | null>;
+  /** 達文西密碼：這回合拿到的牌 */
+  drawn?: number | null;
 }
 
 /**
- * 不屬於任何玩家、只有後端讀得到的私密資料（終極密碼的數字）。
+ * 不屬於任何玩家、只有後端讀得到的私密資料（終極密碼的數字、三重奏桌上的牌、達文西密碼的牌堆）。
  * Firestore 規則只讓 uid 跟文件名稱相同的人讀，這個名字不會是任何人的 uid。
  */
 export const HOUSE_ID = '_house';

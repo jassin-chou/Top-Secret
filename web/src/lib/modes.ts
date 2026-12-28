@@ -1,7 +1,6 @@
-import type { GameMode } from '@planehunt/shared';
+import { ALL_MODES, type GameMode } from '@planehunt/shared';
 
-/** 七種玩法，照選單上的順序 */
-export const ALL_MODES: GameMode[] = ['plane', 'ship', 'ab', 'range', 'color', 'checkers', 'gomoku'];
+export { ALL_MODES };
 
 export const MODE_NAME: Record<GameMode, string> = {
   plane: '飛機版',
@@ -11,4 +10,6 @@ export const MODE_NAME: Record<GameMode, string> = {
   color: '珠璣妙算',
   checkers: '跳棋',
   gomoku: '五子棋',
+  trio: '三重奏',
+  davinci: '達文西密碼',
 };

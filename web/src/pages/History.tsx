@@ -9,7 +9,7 @@ import type { Account, Backend } from '../net/backend';
 import { Avatar, GoogleButton, useSignOut } from '../components/Account';
 import { shortName } from '../components/TurnBanner';
 import { GameFilter } from '../components/GameFilter';
-import { MODE_NAME } from '../lib/modes';
+import { ALL_MODES, MODE_NAME } from '../lib/modes';
 import { useSocial } from '../lib/social';
 
 interface Props {
@@ -23,7 +23,7 @@ interface Props {
 }
 
 type Filter = 'all' | GameMode;
-const FILTERS: Filter[] = ['all', 'plane', 'ship', 'ab', 'range', 'color', 'checkers', 'gomoku'];
+const FILTERS: Filter[] = ['all', ...ALL_MODES];
 
 function when(ts: number) {
   const d = new Date(ts);
@@ -39,6 +39,8 @@ function when(ts: number) {
 function statsText(e: HistoryEntry) {
   if (e.mode === 'range') return `喊了 ${e.moves} 次${e.result === 'lose' && e.endReason !== 'forfeit' ? '，踩到密碼' : ''}`;
   if (e.mode === 'ab' || e.mode === 'color') return `猜了 ${e.moves} 次`;
+  if (e.mode === 'trio') return `收下 ${e.trios?.length ? `${e.trios.length} 組（${e.trios.join('、')}）` : '0 組'}`;
+  if (e.mode === 'davinci') return `猜了 ${e.moves} 次，猜中 ${e.hits ?? 0} 次`;
   if (e.mode === 'gomoku') return `下了 ${e.moves} 手${e.second ? '（白子）' : '（黑子）'}`;
   if (e.mode === 'checkers') return `走了 ${e.moves} 步${e.longestHop ? `，最多連跳 ${e.longestHop} 次` : ''}`;
   return `開了 ${e.moves} 砲，打中 ${e.hits ?? 0} 砲`;

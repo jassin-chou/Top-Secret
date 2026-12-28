@@ -204,14 +204,13 @@ test('host can change the game while waiting; full rooms start right away', asyn
 test('two humans + one online computer: bot moves on request, no history for the bot', async () => {
   const { addBot, runBotTurn, historyEntries, voteRematch: vote } = await import('../src/index.js');
   let rec = createGameRecord({ id: 'ROOM66', uid: 'a', name: 'A', settings: normalizeSettings({ mode: 'checkers', players: 3, pieces: 6 }), now: 1 });
-  assert.throws(() => addBot(rec, 'a', 'hard', 2), /兩位真人/);
   rec = joinGame(rec, 'b', 'B', 2);
   assert.throws(() => addBot(rec, 'b', 'hard', 3), /開房的人/);
   rec = addBot(rec, 'a', 'hard', 3, () => 0.99);
   assert.equal(rec.pub.status, 'playing');
   const bot = rec.pub.playerIds[2];
   assert.equal(rec.pub.players[bot].bot, 'hard');
-  assert.equal(rec.pub.players[bot].name, '電腦（困難）');
+  assert.equal(rec.pub.players[bot].name, '電腦 A（困難）');
 
   // 一直下到結束：輪到電腦時由 a 提醒；seq 不對就不動
   let guard = 0;
@@ -231,7 +230,7 @@ test('two humans + one online computer: bot moves on request, no history for the
   assert.equal(rec.pub.status, 'finished');
   const entries = historyEntries(rec);
   assert.deepEqual(entries.map((e) => e.uid).sort(), ['a', 'b']);
-  assert.match(entries[0].entry.oppName, /電腦（困難）/);
+  assert.match(entries[0].entry.oppName, /電腦 A（困難）/);
   // 再來一局：電腦自動同意，兩位真人都同意就開始
   rec = vote(rec, 'a', 10);
   assert.equal(rec.pub.status, 'finished');

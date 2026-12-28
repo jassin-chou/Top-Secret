@@ -13,4 +13,5 @@ import './fresh/board.css';
 import './fresh/room.css';
 import './fresh/battle.css';
 import './fresh/games.css';
+import './fresh/party.css';
 import './fresh/records.css';

@@ -1,4 +1,4 @@
-/** 新版首頁：玩家卡片、七種遊戲直接點、房號也直接在這裡輸入 */
+/** 新版首頁：玩家卡片、每種遊戲直接點、房號也直接在這裡輸入 */
 import type { GameMode } from '@planehunt/shared';
 import { GameArt, PlaneArt } from '../../components/GameArt';
 import { PlayerCard } from '../../components/shell/PlayerCard';
@@ -17,6 +17,8 @@ const GOAL: Record<GameMode, string> = {
   color: '猜顏色和位置',
   checkers: '先走到對面的家',
   gomoku: '先連成五顆',
+  trio: '靠記憶湊三張一樣的',
+  davinci: '猜出別人的數字',
 };
 
 export function FreshStart(props: LobbyProps) {
