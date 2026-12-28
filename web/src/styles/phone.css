@@ -218,10 +218,21 @@ select,
   }
 }
 
-/* 很矮的手機：三重奏縮小間距，自己的手牌也看得到 */
+/* 三重奏：畫面不夠高時，牌縮小一點，自己的手牌才不用往下滑 */
+@media (max-width: 640px) and (max-height: 700px) {
+  .tr-mycard {
+    max-width: 44px;
+  }
+
+  .tr-stage:has(.tr-others--4, .tr-others--5) .tr-table {
+    grid-template-columns: repeat(var(--cols), minmax(0, 36px));
+  }
+}
+
+/* 很矮的手機：桌上的牌排成一排，間距也縮小 */
 @media (max-width: 640px) and (max-height: 600px) {
-  .tr-top {
-    display: flex;
+  .tr-top,
+  .trail {
     margin-bottom: 6px;
   }
 
@@ -233,7 +244,13 @@ select,
     gap: 0;
   }
 
-  .tr-table {
-    padding-block: 6px;
+  .tr-stage .tr-table {
+    grid-template-columns: repeat(var(--all), minmax(0, 36px));
+    gap: 4px;
+    padding: 6px;
+  }
+
+  .tr-spot .tr-card {
+    font-size: 1.125rem;
   }
 }

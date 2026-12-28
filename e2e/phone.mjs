@@ -1,4 +1,4 @@
-// 端對端實測（手機）：九個遊戲的「怎麼玩」圖解每一步都點得動；現在要按的按鈕不用往下滑；分享連結。兩種外觀都跑一次。
+// 端對端實測（手機）：版本紀錄、九個遊戲的「怎麼玩」圖解每一步都點得動；現在要按的按鈕不用往下滑；分享連結。兩種外觀都跑一次。
 import { BASE, cellPoint, openBrowser, readLessons, setNick, shot, shotAll, step, watchErrors } from './helpers.mjs';
 
 const must = (ok, msg) => {
@@ -36,6 +36,17 @@ for (const ui of ['fresh', 'classic']) {
     step(`【${ui}】先取名字`);
     await P.goto(BASE);
     await setNick(P, '阿明');
+
+    step(`【${ui}】版本號點開看得到歷次更新，關掉會回到原本的地方`);
+    if (ui === 'fresh') await P.locator('.player-card').click();
+    await P.getByRole('button', { name: /^版本 \d/ }).click();
+    const versions = P.getByRole('dialog', { name: '版本紀錄' });
+    must((await versions.locator('.version-list > li').count()) > 10, '要列出歷次更新');
+    must((await versions.locator('.version-now').count()) === 1, '要標出目前版本');
+    await shot(P, `h-${ui}-version`);
+    await versions.getByRole('button', { name: '關閉' }).click();
+    await versions.waitFor({ state: 'hidden' });
+    if (ui === 'fresh') await P.getByRole('dialog', { name: '我的' }).getByRole('button', { name: '關閉' }).click();
 
     const lesson = P.locator('.lesson');
     const say = P.locator('.lesson-say');

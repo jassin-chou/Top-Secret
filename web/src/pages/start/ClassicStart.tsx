@@ -4,6 +4,7 @@ import { Board } from '../../components/Board';
 import { PencilMark, PlaneShape, ShotMark } from '../../components/marks';
 import { ShipIcon } from '../../components/Fleet';
 import { ShapePreview } from '../../components/ShapePreview';
+import { VersionLink } from '../../components/version/VersionLink';
 import { APP_NAME, APP_NAME_EN } from '../../lib/util';
 import { useTheme } from '../../theme/theme';
 import type { LobbyProps } from '../Lobby';
@@ -56,6 +57,7 @@ export function ClassicStart({ navigate }: LobbyProps) {
         <button type="button" className="btn btn--quiet btn--small" onClick={() => setPicking(true)}>
           換外觀
         </button>
+        <VersionLink />
       </div>
     </section>
   );

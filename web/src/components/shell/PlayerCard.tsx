@@ -1,6 +1,6 @@
 /**
  * 新版首頁左上角的玩家卡片：頭像、暱稱、獎牌進度。
- * 點了打開「我的」：換頭貼、改暱稱、Google 帳號、換外觀（風格和主色）。
+ * 點了打開「我的」：換頭貼、改暱稱、Google 帳號、換外觀（風格和主色），最下面是版本紀錄。
  */
 import { useState } from 'react';
 import { medalBook } from '@planehunt/shared';
@@ -16,6 +16,7 @@ import { Icon } from '../Icon';
 import { Logo } from '../Logo';
 import { Modal } from '../Modal';
 import { useNickname } from '../Nickname';
+import { VersionLink } from '../version/VersionLink';
 
 type Props = Pick<LobbyProps, 'account' | 'onSignIn' | 'onSignOut'> & { stats: MyStats | null };
 
@@ -100,6 +101,7 @@ export function PlayerCard({ account, onSignIn, onSignOut, stats }: Props) {
             換外觀
           </button>
         </div>
+        <VersionLink />
       </Modal>
     </div>
   );

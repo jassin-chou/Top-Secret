@@ -2,28 +2,34 @@
  * 達文西密碼：2～4 個人。開局先決定要拿幾張黑的、幾張白的；
  * 輪到你就從牌堆拿一張，再點別人蓋著的牌猜數字。猜中可以繼續或停手，猜錯就把新牌攤開。
  * 要按的按鈕都在下面那一塊，手機上固定在畫面底部。
+ * 每一回合都記在中間那一排，可以一步一步往回看。
  */
 import { useEffect, useState } from 'react';
 import {
   DASH,
   dvAlive,
+  dvAt,
   dvHandSize,
   dvLabel,
   dvSlots,
+  dvTurns,
   dvValues,
   isDash,
   othersOf,
+  roundsOf,
   tileColor,
   tileValue,
   type DavinciSettings,
   type DavinciState,
   type DvEvent,
+  type DvTurn,
   type GameDoc,
   type PartyMove,
   type PrivateDoc,
 } from '@planehunt/shared';
 import { SeatAvatar } from '../components/avatar/Avatar';
 import { DvTile, SlotPicker, tileName } from '../components/davinci/Tile';
+import { Trail, TrailMark, useLookback } from '../components/trail/Trail';
 import { RoomHead } from '../components/room/RoomHead';
 import { TurnBanner, inlineName, shortName, type TurnEvent, type TurnKind } from '../components/TurnBanner';
 import { RematchActions, ResultModal, useResultModal } from '../components/ResultModal';
@@ -153,14 +159,31 @@ export function DavinciGame({ game, me, uid, act, botAct, onLeave, roomLabel }: 
     setStopping(false);
   }, [game.turn, state.log.length]);
 
-  const guessing = myTurn && state.phase === 'guess' && !stopping;
-  const opening = myTurn && state.phase === 'open';
+  // 一回合一回合的紀錄；還沒做完的那一回合不能往回看，畫面上就是現在
+  const turns = dvTurns(state.log);
+  const now = !finished && turns.at(-1)?.by === game.turn ? turns.at(-1)! : null;
+  const done = now ? turns.slice(0, -1) : turns;
+  const { at, go } = useLookback(done.length, finished);
+  const past = at === null ? null : done[at];
+  const view = past ? { ...game, turn: past.by, davinci: dvAt(state, past.end) } : game;
+  const { rows } = view.davinci!;
+  const colors = new Map(Object.values(state.rows).flatMap((row) => row.map((x) => [x.k, x.c] as const)));
+
+  const guessing = !past && myTurn && state.phase === 'guess' && !stopping;
+  const opening = !past && myTurn && state.phase === 'open';
   const cards = (me?.cards ?? []) as number[];
+  // 牌和公開資料可能差一瞬間才到，數量對不上時先當作蓋著
+  const known = new Map(cards.length === state.rows[uid].length ? state.rows[uid].map((x, i) => [x.k, tileValue(cards[i])]) : []);
   const nameOf = (id: string) => (id === uid ? '你' : inlineName(game.players[id]?.name ?? '對手'));
 
-  const { kind, status, detail, event } = describe(game, uid, nameOf);
+  const { kind, status, detail, event } = past ? describePast(game, done, at!, nameOf) : describe(game, uid, nameOf);
   const result = useResultModal(game);
-  const last = state.log.findLast((e) => e.t === 'guess') ?? null;
+  /** 要在牌上標出來的猜測：現在只標最後一次，往回看就標那一回合的每一次 */
+  const guesses = new Map<number, Guess>();
+  if (past) for (const e of past.events) if (e.t === 'guess') guesses.set(e.k, e);
+  const last = past ? null : state.log.findLast((e): e is Guess => e.t === 'guess');
+  if (last) guesses.set(last.k, last);
+  const newest = past?.events.find((e) => e.t === 'draw')?.k;
 
   return (
     <section className="battle dv-battle">
@@ -170,8 +193,8 @@ export function DavinciGame({ game, me, uid, act, botAct, onLeave, roomLabel }: 
         status={status}
         detail={detail}
         event={event}
-        eventKey={state.log.length}
-        action={<PokeButton game={game} uid={uid} act={act} inline />}
+        eventKey={at ?? state.log.length}
+        action={!past && <PokeButton game={game} uid={uid} act={act} inline />}
       />
       {finished && !result.open && (
         <RematchActions
@@ -197,54 +220,64 @@ export function DavinciGame({ game, me, uid, act, botAct, onLeave, roomLabel }: 
         onClose={result.close}
       />
 
-      <div className="dv-stage">
+      <Trail
+        game={game}
+        uid={uid}
+        steps={done.map((t) => trailStep(t, colors, uid, nameOf))}
+        now={now && trailStep(now, colors, uid, nameOf)}
+        at={at}
+        go={go}
+      />
+
+      <div className={`dv-stage${past ? ' is-past' : ''}`}>
         <ul className="dv-others">
           {othersOf(game, uid).map((id) => (
-            <li key={id} className={`dv-seat${game.turn === id ? ' is-turn' : ''}${dvAlive(game, id) || finished ? '' : ' is-out'}`}>
-              <SeatHead game={game} id={id} />
+            <li key={id} className={`dv-seat${view.turn === id ? ' is-turn' : ''}${dvAlive(view, id) || (finished && !past) ? '' : ' is-out'}`}>
+              <SeatHead game={view} id={id} />
               <div className="dv-row">
-                {state.rows[id].map((x, i) => (
+                {rows[id].map((x, i) => (
                   <button
                     key={x.k}
                     type="button"
-                    className={`dv-pick${target === x.k ? ' is-target' : ''}${last?.k === x.k ? (last.ok ? ' is-hit' : ' is-miss') : ''}`}
+                    className={`dv-pick${target === x.k ? ' is-target' : ''}${guessClass(guesses.get(x.k))}`}
                     disabled={!guessing || busy || x.v !== null}
                     onClick={() => setTarget(target === x.k ? null : x.k)}
                     aria-pressed={target === x.k}
                     aria-label={`${nameOf(id)}的第 ${i + 1} 張，${tileName(x.c, x.v)}${x.v === null ? '，蓋著' : ''}`}
                   >
-                    <DvTile c={x.c} v={x.v} />
+                    <DvTile c={x.c} v={x.v} className={x.k === newest ? 'is-new' : ''} />
+                    <GuessTag guess={guesses.get(x.k)} />
                   </button>
                 ))}
-                {game.turn === id && state.drawn && <DvTile c={state.drawn.c} v={null} className="is-new" />}
+                {!past && game.turn === id && state.drawn && <DvTile c={state.drawn.c} v={null} className="is-new" />}
               </div>
             </li>
           ))}
         </ul>
 
         {/* 自己的牌和要按的按鈕在同一塊，黏在畫面底部 */}
-        <div className={`dv-mine${myTurn ? ' is-turn' : ''}`}>
-          <SeatHead game={game} id={uid} me />
+        <div className={`dv-mine${view.status === 'playing' && view.turn === uid ? ' is-turn' : ''}`}>
+          <SeatHead game={view} id={uid} me />
           <div className="dv-row">
-            {state.rows[uid].map((x, i) => {
-              // 牌和公開資料可能差一瞬間才到，數量對不上時先當作蓋著
-              const v = cards.length === state.rows[uid].length ? tileValue(cards[i]) : x.v;
+            {rows[uid].map((x) => {
+              const v = known.get(x.k) ?? x.v;
               return (
                 <button
                   key={x.k}
                   type="button"
-                  className={`dv-pick${last?.k === x.k ? (last.ok ? ' is-hit' : ' is-miss') : ''}${opening && x.v === null ? ' is-choice' : ''}`}
+                  className={`dv-pick${guessClass(guesses.get(x.k))}${opening && x.v === null ? ' is-choice' : ''}`}
                   disabled={!opening || busy || x.v !== null}
                   onClick={() => void play({ do: 'open', k: x.k })}
                   aria-label={`${tileName(x.c, v)}${x.v === null ? '' : '，已經攤開'}`}
                 >
-                  <DvTile c={x.c} v={v} open={x.v !== null} />
+                  <DvTile c={x.c} v={v} open={x.v !== null} className={x.k === newest ? 'is-new' : ''} />
+                  <GuessTag guess={guesses.get(x.k)} />
                 </button>
               );
             })}
-            {typeof me?.drawn === 'number' && <DvTile c={tileColor(me.drawn)} v={tileValue(me.drawn)} className="is-new" />}
+            {!past && typeof me?.drawn === 'number' && <DvTile c={tileColor(me.drawn)} v={tileValue(me.drawn)} className="is-new" />}
           </div>
-          {myTurn && (
+          {myTurn && !past && (
             <ActionPanel
               game={game}
               uid={uid}
@@ -272,6 +305,53 @@ export function DavinciGame({ game, me, uid, act, botAct, onLeave, roomLabel }: 
       </div>
     </section>
   );
+}
+
+type Guess = Extract<DvEvent, { t: 'guess' }>;
+
+const guessClass = (e?: Guess) => (e ? (e.ok ? ' is-hit' : ' is-miss') : '');
+
+/** 猜錯時，在牌的角落標出不是幾 */
+function GuessTag({ guess }: { guess?: Guess }) {
+  if (!guess || guess.ok) return null;
+  return (
+    <span className="dv-tag" aria-label={`剛剛猜 ${dvLabel(guess.v)}，沒中`}>
+      ≠{dvLabel(guess.v)}
+    </span>
+  );
+}
+
+/** 那一排裡的一格：猜了誰的牌、猜幾、中不中 */
+const MANY = 3;
+
+function trailStep(turn: DvTurn, colors: Map<number, 0 | 1>, uid: string, nameOf: (id: string) => string) {
+  const guesses = turn.events.filter((e): e is Guess => e.t === 'guess');
+  const left = turn.events.some((e) => e.t === 'leave' && e.by === turn.by);
+  const hits = guesses.filter((e) => e.ok);
+  // 一口氣猜中很多張：只寫幾張，免得一格太長；點進去看每一張
+  const many = guesses.length > MANY && hits.length > 1;
+  const shown = many ? guesses.filter((e) => !e.ok) : guesses;
+  return {
+    by: turn.by,
+    words: `${nameOf(turn.by)}${turnWords(turn, nameOf)}`,
+    what: (
+      <>
+        {many && (
+          <span className={`trail-guess${hits.some((e) => e.to === uid) ? ' is-mine' : ''}`}>
+            猜中 {hits.length} 張{hits.some((e) => e.to === uid) && '，有你的'}
+          </span>
+        )}
+        {shown.map((e, n) => (
+          <span key={n} className={`trail-guess${e.to === uid ? ' is-mine' : ''}`}>
+            {n > 0 && shown[n - 1].to === e.to ? '' : e.to === uid ? '你' : nameOf(e.to).trim()}
+            <b className={colors.get(e.k) ? 'is-white' : 'is-black'}>{dvLabel(e.v)}</b>
+            <TrailMark ok={e.ok} />
+          </span>
+        ))}
+        {!guesses.length && <span className="trail-guess">{left ? '離開了' : '拿牌'}</span>}
+      </>
+    ),
+  };
 }
 
 function SeatHead({ game, id, me }: { game: GameDoc; id: string; me?: boolean }) {
@@ -445,6 +525,28 @@ function describe(game: GameDoc, uid: string, nameOf: (id: string) => string) {
   }
   const last = state.log.findLast((e) => e.t !== 'draw' && !(e.t === 'place' && e.open));
   return { kind, status, detail: last ? eventWords(last, nameOf) : '', event: guessEvent(last, uid) };
+}
+
+/** 往回看時的說明：那一回合從頭到尾做了什麼 */
+function describePast(game: GameDoc, turns: DvTurn[], at: number, nameOf: (id: string) => string) {
+  const turn = turns[at];
+  const round = roundsOf(turns.map((t) => t.by), game)[at];
+  return { kind: 'past' as TurnKind, status: `第 ${round} 輪：${nameOf(turn.by).trim()}`, detail: turnWords(turn, nameOf).trim(), event: null };
+}
+
+/** 連續猜中同一個人的牌寫成一句：「猜中電腦 A 的 3、5」 */
+function turnWords(turn: DvTurn, nameOf: (id: string) => string): string {
+  const parts: string[] = [];
+  turn.events.forEach((e, i) => {
+    const prev = turn.events[i - 1];
+    if (e.t === 'draw') parts.push(`拿${e.c ? '白' : '黑'}牌`);
+    else if (e.t === 'guess' && e.ok && prev?.t === 'guess' && prev.to === e.to) parts[parts.length - 1] += `、${dvLabel(e.v)}`;
+    else if (e.t === 'guess') parts.push(e.ok ? `猜中${nameOf(e.to)}的 ${dvLabel(e.v)}` : `猜${nameOf(e.to)}的牌是 ${dvLabel(e.v)}，沒中`);
+    else if (e.t === 'place') parts.push(e.open ? '新牌攤開' : '停手');
+    else if (e.t === 'open') parts.push('攤開自己的一張');
+    else parts.push(`${e.by === turn.by ? '' : nameOf(e.by)}離開了`);
+  });
+  return parts.join('；');
 }
 
 /** 自己猜中、或自己的牌被猜中，要特別標出來 */

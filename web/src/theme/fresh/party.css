@@ -23,6 +23,72 @@
     margin: 0;
   }
 
+  .tr-table {
+    --tr-used: 671px;
+  }
+
+  .trail {
+    margin: 0;
+  }
+
+  .trail-nav,
+  .trail-step {
+    border: 0;
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: var(--lift);
+    font-weight: 700;
+  }
+
+  .trail-nav {
+    color: var(--ink-deep);
+  }
+
+  .trail-nav:disabled {
+    box-shadow: none;
+  }
+
+  /* 陰影不要被捲動區切掉 */
+  .trail-list {
+    min-height: 60px;
+    margin: -4px 0 -10px;
+    padding: 4px 8px 10px;
+  }
+
+  .trail-step.is-me {
+    background: var(--ink-tint);
+  }
+
+  .trail-step.is-big {
+    background: #d6f3dd;
+  }
+
+  .trail-step.is-now {
+    box-shadow: inset 0 0 0 2px var(--grid-strong);
+  }
+
+  .trail-who {
+    font-weight: 700;
+  }
+
+  .trail-guess b.is-black {
+    color: #ffffff;
+  }
+
+  .trail-guess b.is-white {
+    color: var(--navy);
+  }
+
+  .banner--past .banner-pill {
+    border: 0;
+    outline: 2px dashed var(--grid-strong);
+    outline-offset: -2px;
+  }
+
+  .banner--past .banner-sub {
+    background: none;
+  }
+
   .tr-card {
     border: 0;
     background: #f1f5f7;
@@ -104,9 +170,9 @@
   }
 
   @media (max-width: 640px) {
-    /* 回合提示有兩行、比較窄：三張牌放得進同一排 */
-    .tr-top {
-      display: flex;
+    .tr-battle,
+    .dv-battle {
+      gap: 9px;
     }
 
     .tr-seat,
@@ -118,7 +184,7 @@
     }
 
     .tr-table {
-      --tr-used: 492px;
+      --tr-used: 534px;
     }
 
     .tr-seat-head .avatar {

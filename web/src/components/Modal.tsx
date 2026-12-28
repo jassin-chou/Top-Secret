@@ -15,7 +15,8 @@ export function Modal({ open, title, onClose, className = '', children }: { open
       ref={ref}
       className={`modal modal--narrow ${className}`}
       aria-labelledby={titleId}
-      onClose={onClose}
+      // 彈窗裡再開的彈窗關掉時，不要連這個一起關
+      onClose={(e) => e.target === ref.current && onClose()}
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}

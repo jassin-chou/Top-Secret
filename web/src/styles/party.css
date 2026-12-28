@@ -216,6 +216,249 @@
   outline-offset: 1px;
 }
 
+/* ---------- 誰做了什麼：一回合一格，可以往回看 ---------- */
+
+.trail {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.trail-list {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  min-height: 46px;
+  margin: 0;
+  padding: 0 8px;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* 兩邊淡出，看得出還可以滑 */
+  mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent);
+}
+
+.trail-list::-webkit-scrollbar {
+  display: none;
+}
+
+.trail-list li {
+  display: flex;
+  flex: none;
+}
+
+.trail-list .trail-empty {
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+/* 第幾輪：直的寫，不佔寬度 */
+.trail-list .trail-round {
+  align-items: center;
+  padding-left: 2px;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  line-height: 1;
+}
+
+.trail-round span {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 0;
+}
+
+.trail-nav,
+.trail-step {
+  margin: 0;
+  border: 1.5px solid var(--grid);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.trail-nav {
+  flex: none;
+  width: 40px;
+  padding: 0 0 3px;
+  background: var(--ink-tint);
+  font-size: 1.5rem;
+}
+
+.trail-nav:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.trail-step {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  min-width: 62px;
+  padding: 4px 9px;
+}
+
+.trail-who {
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.trail-what {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 18px;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.trail-step.is-me {
+  background: var(--ink-tint);
+}
+
+.trail-step.is-big {
+  border-color: var(--green);
+  background: #e4f4e8;
+}
+
+.trail-step.is-now {
+  border-style: dashed;
+}
+
+.trail-step.is-at {
+  outline: 3px solid var(--ring, #f2b90f);
+  outline-offset: -2px;
+}
+
+.trail-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 0.625rem;
+  line-height: 1;
+}
+
+.trail-mark.is-ok {
+  background: var(--green);
+}
+
+.trail-mark.is-no {
+  background: #9aa3b2;
+}
+
+.trail-guess {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.trail-guess.is-mine {
+  color: var(--red);
+}
+
+.trail-guess b {
+  min-width: 17px;
+  padding: 1px 2px;
+  border: 1px solid #1d2431;
+  border-radius: 4px;
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.trail-guess b.is-black {
+  background: #2b3446;
+  color: #ffffff;
+}
+
+.trail-guess b.is-white {
+  background: #ffffff;
+  color: #1d2431;
+}
+
+.tr-num {
+  min-width: 17px;
+  padding: 1px 2px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tc) 16%, #ffffff);
+  color: var(--tc);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.trail .trail-back {
+  flex: none;
+  min-height: 0;
+  padding: 4px 14px;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
+/* 往回看：提示改成虛線框，可以換行；底下的牌外面圍一圈虛線 */
+.banner--past .banner-pill {
+  border: 2px dashed var(--grid-strong);
+  background: var(--card);
+  color: var(--ink);
+  animation: none;
+}
+
+.banner--past .banner-sub {
+  background: none;
+  padding-inline: 0 8px;
+  white-space: normal;
+}
+
+.is-past .dv-tile.is-new {
+  margin-left: 0;
+}
+
+.tr-stage.is-past,
+.dv-stage.is-past {
+  outline: 2px dashed var(--grid-strong);
+  outline-offset: 6px;
+  border-radius: 20px;
+}
+
+/* 猜錯的數字（≠5），標在那張牌的角落 */
+.dv-pick {
+  position: relative;
+}
+
+.dv-tag {
+  position: absolute;
+  top: -8px;
+  right: -7px;
+  z-index: 1;
+  min-width: 20px;
+  padding: 3px 4px;
+  border-radius: 99px;
+  background: var(--red);
+  color: #ffffff;
+  font-size: 0.75rem;
+  line-height: 14px;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .trail-list {
+    scroll-behavior: smooth;
+  }
+}
+
 /* ---------- 對手 ---------- */
 
 .tr-others {
@@ -320,13 +563,21 @@
 
 .tr-table {
   display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, 62px));
+  /* 牌跟著螢幕高度縮，自己的手牌才不用往下滑（--tr-used 是其他東西的高度） */
+  grid-template-columns: repeat(var(--cols), minmax(0, clamp(44px, (100svh - var(--tr-used, 640px)) * 0.357, 62px)));
   justify-content: center;
   gap: 8px;
   padding: 14px;
   border: 1.5px solid var(--grid);
   border-radius: 18px;
   background: var(--paper-board);
+}
+
+/* 電腦的矮視窗：桌上的牌排成一排 */
+@media (min-width: 641px) and (max-height: 740px) {
+  .tr-stage .tr-table {
+    grid-template-columns: repeat(var(--all), minmax(0, 48px));
+  }
 }
 
 .tr-spot .tr-card {
@@ -734,11 +985,58 @@
   }
 
   .tr-top {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    justify-content: stretch;
     gap: 8px;
-    margin-bottom: 12px;
+    margin-bottom: 8px;
+  }
+
+  .trail {
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+
+  .trail-nav {
+    width: 38px;
+  }
+
+  .trail .trail-back {
+    padding-inline: 10px;
+    font-size: 0.875rem;
+  }
+
+  /* 上一手已經寫在下面那一排，提示就不重複（報讀還是會唸） */
+  .tr-battle .banner:not(.banner--past) .banner-sub,
+  .dv-battle .banner:not(.banner--past) .banner-sub {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .dv-battle .banner {
+    margin-bottom: 8px;
+  }
+
+  .banner--past .banner-pill {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 9px;
+    padding: 7px 14px;
+    border-radius: 20px;
+  }
+
+  .banner--past .banner-sub {
+    grid-column: 2;
+    padding: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+
+  /* 往回看：翻了哪三張，那一格和桌上都看得到 */
+  .tr-top:has(.banner--past) .tr-tray,
+  .tr-battle .room-sub,
+  .dv-battle .room-sub {
+    display: none;
   }
 
   .seats .add-bot {
@@ -829,9 +1127,8 @@
     --cw: 36px;
   }
 
-  /* 畫面矮的手機牌縮小一點，自己的手牌才不用往下滑（--tr-used 是其他東西的高度） */
   .tr-table {
-    grid-template-columns: repeat(var(--cols), minmax(0, clamp(36px, (100svh - var(--tr-used, 552px)) * 0.357, 50px)));
+    grid-template-columns: repeat(var(--cols), minmax(0, clamp(36px, (100svh - var(--tr-used, 562px)) * 0.357, 50px)));
     gap: 7px;
     padding: 9px;
   }
@@ -872,8 +1169,13 @@
     font-size: 0.75rem;
   }
 
+  /* 七張排得進一排 */
+  .dv-seat .dv-row {
+    gap: 4px;
+  }
+
   .dv-seat .dv-tile {
-    --tw: 36px;
+    --tw: 34px;
   }
 }
 

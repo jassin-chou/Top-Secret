@@ -6758,6 +6758,8 @@ button.medal-card:focus-visible {
 /* ---------- 換外觀（兩種風格共用） ---------- */
 .appearance-row {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .theme-picker {
