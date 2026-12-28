@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- 手機網址列的顏色：預設是新版，選經典版時由 theme.tsx 換掉 -->
-    <meta name="theme-color" content="#dff0ec" />
+    <meta name="theme-color" content="#e4ebfb" />
     <!-- 網站本來就是中文：別讓瀏覽器或翻譯外掛改寫畫面上的字（會讓文字重複、畫面停止更新） -->
     <meta name="google" content="notranslate" />
     <!-- iOS 別把房號、數字自動變成電話或日期連結 -->
@@ -19,7 +19,11 @@
     <meta property="og:image" content="__SITE_URL__/og/home.png" />
     <meta property="og:url" content="__SITE_URL__/" />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- 圖示：這裡寫的是預設的顏色，換過主色的人由 theme/siteIcon.ts 換掉 -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="/api/icon/1.265-115.180f.png" vite-ignore />
+    <link rel="manifest" href="/api/manifest" crossorigin="use-credentials" vite-ignore />
+    <meta name="apple-mobile-web-app-title" content="絕對機密" />
     <script>
       // 樣式檔或程式檔沒抓到時（例如剛好碰上部署），排版會整個跑掉，而且瀏覽器可能會記住那次失敗。
       // 這裡略過瀏覽器的紀錄重抓一次，再重新整理。要寫在這裡，才會比其他檔案都早執行。

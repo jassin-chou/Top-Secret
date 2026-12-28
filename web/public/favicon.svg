@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 5 4">
-  <rect width="5" height="4" fill="#ffffff"/>
-  <path d="M2 0h1v1h2v1H3v1h1v1H1V3h1V2H0V1h2z" fill="#223f94"/>
-  <circle cx="2.5" cy="0.5" r="0.42" fill="#cf2338"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><clipPath id="c"><rect width="64" height="64" rx="15"/></clipPath><g clip-path="url(#c)"><rect x="0" y="0" width="64" height="64" rx="0" fill="#688cdf"/><rect x="26.5" y="11.3" width="11" height="44" rx="3.3" fill="#48629e"/><rect x="4.5" y="22.3" width="55" height="11" rx="3.3" fill="#48629e"/><rect x="15.5" y="44.3" width="33" height="11" rx="3.3" fill="#48629e"/><rect x="26.5" y="10" width="11" height="44" rx="3.3" fill="#ffffff"/><rect x="4.5" y="21" width="55" height="11" rx="3.3" fill="#ffffff"/><rect x="15.5" y="43" width="33" height="11" rx="3.3" fill="#ffffff"/><rect x="29.25" y="12.97" width="5.5" height="4.62" rx="1.87" fill="#688cdf"/><rect x="10" y="25.18" width="2.64" height="2.64" rx="1.32" fill="#688cdf"/><rect x="51.36" y="25.18" width="2.64" height="2.64" rx="1.32" fill="#688cdf"/></g></svg>

@@ -175,8 +175,8 @@ await writeFile(
     {
       version: 3,
       routes: [
-        // 頭貼圖檔 /api/avatar/<代號>（要放在下面那條的前面）
-        { src: '^/api/avatar/([\\w.-]+)$', dest: '/api?action=avatar&id=$1' },
+        // 頭貼圖檔 /api/avatar/<代號>、手機桌面的圖示 /api/icon/<檔名>（要放在下面那條的前面）
+        { src: '^/api/(avatar|icon)/([\\w.-]+)$', dest: '/api?action=$1&id=$2' },
         // /api/create → api.func，動作名稱放在 ?action=
         { src: '^/api/([^/]+)/?$', dest: '/api?action=$1' },
         // 邀請連結 /i/<房號>：伺服器產生帶預覽卡片（og:title 等）的頁面，再轉進房間

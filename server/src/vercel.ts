@@ -64,6 +64,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       rawBody,
       query: new URL(req.url ?? '/', 'http://localhost').searchParams,
       siteUrl: siteUrlFrom(req.headers),
+      cookie: req.headers.cookie,
     });
     res.writeHead(out.status, out.headers);
     res.end(out.body);

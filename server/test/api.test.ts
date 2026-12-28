@@ -440,6 +440,30 @@ test('popular games: people are counted once per game, computers never, repeats 
   assert.ok(popular.games.every((g, i, all) => g.plays > 0 && (!i || all[i - 1].plays >= g.plays)), '多的在前面');
 });
 
+test('home screen icon: the manifest follows the colour cookie, and its pictures are real PNG files', async () => {
+  const manifest = async (cookie?: string) => {
+    const res = await fetch(`${base}/manifest`, { headers: cookie ? { cookie } : {} });
+    assert.equal(res.headers.get('content-type'), 'application/manifest+json; charset=utf-8');
+    return (await res.json()) as { icons: Array<{ src: string; sizes: string; purpose: string }>; background_color: string };
+  };
+  assert.ok((await manifest()).icons.every((i) => i.src.includes('.265-115.')), '沒有設定過就是預設的藍色');
+  assert.ok((await manifest('a=1; planehunt_icon=182-100')).icons.every((i) => i.src.includes('.182-100.')));
+  assert.ok((await manifest('planehunt_icon=classic')).icons.every((i) => i.src.includes('.classic.')));
+  assert.ok((await manifest('planehunt_icon=<script>')).icons.every((i) => i.src.includes('.265-115.')), '亂寫的 cookie 不理它');
+
+  for (const { src, sizes, purpose } of (await manifest()).icons) {
+    const res = await fetch(new URL(src, base));
+    const png = Buffer.from(await res.arrayBuffer());
+    assert.equal(res.headers.get('content-type'), 'image/png');
+    assert.equal(png.subarray(1, 4).toString(), 'PNG');
+    assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, sizes);
+    assert.match(purpose, /^(any|maskable)$/);
+  }
+  const bad = await fetch(`${base}/icon/1.999-115.192.png`);
+  assert.equal(bad.status, 404);
+  assert.equal(bad.headers.get('cache-control'), 'no-store', '找不到的不能被記住');
+});
+
 test('checkers: three players over the API, moves validated by the server', async () => {
   const one = client('token-ck-one-one-one-one');
   const two = client('token-ck-two-two-two-two');
