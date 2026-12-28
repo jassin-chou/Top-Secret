@@ -1,5 +1,5 @@
 /** 對對碰的重播：牌都攤開來看，一次一次播，看誰翻了哪兩張 */
-import { pairKind, pairsCardName, type PairsDetail, type PairsSettings } from '@planehunt/shared';
+import { isTwin, pairKind, pairsCardName, type PairsDetail, type PairsSettings } from '@planehunt/shared';
 import { MiniPair } from '../../components/pairs/PairCard';
 import { bestGrid } from '../../components/pairs/useBoardFit';
 import { ReplayControls, useReplay } from '../../components/Replay';
@@ -22,7 +22,7 @@ export function PairsReplay({ detail, look }: { detail: PairsDetail; look: Pairs
   const seenBefore = now ? turns.slice(0, step - 1).some((t) => t.open.some((i) => i !== now.open[0] && pairKind(cards[i]) === pairKind(cards[now.open[0]]))) : false;
   const name = (p: number, format: (s: string) => string) => (players[p]?.me ? '你' : format(players[p]?.name ?? ''));
   const says = now
-    ? `${name(now.p, inlineName)}翻到${inlineName(pairsCardName(look.face, cards[now.open[0]]))}和${inlineName(pairsCardName(look.face, cards[now.open[1]]))}${now.ok ? '，收下一對' : seenBefore ? '，沒記住' : '，不一樣'}`
+    ? `${name(now.p, inlineName)}翻到${inlineName(pairsCardName(look, cards[now.open[0]]))}和${inlineName(pairsCardName(look, cards[now.open[1]]))}${now.ok ? '，收下一對' : seenBefore ? '，沒記住' : isTwin(look) ? '，不一樣' : '，不是一對'}`
     : '開局：每張牌的位置';
   const { cols } = bestGrid(cards.length, 420, 420);
   return (

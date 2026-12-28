@@ -1,9 +1,9 @@
 /**
- * 對對碰：2～6 個人輪流翻兩張牌，一樣就收下、再翻一次；不一樣就蓋回去、換人。
+ * 對對碰：2～6 個人輪流翻兩張牌，是一對就收下、再翻一次；不是就蓋回去、換人。
  * 沒中的兩張會留在桌上給大家看，等下一個人開始翻才蓋回去。考的是記性，所以不能往回看。
  */
 import { useEffect, useState, type CSSProperties } from 'react';
-import { canPick, othersOf, pairKind, pairsCardName, type GameDoc, type PairsFlip, type PairsSettings, type PrivateDoc } from '@planehunt/shared';
+import { PAIRS_FACES, canPick, isTwin, othersOf, pairsCardName, pairsPairName, pairsRule, type GameDoc, type PairsFlip, type PairsSettings, type PrivateDoc } from '@planehunt/shared';
 import { SeatAvatar } from '../components/avatar/Avatar';
 import { PokeButton } from '../components/chat';
 import { MiniPair, PairCard } from '../components/pairs/PairCard';
@@ -65,7 +65,7 @@ export function PairsGame({ game, uid, act, botAct, onLeave, roomLabel }: Props)
     const up = shown.find((x) => x.i === i);
     const won = !on && !!up; // 剛收下的那一對：亮一下再消失
     if (!on && !won) return <span key={i} className="pr-gone" />;
-    const name = up ? pairsCardName(look.face, up.v) : '';
+    const name = up ? pairsCardName(look, up.v) : '';
     return (
       <PairCard
         key={i}
@@ -156,9 +156,16 @@ function Collections({ game, uid, look }: { game: GameDoc; uid: string; look: Pa
             <b>{won[id].length}</b> 對{game.players[id]?.left && <small>已離開</small>}
           </p>
           <span className="pr-won">
-            {won[id].map((k) => (
-              <MiniPair key={k} v={k * 2} look={look} />
-            ))}
+            {won[id].map((k) =>
+              isTwin(look) ? (
+                <MiniPair key={k} v={k * 2} look={look} />
+              ) : (
+                <span key={k} className="pr-answer-pair">
+                  {!PAIRS_FACES[look.face].text && <MiniPair v={k * 2} look={look} />}
+                  {pairsPairName(look, k)}
+                </span>
+              ),
+            )}
           </span>
         </li>
       ))}
@@ -167,7 +174,8 @@ function Collections({ game, uid, look }: { game: GameDoc; uid: string; look: Pa
 }
 
 function describe(game: GameDoc, uid: string, nameOf: (id: string) => string) {
-  const { face } = game.settings as PairsSettings;
+  const look = game.settings as PairsSettings;
+  const twin = isTwin(look);
   const state = game.pairs!;
   const prev = state.turns.at(-1);
   const open = state.open[0];
@@ -179,20 +187,24 @@ function describe(game: GameDoc, uid: string, nameOf: (id: string) => string) {
     status = won ? '你贏了！' : `${nameOf(game.winner ?? '')}贏了`;
   } else if (game.turn === uid) {
     kind = 'mine';
-    status = open ? '再翻一張一樣的' : prev?.ok && prev.by === uid ? '再翻一次！' : '輪到你翻牌';
+    status = open ? (twin ? '再翻一張一樣的' : '再翻它的另一半') : prev?.ok && prev.by === uid ? '再翻一次！' : '輪到你翻牌';
   } else {
     kind = 'theirs';
     status = `輪到${nameOf(game.turn ?? '')}`;
   }
   let detail = '';
   let event: TurnEvent = null;
-  // 撲克牌的一對是同數字、同顏色，所以說的是那一種，不是那一張
-  const kindName = (v: number) => (face === 'poker' ? pairsCardName(face, v) : pairsCardName(face, pairKind(v) * 2));
-  if (open) detail = `翻到${inlineName(kindName(open.v))}`;
+  const cardName = (v: number) => pairsCardName(look, v);
+  if (open) detail = `翻到${inlineName(cardName(open.v))}`;
   else if (prev?.ok) {
-    detail = `${nameOf(prev.by)}收下一對`;
+    detail = `${nameOf(prev.by)}收下一對：${pairsPairName(look, Math.floor(prev.open[0].v / 2))}`;
     event = prev.by === uid ? 'good' : null;
-  } else if (prev) detail = `${nameOf(prev.by)}翻到${inlineName(kindName(prev.open[0].v))}和${inlineName(kindName(prev.open[1].v))}，不一樣`;
+  } else if (prev) {
+    const [x, y] = prev.open.map((o) => cardName(o.v));
+    // 詩句太長：牌還攤在桌上，不用再唸一次
+    const both = x.length + y.length > 10 ? '翻的兩張' : `翻到${inlineName(x)}和${inlineName(y)}，`;
+    detail = `${nameOf(prev.by)}${both}${twin ? '不一樣' : '不是一對'}`;
+  } else if (!twin) detail = `找${pairsRule(look).replace('配', '和')}`;
   // 英文、數字後面的空格，碰到逗號就不用了
   return { kind, status, detail: detail.replaceAll(' ，', '，').trim(), event };
 }

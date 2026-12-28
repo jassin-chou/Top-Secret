@@ -5,6 +5,7 @@ import {
   PAIRS_CARDS,
   PAIRS_FACES,
   PAIRS_FACE_LIST,
+  PAIRS_GROUPS,
   addBot,
   bestPairsRun,
   createGameRecord,
@@ -17,7 +18,13 @@ import {
   normalizePracticeEntry,
   normalizeSettings,
   pairKind,
+  mixSource,
   pairsCardName,
+  pairsCardText,
+  pairsKinds,
+  pairsMatches,
+  pairsPairName,
+  pairsRule,
   partyBotStep,
   partyMove,
   recallPairs,
@@ -42,9 +49,10 @@ const pick = (rec: GameRecord, uid: string, ...at: number[]) => at.reduce((r, i)
 const NEAT = Array.from({ length: 12 }, (_, i) => i);
 
 test('settings: every face is checked against how many different pictures it has', () => {
-  assert.deepEqual(normalizeSettings({ mode: 'pairs' }), { mode: 'pairs', face: 'fruit', cards: 20, mono: false, back: 'teal' });
+  assert.deepEqual(normalizeSettings({ mode: 'pairs' }), { mode: 'pairs', face: 'fruit', match: 'same', cards: 20, mono: false, back: 'teal' });
   assert.equal(maxPairsCards('fruit'), 36);
   assert.equal(maxPairsCards('poker'), 52);
+  assert.deepEqual([maxPairsCards('mix'), maxPairsCards('xiangqi'), maxPairsCards('stroop'), maxPairsCards('poem')], [52, 24, 24, 52]);
   assert.throws(() => normalizeSettings({ mode: 'pairs', face: 'animal', cards: 52 }), /最多 36 張/);
   assert.throws(() => normalizeSettings({ mode: 'pairs', cards: 13 }), /張數/);
   assert.throws(() => normalizeSettings({ mode: 'pairs', face: 'cars' }), /牌面/);
@@ -52,7 +60,71 @@ test('settings: every face is checked against how many different pictures it has
   assert.throws(() => normalizeSettings({ mode: 'pairs', mono: 'yes' }), /顏色/);
   assert.equal((normalizeSettings({ mode: 'pairs', face: 'poker', cards: 52, mono: true }) as PairsSettings).mono, false, '撲克牌固定紅黑兩色');
   assert.equal(settingsSummary(normalizeSettings({ mode: 'pairs', face: 'shape', cards: 16, mono: true })), '形狀 16 張，單色');
-  for (const face of PAIRS_FACE_LIST) assert.equal(new Set(PAIRS_FACES[face].kinds).size, PAIRS_FACES[face].kinds.length, `${face} 的名字不能重複`);
+  assert.equal(settingsSummary(normalizeSettings({ mode: 'pairs', face: 'sea', match: 'shadow', cards: 12 })), '海洋 12 張，圖配影子');
+  assert.throws(() => normalizeSettings({ mode: 'pairs', face: 'idiom', match: 'shadow' }), /不能這樣配對/);
+  assert.throws(() => normalizeSettings({ mode: 'pairs', face: 'flag', match: 'shadow' }), /不能這樣配對/);
+});
+
+test('every deck: nothing repeats, so each card has exactly one partner', () => {
+  assert.equal(PAIRS_FACE_LIST.length, 40);
+  for (const face of PAIRS_FACE_LIST) {
+    const { kinds, answers, en, noShadow = [], group, rule } = PAIRS_FACES[face];
+    const once = (list: string[], what: string) => {
+      assert.deepEqual([...new Set(list)].length, list.length, `${face} 的${what}重複：${list.filter((x, i) => list.indexOf(x) !== i)}`);
+      assert.ok(list.every(Boolean), `${face} 的${what}有空的`);
+    };
+    once(kinds, '名字');
+    if (en) once(en, '英文');
+    if (answers) once(answers, '答案');
+    if (answers) assert.equal(answers.length, kinds.length, face);
+    assert.equal(!!answers, group === 'quiz', face);
+    assert.equal(!!rule, group === 'quiz', face);
+    assert.ok(PAIRS_GROUPS.some((g) => g.key === group));
+    assert.ok(noShadow.every((k) => k >= 0 && k < kinds.length), `${face} 的影子清單有打錯的名字`);
+    for (const match of pairsMatches(face)) assert.ok(pairsKinds(face, match).length >= 12, `${face} ${match} 至少要能放 24 張`);
+  }
+  // 都是字的題庫：題目和答案不能是同一個字
+  for (const face of PAIRS_FACE_LIST) {
+    const { kinds, answers, text } = PAIRS_FACES[face];
+    if (answers && text) assert.ok(!answers.some((a) => kinds.includes(a)), face);
+  }
+  const { kinds, answers } = PAIRS_FACES.times;
+  kinds.forEach((k, i) => assert.equal(k.split('×').map(Number).reduce((a, b) => a * b), Number(answers![i])));
+  PAIRS_FACES.hundred.kinds.forEach((k, i) => assert.equal(Number(k) + Number(PAIRS_FACES.hundred.answers![i]), 100));
+  // 唐詩上下句字數一樣
+  PAIRS_FACES.poem.kinds.forEach((k, i) => assert.equal(k.replaceAll('|', '').length, PAIRS_FACES.poem.answers![i].replaceAll('|', '').length, k));
+  const last = PAIRS_FACES.mix.kinds.length - 1;
+  assert.deepEqual([mixSource(0), mixSource(18), mixSource(last)], [{ face: 'fruit', kind: 0 }, { face: 'animal', kind: 0 }, { face: 'magic', kind: 17 }]);
+});
+
+test('question cards never give the answer away', () => {
+  const idiom = { face: 'idiom' as const };
+  assert.deepEqual([pairsCardName(idiom, 0), pairsCardName(idiom, 1), pairsPairName(idiom, 0)], ['畫蛇', '添足', '畫蛇添足']);
+  assert.equal(pairsPairName({ face: 'poem' }, 0), '床前明月光，疑是地上霜');
+  assert.equal(pairsPairName({ face: 'capital' }, 0), '日本：東京');
+  assert.equal(pairsPairName({ face: 'times' }, 0), '2×2=4');
+  const flag = { face: 'flag' as const, match: 'name' as const };
+  assert.deepEqual([pairsCardName(flag, 0), pairsCardName(flag, 1), pairsCardText(flag, 0)], ['一面國旗', '日本', null]);
+  assert.equal(pairsCardName({ face: 'flag', match: 'same' }, 0), '日本');
+  assert.equal(pairsCardName({ face: 'sea', match: 'shadow' }, 1), '一個影子');
+  assert.deepEqual([pairsCardName({ face: 'clock' }, 0), pairsCardName({ face: 'clock' }, 1), pairsPairName({ face: 'clock' }, 0)], ['一個時鐘', '1:00', '1:00']);
+  assert.deepEqual([pairsCardText({ face: 'fruit', match: 'en' }, 9), pairsPairName({ face: 'fruit', match: 'en' }, 4)], ['straw|berry', '草莓：strawberry']);
+  assert.equal(pairsRule({ face: 'fruit', match: 'shadow' }), '圖案配它的影子');
+});
+
+test('shadow decks leave out pictures whose shadows look the same', () => {
+  for (let i = 0; i < 20; i++) {
+    const kinds = dealPairs({ mode: 'pairs', face: 'sport', match: 'shadow', cards: 30, mono: false, back: 'teal' }, Math.random).map((v) => PAIRS_FACES.sport.kinds[pairKind(v)]);
+    assert.ok(!kinds.includes('足球') && !kinds.includes('棒球'));
+  }
+});
+
+test('a question and its answer are a pair; two answers are not', () => {
+  let rec = room(['a', 'b'], { face: 'idiom' }, NEAT);
+  rec = pick(rec, 'a', 0, 1);
+  assert.deepEqual([rec.pub.pairs!.won.a, rec.pub.turn], [[0], 'a']);
+  rec = pick(rec, 'a', 3, 5);
+  assert.deepEqual([rec.pub.pairs!.turns.at(-1)!.ok, rec.pub.turn], [false, 'b']);
 });
 
 test('a deck always holds exactly two of each kind; numbers run from 1', () => {
@@ -65,10 +137,10 @@ test('a deck always holds exactly two of each kind; numbers run from 1', () => {
       if (face === 'number') assert.equal(Math.max(...kinds), cards / 2 - 1);
     }
   }
-  assert.equal(pairsCardName('fruit', 1), '蘋果');
-  assert.equal(pairsCardName('number', 51), '26');
+  assert.equal(pairsCardName({ face: 'fruit' }, 1), '蘋果');
+  assert.equal(pairsCardName({ face: 'number' }, 51), '26');
   // 撲克牌：同數字、同顏色是一對
-  assert.deepEqual([12, 13, 38, 39].map((v) => pairsCardName('poker', v)), ['紅心 7', '方塊 7', '黑桃 7', '梅花 7']);
+  assert.deepEqual([12, 13, 38, 39].map((v) => pairsCardName({ face: 'poker' }, v)), ['紅心 7', '方塊 7', '黑桃 7', '梅花 7']);
 });
 
 test('a match is kept and earns another turn; a miss passes the turn; hidden cards stay hidden', () => {

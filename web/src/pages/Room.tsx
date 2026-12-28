@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   checkerColorOf,
-  PAIRS_FACES,
   isParty,
   isRoomExpired,
   maxPlayers,
   opponentOf,
+  isTwin,
+  pairsRule,
+  pairsSummary,
   type GameDoc,
   type GameView,
   type PrivateDoc,
@@ -31,6 +33,7 @@ import { PairsGame } from './PairsGame';
 import { TrioGame, trioGoal } from './TrioGame';
 import { DavinciGame, DavinciSetup } from './DavinciGame';
 import { MiniPair } from '../components/pairs/PairCard';
+import { samplePairs } from '../components/pairs/PairsSetup';
 import { TrioCard } from '../components/trio/TrioCard';
 import { DvTile } from '../components/davinci/Tile';
 import { SeatList } from '../components/room/SeatList';
@@ -562,15 +565,13 @@ export function RuleSummary({ settings }: { settings: Settings }) {
     return (
       <div className="rule-summary">
         <span className="mini-cards" aria-hidden="true">
-          <MiniPair v={6} look={settings} />
+          <MiniPair v={samplePairs(settings, 2)[0]} look={settings} />
           <MiniPair look={settings} />
-          <MiniPair v={7} look={settings} />
+          <MiniPair v={isTwin(settings) ? samplePairs(settings, 2)[0] + 1 : samplePairs(settings, 2)[1]} look={settings} />
         </span>
         <p>
-          <span className="rule-line">
-            對對碰：{PAIRS_FACES[settings.face].name} {settings.cards} 張{settings.mono ? '，單色' : ''}
-          </span>
-          <span className="rule-line muted">2～6 人，翻到一樣的就收下，收最多對的人贏</span>
+          <span className="rule-line">對對碰：{pairsSummary(settings)}</span>
+          <span className="rule-line muted">{isTwin(settings) ? '2～6 人，翻到一樣的就收下，收最多對的人贏' : `${pairsRule(settings)}，收最多對的人贏`}</span>
         </p>
       </div>
     );

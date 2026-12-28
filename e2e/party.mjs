@@ -215,12 +215,34 @@ try {
 
   step('對對碰：選撲克牌、藍色牌背、12 張，兩個人加一台電腦');
   await A.goto(`${BASE}#/new/pairs`);
-  await A.locator('.pr-faces .chip-option', { hasText: '撲克牌' }).click();
+  const pickDeck = async (p, group, name) => {
+    await p.getByRole('button', { name: '選牌庫', exact: true }).click();
+    await p.locator('.pr-groups').getByText(group, { exact: true }).click();
+    await p.locator('.pr-deck').filter({ hasText: new RegExp(`${name}$`) }).click();
+    await p.locator('.modal--decks[open]').waitFor({ state: 'hidden' });
+  };
+  await pickDeck(A, '牌和符號', '撲克牌');
   must((await A.getByText('圖案的顏色').count()) === 0, '撲克牌固定紅黑兩色');
-  await A.getByText('52 張（整副）').click();
-  await A.locator('.pr-faces .chip-option', { hasText: '動物' }).click();
+  await A.getByText('52 張', { exact: true }).click();
+  await pickDeck(A, '圖案', '動物');
   must(await A.getByRole('radio', { name: /^36 張/ }).isChecked(), '動物最多 36 張');
-  await A.locator('.pr-faces .chip-option', { hasText: '撲克牌' }).click();
+  await A.locator('.pr-matches .chip-option', { hasText: '圖配影子' }).click();
+  must(await A.getByRole('radio', { name: /^30 張/ }).isChecked(), '影子太像的不用，最多 30 張');
+
+  step('對對碰：四十種牌庫都打得開，每張樣本牌都有東西');
+  await A.getByRole('button', { name: '選牌庫', exact: true }).click();
+  let decks = 0;
+  for (const group of ['圖案', '牌和符號', '題庫']) {
+    await A.locator('.pr-groups').getByText(group, { exact: true }).click();
+    await A.waitForTimeout(150);
+    decks += await A.locator('.pr-deck').count();
+    must((await A.locator('.pr-deck .pr-front:empty').count()) === 0, `${group}有空白的牌`);
+    await shot(A, `p09-${ui}-pairs-${group}`);
+  }
+  must(decks === 40, `要有四十種牌庫，現在 ${decks} 種`);
+  await A.locator('.modal--decks').getByRole('button', { name: '關閉' }).click();
+
+  await pickDeck(A, '牌和符號', '撲克牌');
   await A.getByText('12 張', { exact: true }).click();
   await A.getByRole('radio', { name: '藍', exact: true }).check({ force: true });
   await shot(A, `p09-${ui}-pairs-setup`);
@@ -259,6 +281,23 @@ try {
   must((await B.locator('.pr-replay .is-hit, .pr-replay .is-miss').count()) === 2, '翻的兩張要標出來');
   await fits(B, '對對碰重播');
   await shot(B, `p12-${ui}-pairs-replay-mobile`);
+
+  step('對對碰題庫：跟電腦玩一局成語接龍，收下的一對寫成一句');
+  await B.goto(`${BASE}#/new/pairs`);
+  await pickDeck(B, '題庫', '成語接龍');
+  await B.getByText('12 張', { exact: true }).click();
+  await B.locator('.chip-option', { hasText: '1 台' }).click();
+  await fits(B, '對對碰設定');
+  await B.getByRole('button', { name: '跟電腦練習' }).click();
+  for (let n = 0; n < 400 && !(await B.locator('dialog.result[open]').count()); n++) {
+    const free = B.locator('.pr-card:not(:disabled)');
+    if (await free.count()) await free.nth(Math.floor(Math.random() * (await free.count()))).click(quick).catch(() => {});
+    else await B.waitForTimeout(150);
+  }
+  await B.locator('dialog.result[open]').getByRole('button', { name: '看大家收的牌' }).click();
+  const said = await B.locator('.pr-answer-pair').allInnerTexts();
+  must(said.length === 6 && said.every((s) => s.length === 4), `要列出六句成語：${said}`);
+  await shot(B, `p13-${ui}-pairs-idiom-end-mobile`);
 
   step('跟電腦練習：三台電腦，達文西密碼加「－」');
   await B.goto(`${BASE}#/new/davinci`);

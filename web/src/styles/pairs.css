@@ -36,8 +36,33 @@
   height: auto;
 }
 
-.pr-number {
-  font-size: calc(var(--pw) * 0.5);
+/* 畫滿整張的圖樣 */
+.pr-icon--round {
+  width: 86%;
+  clip-path: inset(0 round 16%);
+}
+
+/* 扁的圖：國旗 */
+.pr-icon--wide {
+  width: 98%;
+}
+
+.pr-icon--shadow {
+  filter: brightness(0) opacity(0.82);
+}
+
+/* 牌上的字：--ts 是字的大小（牌寬的幾倍），layText.ts 算的 */
+.pr-text {
+  display: grid;
+  font-size: calc(var(--pw) * var(--ts));
+  line-height: 1.12;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* 題庫：答案那張牌底色深一點 */
+.pr-front.is-answer {
+  background: color-mix(in srgb, var(--bk) 15%, #ffffff);
 }
 
 .pr-poker {
@@ -329,7 +354,117 @@
 
 /* ---------- 設定 ---------- */
 
-.pr-faces .chip-option {
+/* 現在選的牌庫 */
+.pr-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.pr-now-deck {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 12px 16px 12px 12px;
+  border: 2px solid var(--grid-strong);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pr-now-deck > span:last-child {
+  display: grid;
+  line-height: 1.35;
+}
+
+.pr-now-deck > span:last-child b {
+  font-size: 1.1875rem;
+}
+
+.pr-now-deck small {
+  max-width: 11em;
+  color: var(--muted);
+}
+
+.pr-now-deck .pr-mini {
+  --pw: 42px;
+}
+
+.pr-now-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* 牌庫太多，放在彈窗裡分三頁 */
+.modal--decks {
+  width: min(760px, calc(100vw - 24px));
+}
+
+.modal--decks .modal-body {
+  justify-items: stretch;
+}
+
+.pr-groups {
+  flex-wrap: nowrap;
+}
+
+.pr-groups label {
+  flex: 1;
+}
+
+.pr-decks {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pr-deck {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+  padding: 11px 4px 8px;
+  border: 2px solid var(--grid-strong);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.pr-deck.is-on {
+  border-color: var(--ink);
+  background: var(--hl);
+}
+
+.pr-sample {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+
+.pr-sample .pr-mini {
+  --pw: 34px;
+}
+
+/* 一問一答：每一對靠在一起 */
+.pr-sample--pairs .pr-mini:nth-child(2n + 3) {
+  margin-left: 8px;
+}
+
+.pr-deck .pr-sample--pairs .pr-mini {
+  --pw: 40px;
+}
+
+.pr-matches .chip-option {
   display: grid;
   justify-items: center;
   gap: 6px;
@@ -337,13 +472,16 @@
   border-radius: 16px;
 }
 
-.pr-sample {
-  display: flex;
-  gap: 4px;
-}
-
-.pr-sample .pr-mini {
-  --pw: 28px;
+/* 收下的一對：題目和答案寫在一起 */
+.pr-answer-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border: 1.5px solid var(--grid);
+  border-radius: 12px;
+  background: var(--card);
+  line-height: 1.35;
 }
 
 .pr-backs {
@@ -525,17 +663,64 @@
     padding: 8px;
   }
 
-  .pr-faces {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .modal--decks .modal-body {
+    gap: 12px;
+    padding: 16px 14px;
   }
 
-  .pr-faces .chip-option {
+  .pr-groups label {
+    min-width: 0;
     padding-inline: 4px;
   }
 
-  .pr-sample .pr-mini {
-    --pw: 27px;
+  .pr-decks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .pr-deck {
+    gap: 5px;
+    padding: 9px 2px 6px;
+    font-size: 0.9375rem;
+  }
+
+  .pr-deck .pr-mini {
+    --pw: 28px;
+  }
+
+  .pr-deck .pr-sample--pairs .pr-mini {
+    --pw: 34px;
+  }
+
+  .pr-now-deck {
+    width: 100%;
+  }
+
+  .pr-now-deck .pr-mini {
+    --pw: 38px;
+  }
+
+  .pr-now-actions > * {
+    flex: 1;
+  }
+
+  .pr-now-actions {
+    width: 100%;
+  }
+
+  .pr-matches {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .pr-matches .chip-option {
+    padding: 9px 2px 6px;
+    font-size: 0.875rem;
+  }
+
+  .pr-matches .pr-mini {
+    --pw: 29px;
   }
 }
 

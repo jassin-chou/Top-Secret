@@ -6,7 +6,7 @@
  * 也看不到網址 # 後面的部分，所以邀請連結要指到這個由伺服器產生的頁面：
  * 卡片顯示「誰邀請你玩哪一種」，真人打開後立刻轉到 /#/r/<房號> 進房。
  */
-import { PAIRS_FACES, isParty, isRoomExpired, maxPlayers, normalizeRoomCode, type GameDoc, type GameMode } from '@planehunt/shared';
+import { isParty, isRoomExpired, maxPlayers, normalizeRoomCode, pairsSummary, type GameDoc, type GameMode } from '@planehunt/shared';
 import type { GameStore } from '../store/types.js';
 
 export const MODE_TITLE: Record<GameMode, string> = {
@@ -46,7 +46,7 @@ export function inviteRules(g: GameDoc): string {
   }
   if (s.mode === 'trio') return `2～6 人，${s.rule === 'simple' ? '簡單規則' : '進階規則（要湊兩組有關聯的）'}`;
   if (s.mode === 'davinci') return `2～4 人${s.joker ? '，有「－」牌' : ''}`;
-  if (s.mode === 'pairs') return `2～6 人，${PAIRS_FACES[s.face].name} ${s.cards} 張${s.mono ? '（單色）' : ''}`;
+  if (s.mode === 'pairs') return `2～6 人，${pairsSummary(s)}`;
   if (s.mode === 'gomoku') return `${s.size} 路棋盤，${s.rule === 'exact' ? '標準規則（剛好五顆才算）' : '自由規則（五顆以上都算）'}`;
   if (s.mode === 'range') return `密碼在 1～${s.max} 之間`;
   if (s.mode === 'color') return `${s.pegs} 顆珠子、${s.colors} 種顏色${s.repeat ? '（顏色可以重複）' : ''}`;
