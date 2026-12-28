@@ -24,7 +24,7 @@ import { Medal } from '../components/medal';
 import { useToast } from '../components/Toasts';
 import { GameFilter } from '../components/GameFilter';
 import type { LeaderRowView, MyStats } from '../lib/api';
-import { MODE_NAME } from '../lib/modes';
+import { ALL_MODES, MODE_NAME } from '../lib/modes';
 import { useTheme } from '../theme/theme';
 
 interface Props {
@@ -40,7 +40,7 @@ interface Data {
   me: MyStats;
 }
 
-const SCOPES: BoardScope[] = ['all', 'plane', 'ship', 'ab', 'range', 'color', 'checkers', 'gomoku'];
+const SCOPES: BoardScope[] = ['all', ...ALL_MODES];
 
 /** 名字後面的獎牌（伺服器已經決定好要顯示哪幾面），點一下看名稱和條件 */
 function MedalStrip({ ids, more = 0 }: { ids: MedalId[]; more?: number }) {

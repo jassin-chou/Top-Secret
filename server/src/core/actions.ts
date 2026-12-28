@@ -4,7 +4,6 @@ import {
   HISTORY_LIMIT,
   withoutDetail,
   settingsSummary,
-  MODES,
   applyResult,
   nameFromEmail,
   normalizeShowcase,
@@ -24,7 +23,11 @@ import {
   placeStone,
   moveChecker,
   setPegColor,
+  ALL_MODES,
   addBot,
+  partyMove,
+  removeBot,
+  startGame,
   runBotTurn,
   updateSettings,
   normalizeName,
@@ -97,6 +100,9 @@ export const ACTIONS = [
   'pegColor',
   'settings',
   'addBot',
+  'removeBot',
+  'start',
+  'play',
   'botMove',
   'rematch',
   'leave',
@@ -436,9 +442,29 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
     }
 
     case 'addBot': {
-      // 三人跳棋只來兩個人：補一台電腦開始
+      // 開房的人用電腦補位子
       const id = normalizeRoomCode(body.gameId);
       const rec = await mutate(id, (r) => addBot(r, uid, body.level, now(), rng));
+      return viewFor(rec, uid);
+    }
+
+    case 'removeBot': {
+      const id = normalizeRoomCode(body.gameId);
+      const rec = await mutate(id, (r) => removeBot(r, uid, body.bot, now()));
+      return viewFor(rec, uid);
+    }
+
+    case 'start': {
+      // 三重奏、達文西密碼：開房的人按開始
+      const id = normalizeRoomCode(body.gameId);
+      const rec = await mutate(id, (r) => startGame(r, uid, now(), rng));
+      return viewFor(rec, uid);
+    }
+
+    case 'play': {
+      // 三重奏、達文西密碼：翻牌、拿牌、猜數字…
+      const id = normalizeRoomCode(body.gameId);
+      const rec = await mutate(id, (r) => partyMove(r, uid, body.move, now(), rng));
       return viewFor(rec, uid);
     }
 
@@ -472,7 +498,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
 
     case 'leave': {
       const id = normalizeRoomCode(body.gameId);
-      const rec = await mutate(id, (r) => leaveGame(r, uid, now()), { allowExpired: true });
+      const rec = await mutate(id, (r) => leaveGame(r, uid, now(), rng), { allowExpired: true });
       return viewFor(rec, uid);
     }
 
@@ -531,7 +557,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
       const mine = await syncProfile();
       const players = (await store.listRankedPlayers()).map((p) => ({ ...p, stats: withExclusive(p.uid, p.stats) }));
       const boards = Object.fromEntries(
-        (['all', ...MODES] as const).map((scope) => [scope, rankPlayers(players, scope, uid)]),
+        (['all', ...ALL_MODES] as const).map((scope) => [scope, rankPlayers(players, scope, uid)]),
       );
       return { boards, me: publicStats(withExclusive(uid, mine)) };
     }

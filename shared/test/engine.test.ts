@@ -364,7 +364,7 @@ test('fleet presets and validation', () => {
   // 大艦隊 10 艘要完全分開，6×6 放不下
   expectCode(() => normalizeSettings({ mode: 'ship', size: 6, fleet: [4, 3, 3, 2, 2, 2, 1, 1, 1, 1] }), 'BAD_REQUEST', /放不下/);
   assert.ok(isFeasible({ mode: 'ship', size: 10, fleet: [4, 3, 3, 2, 2, 2, 1, 1, 1, 1] }));
-  expectCode(() => normalizeSettings({ mode: 'boat' }), 'BAD_REQUEST', /模式/);
+  expectCode(() => normalizeSettings({ mode: 'boat' }), 'BAD_REQUEST', /沒有這個玩法/);
 });
 
 test('ships must be completely separated too', () => {

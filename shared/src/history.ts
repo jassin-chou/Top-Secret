@@ -5,12 +5,17 @@
 import { BOT_LEVELS, type BotLevel } from './bot.js';
 import { GameError } from './errors.js';
 import { normalizeSettings, opponentOf, othersOf } from './engine.js';
+import { isParty } from './party.js';
+import { ALL_MODES } from './modes.js';
+import { isBot } from './record.js';
+import { TABLE, TRIO_PLAYERS } from './trio.js';
+import { DASH, DAVINCI_PLAYERS } from './davinci.js';
 import { CELLS, checkerColorOf, hopCount, pegColor, seatsFor } from './checkers.js';
 import { isBoardSettings, pieceCount, validatePlacement } from './plane.js';
 import { codeLength, codeSymbols, isCodeSettings } from './code.js';
 import { reviewShots, summarizeReview } from './review.js';
 import { HOUSE_ID } from './types.js';
-import type { GameDoc, GameMode, GameRecord, Guess, Plane, PlaneSettings, Settings, Shot, ShotResult } from './types.js';
+import type { DvEvent, GameDoc, GameMode, GameRecord, Guess, Plane, PlaneSettings, Settings, Shot, ShotResult } from './types.js';
 
 /** 飛機版覆盤摘要：推理分數、幾砲打在最好的格子、最幸運的一砲、幾次推到 100% */
 export interface PlaneReviewStats {
@@ -54,6 +59,35 @@ export interface GameDetail {
   checkers?: CheckersDetail;
   /** 五子棋：照順序的每一手（me：是不是我下的）和連成五顆的那一排 */
   gomoku?: GomokuDetail;
+  trio?: TrioDetail;
+  davinci?: DavinciDetail;
+}
+
+/** 三重奏：開局的牌和每一回合翻了什麼。s 是 -1 代表桌上，否則是第幾位玩家 */
+export interface TrioDetail {
+  players: Array<{ name: string; me: boolean; hand: number[] }>;
+  table: number[];
+  turns: Array<{ p: number; ok: boolean; open: Array<{ s: number; i: number; v: number }> }>;
+}
+
+/** 達文西密碼：每人最後的那一排（k 代號、t 牌的編號）和每一個動作；by、to 換成第幾位玩家 */
+export interface DavinciDetail {
+  players: Array<{ name: string; me: boolean; ks: number[]; ts: number[] }>;
+  steps: DavinciStep[];
+}
+
+export interface DavinciStep {
+  t: DvEvent['t'];
+  p: number;
+  k?: number;
+  /** draw：黑 0、白 1 */
+  c?: number;
+  /** guess：猜誰、猜幾、對不對 */
+  to?: number;
+  v?: number;
+  ok?: boolean;
+  /** place：攤開還是蓋著 */
+  open?: boolean;
 }
 
 export interface GomokuDetail {
@@ -103,8 +137,12 @@ export interface HistoryEntry {
   closeCall?: boolean;
   /** 跳棋：我一步最多連跳幾次 */
   longestHop?: number;
-  /** 跳棋：這局幾個人玩 */
+  /** 跳棋、三重奏、達文西密碼：這局幾個人玩 */
   players?: number;
+  /** 三重奏：我收下了哪幾組 */
+  trios?: number[];
+  /** 達文西密碼：一回合最多連續猜中幾張 */
+  bestRun?: number;
   finishedAt: number;
   /** 逐步紀錄（加入這個功能之前打的局沒有） */
   detail?: GameDetail;
@@ -118,6 +156,8 @@ export const HISTORY_LIMIT = 5000;
 
 export function settingsSummary(s: Settings): string {
   if (s.mode === 'checkers') return `${s.players} 人、每人 ${s.pieces} 顆${s.superJump ? '，超級跳' : ''}${s.assist ? '' : '，自己跳'}`;
+  if (s.mode === 'trio') return s.rule === 'simple' ? '簡單規則' : '進階規則';
+  if (s.mode === 'davinci') return s.joker ? '有「－」牌' : '經典';
   if (s.mode === 'gomoku') return `${s.size} 路，${s.rule === 'exact' ? '標準規則（長連不算）' : '自由規則'}`;
   if (s.mode === 'range') return `1～${s.max}`;
   if (s.mode === 'color') return `${s.pegs} 顆珠子、${s.colors} 種顏色${s.repeat ? '，顏色可重複' : ''}`;
@@ -144,25 +184,22 @@ export function historyEntryFor(
     endReason: g.endReason === 'forfeit' ? 'forfeit' : 'cleared',
     vs: opts.vs,
     myName: g.players[uid]?.name ?? '',
-    // 三人跳棋：兩位對手的名字一起列
-    oppName: othersOf(g, uid)
-      .map((id) => g.players[id]?.name ?? '')
-      .join('、'),
+    oppName: oppNames(g, uid),
     oppUids: othersOf(g, uid).filter((id) => !g.players[id]?.bot),
     gameId: g.id,
     round: g.round,
-    summary: settingsSummary(g.settings),
-    moves: isBoardSettings(g.settings)
-      ? shots.length
-      : g.settings.mode === 'checkers'
-        ? (g.moves ?? []).filter((m) => m.by === uid).length
-        : g.settings.mode === 'gomoku'
-          ? (g.stones ?? []).filter((s) => s.by === uid).length
-          : (g.guesses?.[uid]?.length ?? 0),
+    summary: `${isParty(g.settings) ? `${g.playerIds.length} 人，` : ''}${settingsSummary(g.settings)}`,
+    moves: countMoves(g, uid),
     finishedAt: g.updatedAt,
   };
   if (g.settings.mode === 'range' && survivedLastTwo(g, uid)) entry.closeCall = true;
   if (g.settings.mode === 'gomoku' && g.firstTurn !== uid) entry.second = true;
+  if (isParty(g.settings)) entry.players = g.playerIds.length;
+  if (g.trio) entry.trios = [...(g.trio.won[uid] ?? [])];
+  if (g.davinci) {
+    entry.hits = dvGuessesOf(g, uid).filter((e) => e.ok).length;
+    entry.bestRun = bestRun(g, uid);
+  }
   if (g.settings.mode === 'checkers') {
     entry.players = g.playerIds.length;
     entry.longestHop = Math.max(0, ...(g.moves ?? []).filter((m) => m.by === uid).map((m) => hopCount(m.path)));
@@ -179,6 +216,39 @@ export function historyEntryFor(
   if (opts.level) entry.level = opts.level;
   entry.detail = gameDetail(rec, uid, opp);
   return entry;
+}
+
+/** 對手的名字：很多人就一起列；兩台以上的電腦合成「3 台電腦」 */
+function oppNames(g: GameDoc, uid: string): string {
+  const others = othersOf(g, uid);
+  const bots = others.filter((id) => isBot(g, id));
+  const names = others.filter((id) => bots.length < 2 || !bots.includes(id)).map((id) => g.players[id]?.name ?? '');
+  return [...names, ...(bots.length > 1 ? [`${bots.length} 台電腦`] : [])].join('、');
+}
+
+/** 開了幾砲、猜了幾次、走了幾步… */
+function countMoves(g: GameDoc, uid: string): number {
+  const mine = (list: Array<{ by: string }> | null | undefined) => (list ?? []).filter((x) => x.by === uid).length;
+  if (isBoardSettings(g.settings)) return g.shots?.[uid]?.length ?? 0;
+  if (g.settings.mode === 'checkers') return mine(g.moves);
+  if (g.settings.mode === 'gomoku') return mine(g.stones);
+  if (g.trio) return mine(g.trio.turns);
+  if (g.davinci) return dvGuessesOf(g, uid).length;
+  return g.guesses?.[uid]?.length ?? 0;
+}
+
+const dvGuessesOf = (g: GameDoc, uid: string) =>
+  (g.davinci?.log ?? []).filter((e): e is Extract<DvEvent, { t: 'guess' }> => e.t === 'guess' && e.by === uid);
+
+/** 達文西密碼：同一回合裡連續猜中幾張（換人就重新算） */
+function bestRun(g: GameDoc, uid: string): number {
+  let best = 0;
+  let run = 0;
+  for (const e of g.davinci?.log ?? []) {
+    if (e.t === 'guess' && e.by === uid && e.ok) best = Math.max(best, ++run);
+    else if (e.t !== 'leave') run = 0;
+  }
+  return best;
 }
 
 /** 終極密碼：有沒有在只剩 2 個數字時輪到自己、還喊中安全的那個 */
@@ -201,7 +271,7 @@ function survivedLastTwo(g: GameDoc, uid: string): boolean {
 function side(rec: GameRecord, id: string): SideDetail {
   const g = rec.pub;
   const out: SideDetail = {};
-  if (g.settings.mode === 'checkers' || g.settings.mode === 'gomoku') return out; // 步驟記在 detail.checkers／detail.gomoku
+  if (g.settings.mode === 'checkers' || g.settings.mode === 'gomoku' || isParty(g.settings)) return out; // 步驟記在 detail 的同名欄位
   if (g.settings.mode === 'range') {
     out.guesses = (g.guesses?.[id] ?? []).map(({ g: guess, a, b, n, lo, hi }) =>
       lo !== undefined && hi !== undefined ? { g: guess, a, b, n, lo, hi } : { g: guess, a, b, n },
@@ -242,7 +312,53 @@ export function gameDetail(rec: GameRecord, uid: string, opp: string): GameDetai
       moves: (g.moves ?? []).map((m) => ({ p: ids.indexOf(m.by), path: [...m.path] })),
     };
   }
+  if (rec.pub.trio) detail.trio = trioDetail(rec.pub, uid);
+  if (rec.pub.davinci) detail.davinci = davinciDetail(rec.pub, uid);
   return detail;
+}
+
+function trioDetail(g: GameDoc, uid: string): TrioDetail {
+  const { final, turns } = g.trio!;
+  const ids = g.playerIds;
+  const table = (final?.table ?? []).map((v) => v ?? 0);
+  const hands = ids.map((id) => [...(final?.hands[id] ?? [])]);
+  // 收走的牌放回去，就是開局的樣子
+  for (const { ok, open } of turns) {
+    if (!ok) continue;
+    for (const r of open) {
+      if (r.from === TABLE) table[r.i] = r.v;
+      else hands[ids.indexOf(r.from)]?.push(r.v);
+    }
+  }
+  return {
+    players: ids.map((id, i) => ({ name: g.players[id]?.name ?? '', me: id === uid, hand: hands[i].sort((a, b) => a - b) })),
+    table,
+    turns: turns.map((x) => ({
+      p: ids.indexOf(x.by),
+      ok: x.ok,
+      open: x.open.map((r) => ({ s: r.from === TABLE ? -1 : ids.indexOf(r.from), i: r.i, v: r.v })),
+    })),
+  };
+}
+
+function davinciDetail(g: GameDoc, uid: string): DavinciDetail {
+  const { rows, log } = g.davinci!;
+  const ids = g.playerIds;
+  return {
+    players: ids.map((id) => ({
+      name: g.players[id]?.name ?? '',
+      me: id === uid,
+      ks: (rows[id] ?? []).map((x) => x.k),
+      ts: (rows[id] ?? []).map((x) => (x.v ?? 0) * 2 + x.c),
+    })),
+    steps: log.map((e): DavinciStep => {
+      const p = ids.indexOf(e.by);
+      if (e.t === 'draw') return { t: e.t, p, k: e.k, c: e.c };
+      if (e.t === 'guess') return { t: e.t, p, k: e.k, to: ids.indexOf(e.to), v: e.v, ok: e.ok };
+      if (e.t === 'place') return { t: e.t, p, k: e.k, open: e.open };
+      return e.t === 'open' ? { t: e.t, p, k: e.k } : { t: e.t, p };
+    }),
+  };
 }
 
 /** 列表只需要摘要；逐步紀錄等點進去再拿 */
@@ -254,17 +370,20 @@ export function withoutDetail(entry: HistoryEntry): HistoryEntry {
 /** 線上對戰結束時，雙方各一筆 */
 export function historyEntries(rec: GameRecord): Array<{ uid: string; entry: HistoryEntry }> {
   const out: Array<{ uid: string; entry: HistoryEntry }> = [];
-  for (const uid of rec.pub.playerIds) {
-    if (rec.pub.players[uid]?.bot) continue; // 線上的電腦玩家沒有紀錄
-    const entry = historyEntryFor(rec, uid, { vs: 'friend' });
+  const g = rec.pub;
+  const bots = g.playerIds.filter((id) => g.players[id]?.bot);
+  // 房裡只有一位真人：算跟電腦練習，不列入排行榜；難度照最弱的那台算
+  const alone = g.playerIds.length - bots.length === 1;
+  const weakest = BOT_LEVELS.find((lv) => bots.some((id) => g.players[id].bot === lv));
+  for (const uid of g.playerIds) {
+    if (bots.includes(uid)) continue; // 線上的電腦玩家沒有紀錄
+    const entry = historyEntryFor(rec, uid, alone ? { vs: 'bot', level: weakest } : { vs: 'friend' });
     if (entry) out.push({ uid, entry });
   }
   return out;
 }
 
 // ---- 練習紀錄由瀏覽器送來，後端要逐欄檢查 ----
-
-const MODES: GameMode[] = ['plane', 'ship', 'ab', 'range', 'color', 'checkers', 'gomoku'];
 
 function str(v: unknown, max: number, field: string): string {
   if (typeof v !== 'string') throw new GameError('BAD_REQUEST', `${field} 格式不正確`);
@@ -282,7 +401,7 @@ function count(v: unknown, field: string): number {
 export function normalizePracticeEntry(raw: unknown, now: number): HistoryEntry {
   const o = (raw ?? {}) as Record<string, unknown>;
   const mode = o.mode as GameMode;
-  if (!MODES.includes(mode)) throw new GameError('BAD_REQUEST', '玩法不正確');
+  if (!ALL_MODES.includes(mode)) throw new GameError('BAD_REQUEST', '玩法不正確');
   if (o.result !== 'win' && o.result !== 'lose') throw new GameError('BAD_REQUEST', '勝負不正確');
   const gameId = str(o.gameId, 12, '代碼');
   if (!/^[A-Z0-9]{4,12}$/.test(gameId)) throw new GameError('BAD_REQUEST', '代碼不正確');
@@ -308,6 +427,12 @@ export function normalizePracticeEntry(raw: unknown, now: number): HistoryEntry 
     if (o.longestHop !== undefined) entry.longestHop = count(o.longestHop, '連跳次數');
     if (o.players === 2 || o.players === 3) entry.players = o.players;
   }
+  if (mode === 'trio' || mode === 'davinci') {
+    if (isInt(o.players, 2, TRIO_PLAYERS.max)) entry.players = o.players;
+    if (mode === 'davinci' && o.hits !== undefined) entry.hits = count(o.hits, '猜中次數');
+    if (mode === 'davinci' && o.bestRun !== undefined) entry.bestRun = count(o.bestRun, '連續猜中');
+    if (mode === 'trio' && isInts(o.trios, 1, 12, 12)) entry.trios = o.trios;
+  }
   if (BOT_LEVELS.includes(o.level as BotLevel)) entry.level = o.level as BotLevel;
   const detail = normalizeDetail(o.detail, mode);
   if (detail) entry.detail = detail;
@@ -319,6 +444,9 @@ export function normalizePracticeEntry(raw: unknown, now: number): HistoryEntry 
 const SHOT_RESULTS: ShotResult[] = ['head', 'body', 'miss', 'hit', 'sunk'];
 const isInt = (v: unknown, min: number, max: number): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
+
+const isInts = (v: unknown, min: number, max: number, most: number): v is number[] =>
+  Array.isArray(v) && v.length <= most && v.every((x) => isInt(x, min, max));
 
 function normalizeSide(raw: unknown, settings: Settings): SideDetail | null {
   const o = (raw ?? {}) as Record<string, unknown>;
@@ -402,6 +530,14 @@ export function normalizeDetail(raw: unknown, mode: GameMode): GameDetail | null
     if (!checkers) return null;
     return { settings, meFirst: o.meFirst === true, me: {}, opp: {}, checkers };
   }
+  if (settings.mode === 'trio') {
+    const trio = normalizeTrio(o.trio);
+    return trio && { settings, meFirst: o.meFirst === true, me: {}, opp: {}, trio };
+  }
+  if (settings.mode === 'davinci') {
+    const davinci = normalizeDavinci(o.davinci);
+    return davinci && { settings, meFirst: o.meFirst === true, me: {}, opp: {}, davinci };
+  }
   const me = normalizeSide(o.me, settings);
   const opp = normalizeSide(o.opp, settings);
   if (!me || !opp) return null;
@@ -448,4 +584,57 @@ function normalizeCheckers(raw: unknown, count: number): CheckersDetail | null {
     moves.push({ p: m.p, path: m.path as number[] });
   }
   return { players, moves };
+}
+
+/** 多人玩法的玩家名單：剛好一位是自己 */
+function normalizePlayers<T>(raw: unknown, most: number, rest: (p: Record<string, unknown>) => T | null) {
+  if (!Array.isArray(raw) || raw.length < 2 || raw.length > most) return null;
+  const out: Array<{ name: string; me: boolean } & T> = [];
+  for (const p of raw as Array<Record<string, unknown>>) {
+    const more = typeof p?.name === 'string' ? rest(p) : null;
+    if (!more) return null;
+    out.push({ name: (p.name as string).slice(0, 20), me: p.me === true, ...more });
+  }
+  return out.filter((p) => p.me).length === 1 ? out : null;
+}
+
+function normalizeTrio(raw: unknown): TrioDetail | null {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  const players = normalizePlayers(o.players, TRIO_PLAYERS.max, (p) => (isInts(p.hand, 1, 12, 12) ? { hand: p.hand } : null));
+  if (!players || !isInts(o.table, 1, 12, 12) || !Array.isArray(o.turns) || o.turns.length > 1000) return null;
+  const turns: TrioDetail['turns'] = [];
+  for (const x of o.turns as Array<Record<string, unknown>>) {
+    if (!isInt(x?.p, 0, players.length - 1) || !Array.isArray(x.open) || !x.open.length || x.open.length > 3) return null;
+    const open: TrioDetail['turns'][number]['open'] = [];
+    for (const r of x.open as Array<Record<string, unknown>>) {
+      if (!isInt(r?.s, -1, players.length - 1) || !isInt(r.i, 0, 11) || !isInt(r.v, 1, 12)) return null;
+      open.push({ s: r.s, i: r.i, v: r.v });
+    }
+    turns.push({ p: x.p, ok: x.ok === true, open });
+  }
+  return { players, table: o.table, turns };
+}
+
+const STEP_KINDS: DavinciStep['t'][] = ['draw', 'guess', 'place', 'open', 'leave'];
+
+function normalizeDavinci(raw: unknown): DavinciDetail | null {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  const tiles = (DASH + 1) * 2;
+  const players = normalizePlayers(o.players, DAVINCI_PLAYERS.max, (p) =>
+    isInts(p.ks, 0, 99, tiles) && isInts(p.ts, 0, tiles - 1, tiles) && p.ks.length === p.ts.length ? { ks: p.ks, ts: p.ts } : null,
+  );
+  if (!players || !Array.isArray(o.steps) || o.steps.length > 1000) return null;
+  const steps: DavinciStep[] = [];
+  for (const x of o.steps as Array<Record<string, unknown>>) {
+    if (!STEP_KINDS.includes(x?.t as DavinciStep['t']) || !isInt(x.p, 0, players.length - 1)) return null;
+    const step: DavinciStep = { t: x.t as DavinciStep['t'], p: x.p };
+    if (isInt(x.k, 0, 99)) step.k = x.k;
+    if (isInt(x.c, 0, 1)) step.c = x.c;
+    if (isInt(x.to, 0, players.length - 1)) step.to = x.to;
+    if (isInt(x.v, 0, DASH)) step.v = x.v;
+    if (typeof x.ok === 'boolean') step.ok = x.ok;
+    if (typeof x.open === 'boolean') step.open = x.open;
+    steps.push(step);
+  }
+  return { players, steps };
 }

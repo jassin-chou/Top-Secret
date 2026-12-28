@@ -1,0 +1,202 @@
+// 端對端實測（三重奏、達文西密碼）：線上房間加電腦、按開始、輪流玩到結束、有人離開、重播；手機上的按鈕不用往下滑。
+// UI=classic node e2e/party.mjs 可以改測經典版
+import { BASE, openBrowser, setNick, shot, shotAll, step, watchErrors } from './helpers.mjs';
+
+const ui = process.env.UI ?? 'fresh';
+const browser = await openBrowser(ui);
+const ctxA = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+const ctxB = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
+const A = await ctxA.newPage();
+const B = await ctxB.newPage();
+watchErrors('A', A);
+watchErrors('B', B);
+const must = (ok, msg) => {
+  if (!ok) throw new Error(msg);
+};
+async function fits(page, name) {
+  const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  must(extra <= 0, `${name}：橫向溢出 ${extra}px`);
+}
+/** 這個分頁現在看到的房間資料（從伺服器拿） */
+const view = (page, gameId) =>
+  page.evaluate(async (id) => {
+    const token = sessionStorage.getItem('planehunt.localToken');
+    const r = await fetch('/api/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ gameId: id }),
+    });
+    return r.json();
+  }, gameId);
+/** 按鈕現在就看得到、點得到（不用捲動，也沒被蓋住） */
+async function reachable(page, locator, name) {
+  await page.evaluate(() => scrollTo(0, 0));
+  const box = await locator.boundingBox();
+  const h = page.viewportSize().height;
+  must(box && box.y >= 0 && box.y + box.height <= h, `${name}：要往下滑才按得到（${Math.round(box?.y ?? -1)}）`);
+  const top = await locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return el.contains(hit) || el === hit;
+  });
+  must(top, `${name}：被別的東西蓋住了`);
+}
+
+/** 開一間房，B 加入，電腦照 bots 加 */
+async function openRoom(mode, bots) {
+  await A.goto(`${BASE}#/new/${mode}`);
+  await A.getByRole('button', { name: '開房間' }).click();
+  await A.locator('.room-code').waitFor();
+  const code = (await A.locator('.room-code').innerText()).replace(/\s/g, '');
+  must(await A.getByRole('button', { name: '至少要 2 位才能開始' }).isDisabled(), '只有一個人不能開始');
+  for (const lv of bots) {
+    await A.locator('.add-bot').getByText(lv, { exact: true }).click();
+    const n = await A.locator('.seat-list li.is-filled').count();
+    await A.getByRole('button', { name: '加電腦' }).click();
+    await A.waitForFunction((k) => document.querySelectorAll('.seat-list li.is-filled').length === k, n + 1);
+  }
+  await B.goto(`${BASE}#/r/${code}`);
+  await B.getByRole('button', { name: '加入房間' }).click();
+  await B.getByText('按開始').waitFor();
+  must((await B.locator('.add-bot').count()) === 0, '只有房主可以加電腦');
+  await A.getByRole('button', { name: `${bots.length + 2} 個人開始玩` }).waitFor();
+  return code;
+}
+
+/** 輪到誰就讓誰動，直到分出勝負 */
+async function playOut(turn, limitMs) {
+  const end = Date.now() + limitMs;
+  while (Date.now() < end) {
+    if (await A.locator('.banner--win, .banner--lose').count()) return;
+    for (const p of [A, B]) if (await p.locator('.banner--mine').count()) await turn(p).catch((e) => must(/Timeout|detached|intercepts/.test(e.message), e.message));
+    await A.waitForTimeout(150);
+  }
+  throw new Error('一直沒有分出勝負');
+}
+const quick = { timeout: 1500 };
+const some = async (locator) => locator.nth(Math.floor(Math.random() * (await locator.count())));
+
+try {
+  step(`（${ui}）兩個人先取暱稱`);
+  for (const [p, name] of [[A, '阿明'], [B, '小華']]) {
+    await p.goto(BASE);
+    const dlg = p.getByRole('dialog', { name: /暱稱/ });
+    await dlg.waitFor({ timeout: 1500 }).catch(() => p.getByRole('button', { name: /暱稱|名字/ }).first().click());
+    await setNick(p, name);
+  }
+
+  step('三重奏：房主加三台電腦、移除一台，朋友加入後按開始');
+  const t = await openRoom('trio', ['普通', '困難', '困難']);
+  await shot(A, `p01-${ui}-trio-waiting`);
+  await fits(B, '等待頁');
+  await A.locator('.seat-list li', { hasText: '電腦 A' }).getByRole('button', { name: '移除' }).click();
+  await reachable(A, A.getByRole('button', { name: '4 個人開始玩' }), '開始');
+  await A.getByRole('button', { name: '4 個人開始玩' }).click();
+  for (const p of [A, B]) await p.locator('.tr-battle').waitFor();
+  const seen = await view(B, t);
+  must(!JSON.stringify(seen.game).includes('cards') && seen.me.cards.length === 7, '只能看到自己的手牌');
+  must((await B.locator('.tr-mycard').count()) === 7, '手牌要有 7 張');
+
+  step('三重奏：輪流翻牌到有人贏；手機上每張能翻的牌都不用往下滑');
+  let checked = false;
+  await playOut(async (p) => {
+    const spots = p.locator('.tr-spot:not(:disabled), .tr-end:not(:disabled), .tr-mycard:not(:disabled)');
+    await spots.first().waitFor(quick);
+    if (p === B && !checked) {
+      checked = true;
+      for (const s of [p.locator('.tr-mycard:not(:disabled)').last(), p.locator('.tr-spot:not(:disabled)').last(), p.locator('.tr-end:not(:disabled)').last()])
+        await reachable(p, s, '翻牌');
+      await fits(p, '三重奏');
+      await shot(p, `p02-${ui}-trio-mobile`);
+    }
+    await (await some(spots)).click(quick);
+  }, 240_000);
+  await A.locator('dialog.result[open]').waitFor();
+  await shot(A, `p03-${ui}-trio-result`);
+  await B.locator('dialog.result[open]').getByRole('button', { name: '看牌' }).click();
+  await B.locator('.tr-seat .tr-rest').first().waitFor();
+  await shot(B, `p04-${ui}-trio-end-mobile`);
+
+  step('三重奏：小華離開後，阿明還是可以跟電腦再來一局');
+  await B.getByRole('button', { name: '回首頁' }).first().click();
+  await A.locator('dialog.result[open]').getByRole('button', { name: '再來一局' }).click();
+  await A.locator('dialog.result[open]').waitFor({ state: 'detached' });
+  must((await A.locator('.tr-seat').count()) === 2, '再來一局只剩兩台電腦');
+
+  step('對戰紀錄：三重奏可以一回合一回合重播');
+  await A.goto(`${BASE}#/history/${t}-1`);
+  await A.locator('.party-replay').waitFor();
+  await A.getByRole('button', { name: '回到開局' }).click();
+  await A.getByText('開局：每個人的手牌').waitFor();
+  await A.getByRole('button', { name: '下一步' }).click();
+  must((await A.locator('.party-replay .tr-card.is-on').count()) >= 2, '這回合翻的牌要標出來');
+  await shot(A, `p05-${ui}-trio-replay`);
+
+  step('達文西密碼：兩個人加一台電腦，選好黑白牌就開始');
+  const d = await openRoom('davinci', ['困難']);
+  await A.getByRole('button', { name: '3 個人開始玩' }).click();
+  for (const p of [A, B]) await p.locator('.dv-setup').waitFor();
+  await B.locator('.dv-counts').getByText('3', { exact: true }).click();
+  await reachable(B, B.getByRole('button', { name: '拿 3 黑 1 白' }), '拿牌');
+  await B.getByRole('button', { name: '拿 3 黑 1 白' }).click();
+  await B.getByText(/等阿明\s*選牌/).waitFor();
+  await A.getByRole('button', { name: /拿 2 黑 2 白/ }).click();
+  for (const p of [A, B]) await p.locator('.dv-battle').waitFor();
+  const dv = await view(B, d);
+  const rows = Object.values(dv.game.davinci.rows).flat();
+  must(rows.length === 12 && rows.every((x) => x.v === null || dv.game.davinci.log.length), '蓋著的數字不能出現在公開資料');
+
+  step('達文西密碼：拿牌、猜數字、停手，玩到有人贏');
+  let padChecked = false;
+  await playOut(async (p) => {
+    const draw = p.locator('.dv-draw-btn:not(:disabled)');
+    const slot = p.locator('.dv-slot:not(:disabled)');
+    const own = p.locator('.dv-mine .dv-pick.is-choice:not(:disabled)');
+    const stop = p.getByRole('button', { name: /^停手/ });
+    if (await draw.count()) return (await some(draw)).click(quick);
+    if (await slot.count()) return slot.first().click(quick);
+    if (await own.count()) return own.first().click(quick);
+    if ((await stop.count()) && Math.random() < 0.5) return stop.click(quick);
+    await (await some(p.locator('.dv-others .dv-pick:not(:disabled)'))).click(quick);
+    const keys = p.locator('.dv-key:not(:disabled)');
+    await keys.first().waitFor(quick);
+    await (await some(keys)).click(quick);
+    const go = p.getByRole('button', { name: /^猜是/ });
+    if (p === B && !padChecked) {
+      padChecked = true;
+      await reachable(p, go, '猜');
+      await fits(p, '達文西密碼');
+      await shot(p, `p06-${ui}-davinci-mobile`);
+    }
+    await go.click(quick);
+  }, 420_000);
+  await A.locator('dialog.result[open]').waitFor();
+  await A.locator('dialog.result[open]').getByRole('button', { name: '看牌' }).click();
+  must((await A.locator('.dv-others .dv-tile.is-hidden').count()) === 0, '結束後要全部攤開');
+  await shot(A, `p07-${ui}-davinci-end`);
+  await B.goto(`${BASE}#/history/${d}-1`);
+  await B.locator('.party-replay').waitFor();
+  for (let i = 0; i < 3; i++) await B.getByRole('button', { name: '上一步' }).click();
+  await fits(B, '重播');
+  await shot(B, `p08-${ui}-davinci-replay-mobile`);
+
+  step('跟電腦練習：三台電腦，達文西密碼加「－」');
+  await B.goto(`${BASE}#/new/davinci`);
+  await B.getByText(/加黑白各一張/).click();
+  await B.locator('.chip-option', { hasText: '3 台' }).click();
+  await B.getByRole('button', { name: '跟電腦練習' }).click();
+  await B.getByRole('button', { name: /拿 \d 黑/ }).click();
+  for (let i = 0; i < 2; i++) if (await B.locator('.dv-slot').count()) await B.locator('.dv-slot').first().click();
+  if (await B.getByRole('button', { name: '就這樣' }).count()) await B.getByRole('button', { name: '就這樣' }).click();
+  await B.locator('.dv-battle').waitFor();
+  must((await B.locator('.dv-seat').count()) === 3, '要有三台電腦');
+  await B.locator('.banner--mine').waitFor({ timeout: 90_000 });
+
+  console.log(`全部通過（${ui}）`);
+} catch (e) {
+  await shotAll(browser);
+  console.error('失敗：', e.message);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}

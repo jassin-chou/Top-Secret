@@ -2,6 +2,8 @@ import { CLASSIC_SHAPE, cellIndex, homeCells, shipShape, surroundingCells, type 
 import { CHECKER_COLORS, CheckersBoard } from './CheckersBoard';
 import { GomokuBoard } from './GomokuBoard';
 import { Board } from './Board';
+import { DvTile } from './davinci/Tile';
+import { TrioCard } from './trio/TrioCard';
 import { EmptyHint, PencilMark, PlaneShape, ShipShape, ShotMark } from './marks';
 import { KeyPegs, PegRow } from './Pegs';
 import { RangeTrack } from '../pages/RangeGame';
@@ -175,7 +177,38 @@ export function GomokuExample() {
   );
 }
 
+/** 三重奏：桌上翻到兩張 5，再請別人亮出最小的，剛好也是 5 */
+function TrioExample() {
+  return (
+    <div className="party-example">
+      <div className="mini-cards">
+        <TrioCard v={5} />
+        <TrioCard v={5} />
+        <TrioCard v={5} />
+      </div>
+      <p className="ck-example-note">桌上翻到兩張 5，再請小明亮出最小的一張，剛好也是 5：收下！</p>
+    </div>
+  );
+}
+
+/** 達文西密碼：夾在 3 和 6 中間的白牌，只可能是 3、4、5 */
+function DavinciExample() {
+  return (
+    <div className="party-example">
+      <div className="mini-cards">
+        <DvTile c={0} v={3} />
+        <DvTile c={1} v={null} />
+        <DvTile c={0} v={6} />
+        <DvTile c={1} v={null} />
+      </div>
+      <p className="ck-example-note">第二張是白的，夾在黑 3 和黑 6 中間，所以只可能是白 3、4、5。</p>
+    </div>
+  );
+}
+
 export function ModeExample({ mode }: { mode: GameMode }) {
+  if (mode === 'trio') return <TrioExample />;
+  if (mode === 'davinci') return <DavinciExample />;
   if (mode === 'checkers') return <CheckersExample />;
   if (mode === 'gomoku') return <GomokuExample />;
   if (mode === 'range') return <RangeExample />;

@@ -1,0 +1,887 @@
+/* ==========================================================================
+   三重奏、達文西密碼、多人等待頁（兩種外觀共用；新版的差異在 theme/fresh/party.css）
+   ========================================================================== */
+
+/* ---------- 等待頁：玩家、加電腦、開始 ---------- */
+
+.seats {
+  display: grid;
+  gap: 12px;
+  justify-items: stretch;
+  width: 100%;
+}
+
+.seats .seat-list {
+  width: 100%;
+}
+
+.seat-list li {
+  min-height: 52px;
+  padding-block: 6px;
+}
+
+.seat-list-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seat-list li .btn {
+  margin-left: auto;
+}
+
+.seats .add-bot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px;
+}
+
+/* 人很多時也不用往下滑才按得到 */
+.seats-start {
+  position: sticky;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 5;
+  width: 100%;
+}
+
+.practice .segmented + .practice-row {
+  margin-top: 8px;
+}
+
+/* ---------- 三重奏的牌 ---------- */
+
+.tr-card {
+  --cw: 44px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: var(--cw);
+  aspect-ratio: 5 / 7;
+  border: 1.5px solid var(--tc, var(--grid-strong));
+  border-radius: calc(var(--cw) * 0.18);
+  background: #ffffff;
+  color: var(--tc, var(--ink));
+  font-size: calc(var(--cw) * 0.52);
+  line-height: 1;
+}
+
+.tr-card small {
+  margin-top: 0.3em;
+  font-size: max(9px, 0.4em);
+  letter-spacing: 0;
+}
+
+.tr-card.is-back {
+  border-color: var(--ink-deep);
+  background: var(--ink);
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* 牌背上寫著「最小」「最大」：這兩張可以指定 */
+.tr-end .tr-card.is-back {
+  color: #ffffff;
+  font-size: calc(var(--cw) * 0.33);
+}
+
+.tr-card.is-back svg {
+  width: calc(var(--cw) * 0.62);
+}
+
+.tr-card.is-back path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.tr-card.is-lucky {
+  background: #fff1b8;
+}
+
+.tr-card.is-empty {
+  border: 1.5px dashed var(--grid-strong);
+  background: none;
+}
+
+.tr-card--mini {
+  --cw: 24px;
+}
+
+.tr-won {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.tr-won-chip {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 7px;
+  background: var(--tc);
+  color: #ffffff;
+  font-size: 0.875rem;
+  line-height: 1;
+}
+
+.tr-stage {
+  display: grid;
+  gap: 14px;
+}
+
+/* 按鈕外殼：牌本身就是按鈕，不要按鈕的外觀 */
+.tr-end,
+.tr-spot,
+.tr-mycard,
+.dv-pick,
+.dv-slot,
+.dv-key {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  touch-action: manipulation;
+}
+
+.tr-end:not(:disabled),
+.tr-spot:not(:disabled),
+.tr-mycard:not(:disabled),
+.dv-pick:not(:disabled) {
+  cursor: pointer;
+}
+
+.tr-is-open,
+.tr-end.is-open .tr-card,
+.tr-spot.is-open .tr-card,
+.tr-mycard.is-open .tr-card,
+.party-replay .tr-card.is-on {
+  outline: 3px solid var(--ring, #f2b90f);
+  outline-offset: 1px;
+}
+
+/* 上一回合翻過的：等下一個人翻牌就蓋回去 */
+.tr-end.is-old .tr-card,
+.tr-spot.is-old .tr-card {
+  opacity: 0.6;
+}
+
+/* ---------- 回合提示＋這回合翻開的三張 ---------- */
+
+.tr-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.tr-top .banner {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+/* 大畫面：三張牌放正中間，就在桌上的牌上面 */
+@media (min-width: 861px) {
+  .tr-top::after {
+    content: '';
+    flex: 1;
+  }
+}
+
+.tr-tray {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tr-tray.is-miss .tr-card {
+  opacity: 0.6;
+}
+
+.tr-tray.is-ok .tr-card {
+  outline: 3px solid var(--green);
+  outline-offset: 1px;
+}
+
+/* ---------- 對手 ---------- */
+
+.tr-others {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tr-others--1 {
+  grid-template-columns: minmax(0, 340px);
+  justify-content: center;
+}
+
+.tr-seat {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1.5px solid var(--grid);
+  border-radius: 16px;
+}
+
+.tr-seat.is-turn {
+  border-color: var(--ink);
+  background: var(--ink-tint);
+}
+
+.tr-seat.is-left .tr-seat-name {
+  text-decoration: line-through;
+}
+
+.tr-seat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.tr-seat-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tr-seat-hand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tr-end {
+  display: grid;
+  justify-items: center;
+}
+
+.tr-end .tr-card {
+  --cw: 46px;
+}
+
+.tr-count {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.2;
+}
+
+.tr-count .tr-won {
+  justify-content: center;
+  margin: 0;
+}
+
+/* 剩下幾張，名字在上面；收下的數字排在張數下面 */
+.tr-count .tr-won-chip {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+}
+
+.tr-count b {
+  color: var(--text);
+  font-size: 1.25rem;
+}
+
+.tr-rest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* ---------- 桌上的牌 ---------- */
+
+.tr-table {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 62px));
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+  border: 1.5px solid var(--grid);
+  border-radius: 18px;
+  background: var(--paper-board);
+}
+
+.tr-spot .tr-card {
+  width: 100%;
+  font-size: 1.625rem;
+}
+
+.tr-spot.is-gone {
+  aspect-ratio: 5 / 7;
+  border: 1.5px dashed var(--grid);
+  border-radius: 10px;
+}
+
+/* ---------- 自己的手牌 ---------- */
+
+.tr-mine {
+  display: grid;
+  gap: 8px;
+}
+
+.tr-mine-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.3;
+}
+
+.tr-hand {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  padding-top: 6px;
+}
+
+.tr-mycard {
+  container-type: inline-size;
+  flex: 1 1 0;
+  max-width: 58px;
+  min-width: 0;
+}
+
+.tr-mycard .tr-card {
+  width: 100%;
+  font-size: clamp(1rem, 4.6vw, 1.75rem);
+  font-size: clamp(1rem, 48cqw, 1.75rem);
+  transition: transform 0.15s;
+}
+
+/* 自己可以亮的兩張：浮起來一點 */
+.tr-mycard.is-end .tr-card {
+  transform: translateY(-6px);
+  box-shadow: 0 6px 12px rgba(20, 40, 60, 0.22);
+}
+
+.tr-stage.is-my-turn .tr-end:not(:disabled):hover .tr-card,
+.tr-stage.is-my-turn .tr-spot:not(:disabled):hover .tr-card {
+  transform: translateY(-3px);
+}
+
+.tr-goal {
+  max-width: none;
+  text-align: center;
+}
+
+/* ---------- 達文西密碼的牌 ---------- */
+
+.dv-tile {
+  --tw: 38px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--tw);
+  height: calc(var(--tw) * 1.45);
+  border: 1.5px solid #1d2431;
+  border-radius: calc(var(--tw) * 0.2);
+  font-size: calc(var(--tw) * 0.52);
+  line-height: 1;
+}
+
+.dv-tile.is-black {
+  background: #2b3446;
+  color: #ffffff;
+}
+
+.dv-tile.is-white {
+  background: #ffffff;
+  color: #1d2431;
+}
+
+.dv-mark {
+  opacity: 0.35;
+}
+
+/* 自己的牌被攤開了：變淡，數字下面畫線 */
+.dv-tile.is-open {
+  opacity: 0.5;
+}
+
+.dv-tile.is-open b {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.dv-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* 這回合新拿的牌：跟自己那排隔開 */
+.dv-tile.is-new {
+  margin-left: 10px;
+  outline: 3px solid var(--ring, #f2b90f);
+  outline-offset: 2px;
+}
+
+.dv-pick {
+  border-radius: 9px;
+}
+
+.dv-pick:not(:disabled):hover {
+  transform: translateY(-3px);
+}
+
+.dv-pick.is-target {
+  outline: 3.5px solid var(--red);
+  outline-offset: 2px;
+  transform: translateY(-4px);
+}
+
+.dv-pick.is-hit {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
+}
+
+.dv-pick.is-miss {
+  outline: 3px dashed var(--muted);
+  outline-offset: 2px;
+}
+
+.dv-pick.is-choice {
+  outline: 3px solid var(--ring, #f2b90f);
+  outline-offset: 2px;
+}
+
+.dv-stage {
+  display: grid;
+  gap: 14px;
+}
+
+.dv-others {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dv-seat,
+.dv-mine {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 12px 14px;
+  border: 1.5px solid var(--grid);
+  border-radius: 16px;
+}
+
+.dv-seat.is-turn,
+.dv-mine.is-turn {
+  border-color: var(--ink);
+}
+
+.dv-seat.is-turn {
+  background: var(--ink-tint);
+}
+
+.dv-seat.is-out {
+  opacity: 0.55;
+}
+
+.dv-seat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.3;
+}
+
+.dv-seat-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dv-left {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--step--1);
+  white-space: nowrap;
+}
+
+.dv-pile {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.dv-pile-count {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 26px;
+  padding: 0 4px;
+  border: 1.5px solid #1d2431;
+  border-radius: 7px;
+}
+
+.dv-pile-count.is-black {
+  background: #2b3446;
+  color: #ffffff;
+}
+
+.dv-pile-count.is-white {
+  background: #ffffff;
+  color: #1d2431;
+}
+
+/* ---------- 自己的牌＋輪到自己要按的：黏在畫面底部，不用往下滑 ---------- */
+
+.dv-mine {
+  position: sticky;
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  z-index: 12;
+  width: min(620px, 100%);
+  box-sizing: border-box;
+  margin: 0 auto;
+  background: var(--card);
+}
+
+.dv-mine.is-turn {
+  box-shadow: 0 10px 28px rgba(20, 40, 60, 0.22);
+}
+
+.dv-panel {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding-top: 10px;
+  border-top: 1.5px solid var(--grid);
+  line-height: 1.4;
+  text-align: center;
+}
+
+.dv-draw {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+}
+
+.dv-draw-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 6px;
+  white-space: nowrap;
+}
+
+.dv-draw-btn .dv-tile {
+  --tw: 26px;
+}
+
+.dv-draw-btn small {
+  color: var(--muted);
+}
+
+.dv-pad {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.dv-key {
+  min-height: 44px;
+  border-radius: 12px;
+  background: var(--ink-tint);
+  color: var(--ink-deep);
+  font-size: 1.1875rem;
+  cursor: pointer;
+}
+
+.dv-key.is-on {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.dv-key:disabled {
+  background: none;
+  color: var(--muted);
+  opacity: 0.45;
+  cursor: default;
+}
+
+.dv-key.is-wrong {
+  text-decoration: line-through;
+}
+
+.dv-panel-actions {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.dv-slots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.dv-slot {
+  width: 34px;
+  height: 46px;
+  border-radius: 10px;
+  background: var(--red);
+  color: #ffffff;
+  font-size: 1.375rem;
+  cursor: pointer;
+}
+
+.dv-setup .code-form {
+  justify-items: center;
+}
+
+.dv-setup-title {
+  font-size: var(--step-1);
+  line-height: 1.4;
+  text-align: center;
+}
+
+.dv-counts {
+  justify-content: center;
+}
+
+.dv-setup .dv-tile {
+  --tw: 46px;
+}
+
+/* ---------- 規則、說明裡的小牌；重播 ---------- */
+
+.mini-cards {
+  display: inline-flex;
+  gap: 4px;
+  flex: none;
+}
+
+.rule-summary .mini-cards .tr-card,
+.rule-summary .mini-cards .dv-tile {
+  --cw: 26px;
+  --tw: 25px;
+}
+
+.party-example {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+
+.party-replay {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.party-replay li {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--grid);
+  border-radius: 14px;
+}
+
+.party-replay li.is-turn {
+  border-color: var(--ink);
+  background: var(--ink-tint);
+}
+
+.party-replay .tr-rest {
+  gap: 7px;
+}
+
+.party-replay .tr-card {
+  --cw: 32px;
+}
+
+@media (max-width: 640px) {
+  .tr-stage,
+  .dv-stage {
+    gap: 9px;
+  }
+
+  .tr-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .seats .add-bot {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .seats .segmented label {
+    padding-inline: 12px;
+  }
+
+  .seats .add-bot .btn {
+    padding-inline: 14px;
+  }
+
+  .tr-tray {
+    justify-self: center;
+  }
+
+  .tr-tray {
+    gap: 4px;
+  }
+
+  .tr-tray .tr-card {
+    --cw: 34px;
+  }
+
+  .tr-others {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  /* 三位、五位對手：一排三個，才不用往下滑 */
+  .tr-others--3,
+  .tr-others--5 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .tr-others--3 .tr-seat,
+  .tr-others--5 .tr-seat {
+    grid-column: span 2;
+    padding-inline: 7px;
+  }
+
+  .tr-others--5 .tr-seat:nth-child(4) {
+    grid-column: 2 / span 2;
+  }
+
+  .tr-others--1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tr-seat {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .tr-seat-head {
+    flex-wrap: wrap;
+    gap: 5px;
+    font-size: 0.9375rem;
+  }
+
+  .tr-seat .tr-seat-name {
+    max-width: calc(100% - 27px);
+  }
+
+  .tr-seat-head .tr-won {
+    margin-left: 0;
+  }
+
+  .tr-seat-hand {
+    gap: 2px;
+  }
+
+  .tr-others--3 .tr-count,
+  .tr-others--5 .tr-count {
+    font-size: 0.6875rem;
+    white-space: nowrap;
+  }
+
+  .tr-others--3 .tr-count b,
+  .tr-others--5 .tr-count b {
+    font-size: 1.0625rem;
+  }
+
+  .tr-end .tr-card {
+    --cw: 36px;
+  }
+
+  .tr-table {
+    grid-template-columns: repeat(var(--cols), minmax(0, 50px));
+    gap: 7px;
+    padding: 9px;
+  }
+
+  .tr-spot .tr-card {
+    font-size: 1.375rem;
+  }
+
+  .tr-goal {
+    display: none;
+  }
+
+  .dv-seat,
+  .dv-mine {
+    gap: 7px;
+    padding: 9px 11px;
+  }
+
+  /* 名字放左邊、牌放右邊：三位對手一個畫面看得完 */
+  .dv-seat {
+    grid-template-columns: 64px minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .dv-seat .dv-seat-head {
+    display: grid;
+    justify-items: start;
+    gap: 2px;
+    font-size: 0.9375rem;
+  }
+
+  .dv-seat .dv-seat-name {
+    max-width: 100%;
+  }
+
+  .dv-seat .dv-left {
+    margin: 0;
+    font-size: 0.75rem;
+  }
+
+  .dv-seat .dv-tile {
+    --tw: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tr-mycard .tr-card {
+    transition: none;
+  }
+}

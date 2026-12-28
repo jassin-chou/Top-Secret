@@ -24,11 +24,11 @@ async function fits(page, name) {
 }
 
 try {
-  step('第一次來就是新版：先取暱稱，首頁直接有七種遊戲');
+  step('第一次來就是新版：先取暱稱，首頁直接有九種遊戲');
   await A.goto(BASE);
   await themeIs(A, 'fresh');
   await setNick(A, '阿明');
-  must((await A.locator('.hero, .game-tile').count()) === 7, '首頁要有七種遊戲');
+  must((await A.locator('.hero, .game-tile').count()) === 9, '首頁要有九種遊戲');
   await shot(A, 'n01-home-desktop');
 
   step('大卡片 → 飛機版設定；返回直接回首頁');

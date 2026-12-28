@@ -54,11 +54,16 @@ import {
   seatsFor,
 } from './checkers.js';
 import { DEFAULT_GOMOKU, GOMOKU_SIZES, chooseGomokuMove, fiveFrom } from './gomoku.js';
+import { DEFAULT_TRIO, TRIO_PLAYERS, revealRest, startTrio } from './trio.js';
+import { DAVINCI_PLAYERS, DEFAULT_DAVINCI, dvAlive, leaveDavinci, resumeDavinci, revealDavinci, startDavinci } from './davinci.js';
+import { isParty, partyBotStep } from './party.js';
+import { clone, emptyPrivate, endGame, isBot, isOnlineBot, isPracticeBot, nextPlayer, requirePlayer, touch, type Rng } from './record.js';
 import { CHAT_GAP_MS, CHAT_KEEP, POKE_GAP_MS, POKE_LINE, cleanChatText, isQuickLine } from './chat.js';
 import { HOUSE_ID } from './types.js';
-import type { ChatMessage, CheckersSettings, GameDoc, GameRecord, GameView, Guess, Plane, Settings, Shot, ShotResult } from './types.js';
+import { ALL_MODES } from './modes.js';
+import type { ChatMessage, CheckersSettings, GameDoc, GameMode, GameRecord, GameView, Guess, Plane, Settings, Shot, ShotResult } from './types.js';
 
-export type Rng = () => number;
+export { isBot, isOnlineBot, isPracticeBot, type Rng } from './record.js';
 
 const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 export const CODE_LENGTH = 6;
@@ -88,8 +93,18 @@ export function normalizeName(input: unknown): string {
 export function normalizeSettings(input: unknown): Settings {
   const s = (input ?? {}) as Record<string, unknown>;
   const mode = s.mode ?? 'plane';
-  if (mode !== 'plane' && mode !== 'ship' && mode !== 'ab' && mode !== 'range' && mode !== 'color' && mode !== 'checkers' && mode !== 'gomoku') {
-    throw new GameError('BAD_REQUEST', '遊戲模式只能是飛機版、海戰棋、幾A幾B、終極密碼、珠璣妙算、跳棋或五子棋');
+  if (!ALL_MODES.includes(mode as GameMode)) throw new GameError('BAD_REQUEST', '沒有這個玩法');
+
+  if (mode === 'trio') {
+    const rule = s.rule ?? DEFAULT_TRIO.rule;
+    if (rule !== 'simple' && rule !== 'spicy') throw new GameError('BAD_REQUEST', '三重奏的規則設定不正確');
+    return { mode: 'trio', rule };
+  }
+
+  if (mode === 'davinci') {
+    const joker = s.joker ?? DEFAULT_DAVINCI.joker;
+    if (typeof joker !== 'boolean') throw new GameError('BAD_REQUEST', '「－」的設定不正確');
+    return { mode: 'davinci', joker };
   }
 
   if (mode === 'gomoku') {
@@ -203,20 +218,14 @@ export function othersOf(game: Pick<GameDoc, 'playerIds'>, uid: string): string[
 
 /** 這個玩法最多幾個人 */
 export function maxPlayers(settings: Settings): number {
-  return settings.mode === 'checkers' ? settings.players : 2;
+  if (settings.mode === 'checkers') return settings.players;
+  if (settings.mode === 'trio') return TRIO_PLAYERS.max;
+  if (settings.mode === 'davinci') return DAVINCI_PLAYERS.max;
+  return 2;
 }
 
-function clone(rec: GameRecord): GameRecord {
-  return structuredClone(rec);
-}
-
-function requirePlayer(game: GameDoc, uid: string) {
-  if (!game.playerIds.includes(uid)) throw new GameError('NOT_PLAYER', '你不是這個房間的玩家');
-}
-
-function touch(rec: GameRecord, now: number) {
-  rec.pub.updatedAt = now;
-}
+/** 線上房間可以加電腦的玩法 */
+export const canHaveBots = (settings: Settings) => isParty(settings) || (settings.mode === 'checkers' && settings.players > 2);
 
 /** 剛進房間的玩家（Firestore 不接受 undefined，沒有頭貼就不要寫這個欄位） */
 function newPlayer(name: string, avatar?: string | null): GameDoc['players'][string] {
@@ -412,17 +421,6 @@ export function placeStone(input: GameRecord, uid: string, at: number, now: numb
   return rec;
 }
 
-/** 輪流順序裡 uid 的下一位（跳過已經離開的人） */
-function nextPlayer(g: GameDoc, uid: string): string | null {
-  const ids = g.playerIds;
-  const at = ids.indexOf(uid);
-  for (let i = 1; i <= ids.length; i++) {
-    const id = ids[(at + i) % ids.length];
-    if (!g.players[id].left) return id;
-  }
-  return null;
-}
-
 /**
  * 跳棋：走一顆棋子到 to。
  * 沒給 path 時伺服器自己找路線；「自己跳」模式會給玩家一跳一跳點出來的 path，要逐跳檢查。
@@ -484,9 +482,21 @@ export function moveChecker(
   return rec;
 }
 
-/** 這間房間在私密文件裡有哪些人的資料（終極密碼多一份系統保管的數字） */
+/** 這間房間在私密文件裡有哪些人的資料（終極密碼、三重奏、達文西密碼多一份系統保管的） */
 export function privateIds(game: Pick<GameDoc, 'playerIds' | 'settings'>): string[] {
-  return game.settings.mode === 'range' ? [...game.playerIds, HOUSE_ID] : game.playerIds;
+  return game.settings.mode === 'range' || isParty(game.settings) ? [...game.playerIds, HOUSE_ID] : game.playerIds;
+}
+
+/** 房間裡多一位玩家 */
+function addSeat(rec: GameRecord, uid: string, player: GameDoc['players'][string]) {
+  const g = rec.pub;
+  g.playerIds.push(uid);
+  g.players[uid] = player;
+  g.shots[uid] = [];
+  g.found[uid] = 0;
+  g.sunk[uid] = [];
+  g.guesses[uid] = [];
+  rec.priv[uid] = emptyPrivate();
 }
 
 export function joinGame(
@@ -508,13 +518,7 @@ export function joinGame(
   if (g.status === 'closed') throw new GameError('ROOM_CLOSED', '這個房間已經關閉了');
   if (g.playerIds.length >= maxPlayers(g.settings)) throw new GameError('ROOM_FULL', '房間已經滿了');
   if (g.status !== 'waiting') throw new GameError('ROOM_FULL', '這個房間已經開始了');
-  g.playerIds.push(uid);
-  g.players[uid] = newPlayer(name, avatar);
-  g.shots[uid] = [];
-  g.found[uid] = 0;
-  g.sunk[uid] = [];
-  g.guesses[uid] = [];
-  rec.priv[uid] = { planes: null, secret: null };
+  addSeat(rec, uid, newPlayer(name, avatar));
   if (g.settings.mode === 'checkers') {
     const want = pegColor(typeof color === 'string' ? color : null);
     const others = g.playerIds.filter((id) => id !== uid);
@@ -527,14 +531,35 @@ export function joinGame(
   return rec;
 }
 
-/** 人到齊了就進入下一階段（跳棋三人房還沒到齊就繼續等） */
+/** 人到齊了就進入下一階段（跳棋三人房還沒到齊就繼續等；三重奏、達文西密碼等開房的人按開始） */
 function startIfFull(rec: GameRecord, rng: Rng) {
   const g = rec.pub;
-  if (g.status !== 'waiting' || g.playerIds.length < maxPlayers(g.settings)) return;
-  g.status = 'placing';
+  if (g.status !== 'waiting' || isParty(g.settings) || g.playerIds.length < maxPlayers(g.settings)) return;
+  startRound(rec, rng);
+}
+
+/** 開始一局：不用準備的玩法直接發牌、擺好棋子，其他的進入準備階段 */
+function startRound(rec: GameRecord, rng: Rng) {
+  rec.pub.status = 'placing';
   startRange(rec, rng);
   startCheckers(rec, rng);
   startGomoku(rec, rng);
+  if (rec.pub.settings.mode === 'trio') startTrio(rec, rng);
+  if (rec.pub.settings.mode === 'davinci') startDavinci(rec, rng);
+}
+
+/** 三重奏、達文西密碼：開房的人覺得人夠了就開始 */
+export function startGame(input: GameRecord, uid: string, now: number, rng: Rng = Math.random): GameRecord {
+  const rec = clone(input);
+  const g = rec.pub;
+  requirePlayer(g, uid);
+  if (g.hostId !== uid) throw new GameError('NOT_HOST', '只有開房的人可以按開始');
+  if (g.status !== 'waiting') throw new GameError('WRONG_PHASE', '遊戲已經開始了');
+  if (!isParty(g.settings)) throw new GameError('BAD_REQUEST', '人到齊就會自動開始');
+  if (g.playerIds.length < 2) throw new GameError('BAD_REQUEST', '至少要兩位玩家，可以等朋友或加電腦');
+  startRound(rec, rng);
+  touch(rec, now);
+  return rec;
 }
 
 /**
@@ -548,12 +573,13 @@ export function updateSettings(input: GameRecord, uid: string, raw: unknown, now
   if (g.hostId !== uid) throw new GameError('NOT_HOST', '只有開房的人可以改玩法');
   if (g.status !== 'waiting') throw new GameError('WRONG_PHASE', '遊戲已經開始了，不能再改玩法');
   const settings = normalizeSettings(raw);
-  if (g.playerIds.length > maxPlayers(settings)) {
-    throw new GameError('BAD_REQUEST', `房裡已經有 ${g.playerIds.length} 個人，這個玩法最多 ${maxPlayers(settings)} 人`);
-  }
-  if (g.playerIds.some((id) => g.players[id].bot) && settings.mode !== 'checkers') {
-    throw new GameError('BAD_REQUEST', '房裡有電腦玩家，只能改跳棋的細項');
-  }
+  const cap = maxPlayers(settings);
+  const bots = g.playerIds.filter((id) => g.players[id].bot);
+  const humans = g.playerIds.length - bots.length;
+  if (humans > cap) throw new GameError('BAD_REQUEST', `房裡已經有 ${humans} 個人，這個玩法最多 ${cap} 人`);
+  // 新的玩法坐不下的電腦就請它離開
+  const keep = canHaveBots(settings) ? cap - humans : 0;
+  for (const id of bots.slice(keep)) removeSeat(rec, id);
   g.settings = settings;
   startIfFull(rec, rng);
   touch(rec, now);
@@ -586,35 +612,39 @@ export function setPegColor(input: GameRecord, uid: string, color: unknown, now:
   return rec;
 }
 
-/** 跟電腦練習時的電腦（練習在瀏覽器裡跑，電腦的 id 是 p_bot 開頭） */
-export const isPracticeBot = (id: string) => id.startsWith('p_bot');
-
-/** 線上房間裡的電腦玩家 id（真人的 id 不會用底線開頭） */
-export const ONLINE_BOT_ID = '_bot';
-export const isOnlineBot = (game: Pick<GameDoc, 'players'>, id: string | null | undefined) => !!id && !!game.players[id]?.bot;
-
 const BOT_LEVEL_LABEL = { easy: '簡單', normal: '普通', hard: '困難' } as const;
+/** 線上房間裡的電腦，照順序用這幾個名字 */
+const BOT_LETTERS = ['A', 'B', 'C', 'D', 'E'];
+const botId = (letter: string) => `_bot${letter}`;
 
-/**
- * 三人跳棋只來了兩個人：開房的人可以補一台電腦，三個人（兩真人＋電腦）直接開始。
- */
+function hostOnly(g: GameDoc, uid: string, what: string) {
+  requirePlayer(g, uid);
+  if (g.hostId !== uid) throw new GameError('NOT_HOST', `只有開房的人可以${what}`);
+  if (g.status !== 'waiting') throw new GameError('WRONG_PHASE', '遊戲已經開始了');
+}
+
+/** 等人的時候，開房的人可以用電腦補位子；三人跳棋坐滿就直接開始 */
 export function addBot(input: GameRecord, uid: string, level: unknown, now: number, rng: Rng = Math.random): GameRecord {
   const rec = clone(input);
   const g = rec.pub;
-  requirePlayer(g, uid);
-  if (g.hostId !== uid) throw new GameError('NOT_HOST', '只有開房的人可以加電腦');
-  if (g.status !== 'waiting') throw new GameError('WRONG_PHASE', '遊戲已經開始了');
-  if (g.settings.mode !== 'checkers' || g.settings.players !== 3) throw new GameError('BAD_REQUEST', '只有三人跳棋可以加電腦');
-  if (g.playerIds.length !== 2) throw new GameError('BAD_REQUEST', '要先有兩位真人玩家才能加電腦');
+  hostOnly(g, uid, '加電腦');
+  if (!canHaveBots(g.settings)) throw new GameError('BAD_REQUEST', '這個玩法不能加電腦');
+  if (g.playerIds.length >= maxPlayers(g.settings)) throw new GameError('ROOM_FULL', '位子已經滿了');
+  const letter = BOT_LETTERS.find((x) => !g.players[botId(x)])!;
   const lv = level === 'easy' || level === 'hard' ? level : 'normal';
-  g.playerIds.push(ONLINE_BOT_ID);
-  g.players[ONLINE_BOT_ID] = { name: `電腦（${BOT_LEVEL_LABEL[lv]}）`, ready: true, left: false, wins: 0, bot: lv };
-  g.shots[ONLINE_BOT_ID] = [];
-  g.found[ONLINE_BOT_ID] = 0;
-  g.sunk[ONLINE_BOT_ID] = [];
-  g.guesses[ONLINE_BOT_ID] = [];
-  rec.priv[ONLINE_BOT_ID] = { planes: null, secret: null };
+  addSeat(rec, botId(letter), { name: `電腦 ${letter}（${BOT_LEVEL_LABEL[lv]}）`, ready: true, left: false, wins: 0, bot: lv });
+  if (g.settings.mode === 'checkers') g.colors = freezeColors(g);
   startIfFull(rec, rng);
+  touch(rec, now);
+  return rec;
+}
+
+/** 等人的時候，把加進來的電腦請走 */
+export function removeBot(input: GameRecord, uid: string, id: unknown, now: number): GameRecord {
+  const rec = clone(input);
+  hostOnly(rec.pub, uid, '移除電腦');
+  if (typeof id !== 'string' || !isOnlineBot(rec.pub, id)) throw new GameError('BAD_REQUEST', '沒有這台電腦');
+  removeSeat(rec, id);
   touch(rec, now);
   return rec;
 }
@@ -635,6 +665,7 @@ export function runBotTurn(input: GameRecord, uid: string, seq: number, now: num
     const at = chooseGomokuMove(board, settings.size, me, 3 - me, g0.players[bot].bot ?? 'normal', settings.rule, rng);
     return placeStone(input, bot, at, now);
   }
+  if (isParty(settings)) return partyBotStep(input, bot, g0.players[bot].bot ?? 'normal', now, rng);
   if (settings.mode !== 'checkers') return input;
   const occ = pegOccupancy(g0.playerIds.map((id) => g0.pegs?.[id] ?? []));
   const last = [...(g0.moves ?? [])].reverse().find((m) => m.by === bot)?.path;
@@ -813,13 +844,12 @@ function rangeGuess(rec: GameRecord, uid: string, raw: string, now: number): Gam
 
 function finish(rec: GameRecord, winner: string, reason: 'cleared' | 'forfeit') {
   const g = rec.pub;
-  g.status = 'finished';
-  g.turn = null;
-  g.winner = winner;
-  g.endReason = reason;
-  g.players[winner].wins += 1;
-  g.rematch = [];
-  if (g.settings.mode === 'checkers' || g.settings.mode === 'gomoku') {
+  endGame(g, winner, reason);
+  if (g.settings.mode === 'trio') {
+    revealRest(rec);
+  } else if (g.settings.mode === 'davinci') {
+    revealDavinci(rec);
+  } else if (g.settings.mode === 'checkers' || g.settings.mode === 'gomoku') {
     // 跳棋、五子棋的棋子本來就是公開的，沒有要揭曉的東西
   } else if (g.settings.mode === 'range') {
     const answer = Number(rec.priv[HOUSE_ID]?.secret);
@@ -840,17 +870,18 @@ export function voteRematch(input: GameRecord, uid: string, now: number, rng: Rn
   const g = rec.pub;
   requirePlayer(g, uid);
   if (g.status !== 'finished') throw new GameError('WRONG_PHASE', '這局還沒結束');
+  // 三重奏、達文西密碼：有人走了，剩下的人還是可以接著玩
+  if (isParty(g.settings)) for (const id of g.playerIds.filter((id) => g.players[id].left)) removeSeat(rec, id);
   const others = othersOf(g, uid);
   if (!others.length || others.some((id) => g.players[id].left)) {
     throw new GameError('OPPONENT_LEFT', others.length > 1 ? '有玩家已經離開房間了' : '對手已經離開房間');
   }
   if (!g.rematch.includes(uid)) g.rematch.push(uid);
   // 電腦一律同意再來一局
-  for (const id of g.playerIds) if (g.players[id].bot && !g.rematch.includes(id)) g.rematch.push(id);
+  for (const id of g.playerIds) if (isBot(g, id) && !g.rematch.includes(id)) g.rematch.push(id);
 
   if (g.playerIds.every((id) => g.rematch.includes(id))) {
     // 開新的一局：保留雙方上一局的擺法當作預設，換另一個人先攻
-    g.status = 'placing';
     g.round += 1;
     g.firstTurn = g.firstTurn ? nextPlayer(g, g.firstTurn) : null;
     g.turn = null;
@@ -875,26 +906,26 @@ export function voteRematch(input: GameRecord, uid: string, now: number, rng: Rn
     g.moves = null;
     g.stones = null;
     g.winLine = null;
-    // 終極密碼：系統重新藏一個數字，直接開始（換另一個人先猜）；跳棋、五子棋：重新擺好直接開始
-    startRange(rec, rng);
-    startCheckers(rec, rng);
-    startGomoku(rec, rng);
+    // 不用準備的玩法會直接重新開始（換另一個人先）
+    startRound(rec, rng);
   }
   touch(rec, now);
   return rec;
 }
 
-export function leaveGame(input: GameRecord, uid: string, now: number): GameRecord {
+export function leaveGame(input: GameRecord, uid: string, now: number, rng: Rng = Math.random): GameRecord {
   const rec = clone(input);
   const g = rec.pub;
   requirePlayer(g, uid);
   g.players[uid].left = true;
-  if (g.settings.mode === 'checkers' && g.playerIds.length > 2) return leaveCrowd(rec, uid, now);
+  if ((isParty(g.settings) && g.playerIds.length > 1) || (g.settings.mode === 'checkers' && g.playerIds.length > 2)) {
+    return leaveCrowd(rec, uid, now, rng);
+  }
   const opp = opponentOf(g, uid);
   if (g.status === 'waiting' && g.settings.mode === 'checkers' && opp) {
     // 跳棋三人房還在等人：走的人讓出位子，房間留給其他人
-    removeWaiting(g, uid);
-    delete rec.priv[uid];
+    removeSeat(rec, uid);
+    if (g.playerIds.every((id) => isBot(g, id))) g.status = 'closed';
   } else if (g.status === 'waiting' || !opp) {
     g.status = 'closed';
   } else if (g.status === 'placing' || g.status === 'playing') {
@@ -907,41 +938,49 @@ export function leaveGame(input: GameRecord, uid: string, now: number): GameReco
   return rec;
 }
 
-/** 等人的時候離開：直接從房間拿掉，位子空出來給別人 */
-function removeWaiting(g: GameDoc, uid: string) {
+/** 把一位玩家從房間拿掉，位子空出來 */
+function removeSeat(rec: GameRecord, uid: string) {
+  const g = rec.pub;
   g.playerIds = g.playerIds.filter((id) => id !== uid);
-  delete g.players[uid];
-  delete g.shots[uid];
-  delete g.found[uid];
-  delete g.sunk[uid];
-  delete g.guesses[uid];
-  if (g.colors) delete g.colors[uid];
-  if (g.hostId === uid) g.hostId = g.playerIds[0];
+  for (const field of [g.players, g.shots, g.found, g.sunk, g.guesses, g.colors ?? {}] as Array<Record<string, unknown>>) delete field[uid];
+  delete rec.priv[uid];
+  g.rematch = g.rematch.filter((id) => id !== uid);
+  if (g.hostId === uid) g.hostId = g.playerIds.find((id) => !isBot(g, id)) ?? g.playerIds[0];
+  // 先攻的人不在了：下一局重新抽
+  if (g.firstTurn === uid) g.firstTurn = null;
 }
 
 /**
- * 三人跳棋有人離開：
+ * 多人房有人離開：
  *   - 還在等人：讓出位子
- *   - 對戰中：他的棋子收走，剩下的人繼續；只剩一個人就算他贏
+ *   - 對戰中：他的棋子收走（三重奏的手牌留著給大家問、達文西密碼的牌全部攤開），剩下的人繼續；只剩一個人就算他贏
  *   - 結束後：大家都走了就關房
  */
-function leaveCrowd(rec: GameRecord, uid: string, now: number): GameRecord {
+function leaveCrowd(rec: GameRecord, uid: string, now: number, rng: Rng): GameRecord {
   const g = rec.pub;
+  const wasTurn = g.turn === uid;
   const stay = g.playerIds.filter((id) => !g.players[id].left);
-  const humans = stay.filter((id) => !g.players[id].bot);
+  const humans = stay.filter((id) => !isBot(g, id));
   if (g.status === 'waiting') {
-    removeWaiting(g, uid);
-    delete rec.priv[uid];
+    removeSeat(rec, uid);
+    if (!humans.length) g.status = 'closed';
   } else if (g.status === 'placing' || g.status === 'playing') {
     if (g.pegs) delete g.pegs[uid];
+    if (g.settings.mode === 'davinci') leaveDavinci(rec, uid, rng);
+    // 達文西密碼：牌全部被猜出來的人雖然還在房間，也算出局了
+    const alive = g.settings.mode === 'davinci' && g.status === 'playing' ? stay.filter((id) => dvAlive(g, id)) : stay;
     if (!humans.length) {
       // 真人都走了：剩下電腦也不用下了
       g.status = 'closed';
-    } else if (stay.length <= 1) {
-      finish(rec, stay[0], 'forfeit');
-    } else if (g.turn === uid) {
+    } else if (alive.length <= 1) {
+      finish(rec, alive[0], 'forfeit');
+    } else if (g.settings.mode === 'davinci') {
+      resumeDavinci(rec, uid, rng);
+    } else if (wasTurn) {
       g.turn = nextPlayer(g, uid);
     }
+    // 走的人剛好翻到一半：翻開的牌先蓋回去
+    if (g.trio && wasTurn) g.trio.open = [];
   } else if (g.status === 'finished') {
     g.rematch = g.rematch.filter((id) => id !== uid);
     if (!humans.length) g.status = 'closed';

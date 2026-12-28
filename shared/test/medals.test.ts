@@ -144,6 +144,7 @@ test('leaderboard: Google players with enough games, best win rate first', () =>
   // 總場數夠了，就算某個玩法只打過 1 場，那個玩法的榜也會列出來
   const mixed = mk('max', true, 2, 3);
   mixed.modes = {
+    ...mixed.modes,
     plane: { games: 1, wins: 1, streak: 1, bestStreak: 1 },
     ship: { games: 1, wins: 0, streak: 0, bestStreak: 0 },
     ab: { games: 1, wins: 1, streak: 1, bestStreak: 1 },

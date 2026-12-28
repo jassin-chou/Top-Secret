@@ -6,7 +6,7 @@
  * 也看不到網址 # 後面的部分，所以邀請連結要指到這個由伺服器產生的頁面：
  * 卡片顯示「誰邀請你玩哪一種」，真人打開後立刻轉到 /#/r/<房號> 進房。
  */
-import { isRoomExpired, maxPlayers, normalizeRoomCode, type GameDoc, type GameMode } from '@planehunt/shared';
+import { isParty, isRoomExpired, maxPlayers, normalizeRoomCode, type GameDoc, type GameMode } from '@planehunt/shared';
 import type { GameStore } from '../store/types.js';
 
 export const MODE_TITLE: Record<GameMode, string> = {
@@ -17,6 +17,8 @@ export const MODE_TITLE: Record<GameMode, string> = {
   color: '珠璣妙算',
   checkers: '跳棋',
   gomoku: '五子棋',
+  trio: '三重奏',
+  davinci: '達文西密碼',
 };
 
 const MODE_PITCH: Record<GameMode, string> = {
@@ -27,6 +29,8 @@ const MODE_PITCH: Record<GameMode, string> = {
   color: '藏一排彩色珠子、輪流猜顏色和位置，先猜中對方的人獲勝',
   checkers: '六角星棋盤，輪流走一步或連跳，先把棋子全部移到對面角落的人獲勝',
   gomoku: '輪流下黑白子，先把五顆棋子連成一直線（橫、直、斜都可以）的人獲勝',
+  trio: '一次翻一張牌，靠記憶湊齊三張一樣的，先收下三組的人獲勝',
+  davinci: '每人一排黑白數字牌，輪流猜別人蓋著的數字，最後還沒被猜光的人獲勝',
 };
 
 const SITE = '絕對機密 Top Secret';
@@ -38,6 +42,8 @@ export function inviteRules(g: GameDoc): string {
     const extra = [s.superJump ? '可以超級跳' : '', s.assist ? '' : '自己找跳法'].filter(Boolean).join('、');
     return `${s.players} 人跳棋，每人 ${s.pieces} 顆棋子${extra ? `（${extra}）` : ''}`;
   }
+  if (s.mode === 'trio') return `2～6 人，${s.rule === 'simple' ? '簡單規則' : '進階規則（要湊兩組有關聯的）'}`;
+  if (s.mode === 'davinci') return `2～4 人${s.joker ? '，有「－」牌' : ''}`;
   if (s.mode === 'gomoku') return `${s.size} 路棋盤，${s.rule === 'exact' ? '標準規則（剛好五顆才算）' : '自由規則（五顆以上都算）'}`;
   if (s.mode === 'range') return `密碼在 1～${s.max} 之間`;
   if (s.mode === 'color') return `${s.pegs} 顆珠子、${s.colors} 種顏色${s.repeat ? '（顏色可以重複）' : ''}`;
@@ -68,7 +74,8 @@ export function inviteCard(game: GameDoc | null, code: string, siteUrl: string, 
   const host = game.players[game.hostId]?.name?.trim() || '朋友';
   const cap = maxPlayers(game.settings);
   const full = game.playerIds.length >= cap;
-  const seatsLeft = cap > 2 && !full ? `還差 ${cap - game.playerIds.length} 位。` : '';
+  const waitingFor = isParty(game.settings) ? `已經有 ${game.playerIds.length} 位，還可以再加 ${cap - game.playerIds.length} 位` : `還差 ${cap - game.playerIds.length} 位`;
+  const seatsLeft = cap > 2 && !full ? `${waitingFor}。` : '';
   return {
     title: `${host} 邀請你玩「${MODE_TITLE[mode]}」｜${SITE}`,
     description: full

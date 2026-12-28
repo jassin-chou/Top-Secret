@@ -1,0 +1,214 @@
+/* 新版：三重奏、達文西密碼、多人等待頁 */
+
+:root[data-ui='fresh'] {
+  .seats .add-bot {
+    border-radius: 20px;
+  }
+
+  .seats-start {
+    bottom: calc(var(--dock-h) + var(--dock-gap) + 12px);
+    box-shadow: var(--lift-high);
+  }
+
+  /* 放在淺色格子裡的按鈕、選項要是白的，才看得出來可以按 */
+  .seats .seat-list li,
+  .seats .add-bot {
+    --soft: #ffffff;
+    --soft-brand: #ffffff;
+  }
+
+  /* ---------- 三重奏 ---------- */
+
+  .tr-top {
+    margin: 0;
+  }
+
+  .tr-card {
+    border: 0;
+    background: #f1f5f7;
+    background: color-mix(in srgb, var(--tc, #93a1b3) 15%, #ffffff);
+    box-shadow: inset 0 calc(var(--cw) * -0.07) 0 color-mix(in srgb, var(--tc, #93a1b3) 26%, #ffffff);
+  }
+
+  .tr-card.is-back {
+    background: var(--brand);
+    box-shadow: inset 0 calc(var(--cw) * -0.07) 0 var(--brand-shade);
+    color: rgba(255, 255, 255, 0.6);
+  }
+
+  /* 可以指定的「最小」「最大」：比桌上的牌深一點，字才清楚 */
+  .tr-end .tr-card.is-back {
+    background: var(--fill);
+    box-shadow: inset 0 calc(var(--cw) * -0.07) 0 var(--ink-deep);
+    color: #ffffff;
+    font-weight: 800;
+  }
+
+  .tr-card.is-lucky {
+    background: #ffdf8a;
+    box-shadow: inset 0 calc(var(--cw) * -0.07) 0 #f0b93c;
+  }
+
+  .tr-card.is-empty,
+  .tr-spot.is-gone {
+    border: 0;
+    background: none;
+    box-shadow: inset 0 0 0 2px var(--grid);
+  }
+
+  .tr-tray .is-empty {
+    box-shadow: inset 0 0 0 2px var(--grid-strong);
+  }
+
+  .tr-won-chip {
+    border-radius: 8px;
+    font-weight: 800;
+  }
+
+  .tr-seat,
+  .tr-table,
+  .tr-mine,
+  .dv-seat,
+  .dv-mine {
+    border: 0;
+    border-radius: 24px;
+    background: #ffffff;
+    box-shadow: var(--lift);
+  }
+
+  .tr-mine {
+    padding: 12px 14px 14px;
+  }
+
+  .tr-seat.is-turn,
+  .dv-seat.is-turn {
+    background: #ffffff;
+    box-shadow:
+      0 0 0 3px var(--brand),
+      var(--lift);
+  }
+
+  .tr-seat-head .avatar,
+  .dv-seat-head .avatar {
+    flex: none;
+    width: 30px;
+    height: 30px;
+  }
+
+  .tr-seat-name,
+  .dv-seat-name,
+  .tr-mine-head,
+  .dv-setup-title {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  @media (max-width: 640px) {
+    /* 回合提示有兩行、比較窄：三張牌放得進同一排 */
+    .tr-top {
+      display: flex;
+    }
+
+    .tr-seat,
+    .tr-table,
+    .tr-mine,
+    .dv-seat,
+    .dv-mine {
+      border-radius: 20px;
+    }
+
+    .tr-seat-head .avatar {
+      width: 22px;
+      height: 22px;
+    }
+
+    .dv-seat .avatar {
+      width: 26px;
+      height: 26px;
+    }
+
+    .tr-mine {
+      padding: 9px 11px 11px;
+    }
+  }
+
+  /* ---------- 達文西密碼 ---------- */
+
+  .dv-tile,
+  .dv-pile-count {
+    border: 0;
+    font-weight: 800;
+  }
+
+  .dv-tile.is-black,
+  .dv-pile-count.is-black {
+    background: #33415a;
+    box-shadow: inset 0 -4px 0 #1f2a3c;
+  }
+
+  .dv-tile.is-white,
+  .dv-pile-count.is-white {
+    background: #f4f7f8;
+    box-shadow:
+      inset 0 0 0 1.5px #cfdadf,
+      inset 0 -4px 0 #cfdadf;
+    color: var(--navy);
+  }
+
+  .dv-mine {
+    bottom: calc(var(--dock-h) + var(--dock-gap) + 14px);
+    --soft: var(--well);
+  }
+
+  .dv-mine.is-turn {
+    box-shadow:
+      0 0 0 3px var(--brand),
+      var(--lift-high);
+  }
+
+  .dv-panel {
+    font-weight: 700;
+  }
+
+  .dv-key {
+    border-radius: 14px;
+    background: var(--tile);
+    box-shadow: inset 0 -3px 0 var(--tile-shade);
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .dv-key.is-on {
+    background: var(--fill);
+    box-shadow: none;
+    color: #ffffff;
+  }
+
+  .dv-key:disabled {
+    background: none;
+    box-shadow: inset 0 0 0 1.5px var(--grid);
+  }
+
+  .dv-slot {
+    border-radius: 12px;
+    background: var(--fill);
+    font-weight: 800;
+  }
+
+  .dv-setup .code-form {
+    justify-items: center;
+  }
+
+  /* ---------- 重播 ---------- */
+
+  .party-replay li {
+    border: 0;
+    border-radius: 20px;
+    background: var(--well);
+  }
+
+  .party-replay li.is-turn {
+    background: var(--ink-tint);
+    box-shadow: inset 0 0 0 2.5px var(--brand);
+  }
+}

@@ -93,6 +93,36 @@ const ART: Record<GameMode, ReactNode> = {
       <path d="M53 39a7 7 0 0 1 4-4" fill="none" stroke="#f6b7b8" strokeWidth="2.6" strokeLinecap="round" />
     </>
   ),
+  trio: (
+    <>
+      <rect x="8" y="17" width="29" height="42" rx="8" transform="rotate(-14 22 38)" fill="#e5575a" />
+      <rect x="35" y="17" width="29" height="42" rx="8" transform="rotate(14 50 38)" fill="#4377d1" />
+      <rect x="20" y="8" width="32" height="46" rx="9" fill="#ffffff" />
+      <rect x="22" y="10" width="28" height="42" rx="7.5" fill="#f6a516" />
+      <text x="36" y="41" fill="#ffffff" fontWeight="800" fontSize="27" textAnchor="middle">
+        7
+      </text>
+    </>
+  ),
+  davinci: (
+    <>
+      <g fontWeight="800" fontSize="19" textAnchor="middle">
+        <rect x="4" y="16" width="20" height="36" rx="6" fill="#33415a" />
+        <text x="14" y="41" fill="#ffffff">
+          3
+        </text>
+        <rect x="26" y="16" width="20" height="36" rx="6" fill="#dfe7ec" />
+        <text x="36" y="41" fill="var(--ink)">
+          ?
+        </text>
+        <rect x="48" y="16" width="20" height="36" rx="6" fill="#33415a" />
+        <text x="58" y="41" fill="#ffffff">
+          8
+        </text>
+      </g>
+      <rect x="2" y="56" width="68" height="6" rx="3" fill="#d9b67c" />
+    </>
+  ),
   gomoku: (
     <>
       <rect x="3" y="3" width="66" height="66" rx="16" fill="#f7dfb4" />

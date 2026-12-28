@@ -46,6 +46,12 @@ export function TurnBanner({ kind, status, detail, event = null, eventKey, actio
   );
 }
 
+/** 放進句子裡的名字：英文、數字結尾的跟中文字隔開（「電腦 A 猜…」） */
+export function inlineName(name: string) {
+  const s = shortName(name);
+  return `${/^[\x21-\x7e]/.test(s) ? ' ' : ''}${s}${/[\x21-\x7e]$/.test(s) ? ' ' : ''}`;
+}
+
 /** 練習模式的電腦叫「電腦（普通）」，色帶上只寫「電腦」比較好塞進一行 */
 export function shortName(name: string) {
   return name.replace(/（[^）]*）$/, '') || name;

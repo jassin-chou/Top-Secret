@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-  BOT_LEVELS,
   checkerColorOf,
-  BOT_LEVEL_NAME,
+  isParty,
   isRoomExpired,
   maxPlayers,
   opponentOf,
-  type BotLevel,
   type GameDoc,
   type GameView,
   type PrivateDoc,
@@ -28,6 +26,11 @@ import { ColorBattle, ColorSetup } from './ColorGame';
 import { RangeBattle } from './RangeGame';
 import { CheckersBattle } from './CheckersGame';
 import { GomokuBattle } from './GomokuGame';
+import { TrioGame, trioGoal } from './TrioGame';
+import { DavinciGame, DavinciSetup } from './DavinciGame';
+import { TrioCard } from '../components/trio/TrioCard';
+import { DvTile } from '../components/davinci/Tile';
+import { SeatList } from '../components/room/SeatList';
 import { GomokuMini } from '../components/ModeArt';
 import { PegRow } from '../components/Pegs';
 import { MODE_NAME } from '../lib/modes';
@@ -270,7 +273,15 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
   return (
     <RoomSlots>
       {reconnecting}
-      {game.settings.mode === 'gomoku' ? (
+      {game.settings.mode === 'trio' ? (
+        <TrioGame game={game} me={me} uid={uid} act={act} botAct={quietAct} onLeave={leave} roomLabel={roomLabel} />
+      ) : game.settings.mode === 'davinci' ? (
+        game.status === 'placing' ? (
+          <DavinciSetup game={game} me={me} uid={uid} act={act} botAct={quietAct} onLeave={leave} roomLabel={roomLabel} />
+        ) : (
+          <DavinciGame game={game} me={me} uid={uid} act={act} botAct={quietAct} onLeave={leave} roomLabel={roomLabel} />
+        )
+      ) : game.settings.mode === 'gomoku' ? (
         // 五子棋沒有準備階段：兩個人到齊就開始
         <GomokuBattle game={game} me={me} uid={uid} act={act} onLeave={leave} roomLabel={roomLabel} />
       ) : game.settings.mode === 'checkers' ? (
@@ -320,10 +331,6 @@ function Waiting({
   const link = inviteLink(game.id);
   const cap = maxPlayers(game.settings);
   const isHost = game.hostId === uid;
-  const [botLevel, setBotLevel] = useState<BotLevel>('normal');
-  const [adding, setAdding] = useState(false);
-  // 三人跳棋已經有兩個真人：可以補一台電腦直接開始
-  const canAddBot = isHost && game.settings.mode === 'checkers' && cap === 3 && game.playerIds.length === 2;
 
   /** 換遊戲：回到選玩法；調整細項：直接到目前玩法的設定頁 */
   const editSettings = (what: 'game' | 'details') => {
@@ -345,35 +352,8 @@ function Waiting({
     const ok = await copyText(text);
     toast(ok ? `已複製${what}，貼給朋友就可以了` : `無法自動複製，請手動選取${what}`, ok ? 'info' : 'error');
   };
-  return (
-    <section className="waiting">
-      <p className="waiting-label">房號</p>
-      <div className="room-code-row">
-        <p className="room-code" aria-label={`房號 ${game.id.split('').join(' ')}`}>
-          {prettyCode(game.id)}
-        </p>
-        <button type="button" className="btn btn--outline btn--small" onClick={() => copy(game.id, '房號')}>
-          複製房號
-        </button>
-      </div>
-      {/* 目前玩的遊戲：開房的人在朋友進來前可以直接換 */}
-      <section className={`room-rules${isHost ? ' is-editable' : ''}`} aria-label="這間房間的玩法">
-        <p className="room-rules-label">這間房間玩的是 {MODE_NAME[game.settings.mode]}</p>
-        <RuleSummary settings={game.settings} />
-        {isHost && (
-          <>
-            <div className="room-rules-actions">
-              <button type="button" className="btn btn--outline" onClick={() => editSettings('game')}>
-                換遊戲
-              </button>
-              <button type="button" className="btn btn--outline" onClick={() => editSettings('details')}>
-                調整細項
-              </button>
-            </div>
-            <p className="hint">朋友進來之前都可以換，房號和邀請連結不變，不用重傳。</p>
-          </>
-        )}
-      </section>
+  const invite = (
+    <>
       <div className="invite">
         <input className="invite-link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="邀請連結" />
         <button type="button" className="btn" onClick={() => copy(link)}>
@@ -393,67 +373,56 @@ function Waiting({
           </div>
         </div>
       )}
+    </>
+  );
+  return (
+    <section className="waiting">
+      <p className="waiting-label">房號</p>
+      <div className="room-code-row">
+        <p className="room-code" aria-label={`房號 ${game.id.split('').join(' ')}`}>
+          {prettyCode(game.id)}
+        </p>
+        <button type="button" className="btn btn--outline btn--small" onClick={() => copy(game.id, '房號')}>
+          複製房號
+        </button>
+      </div>
+      {/* 多人房：邀請連結、誰來了、開始，都放在最上面 */}
+      {cap > 2 && (
+        <>
+          {invite}
+          <SeatList game={game} uid={uid} act={act} />
+        </>
+      )}
+      {/* 目前玩的遊戲：開房的人在朋友進來前可以直接換 */}
+      <section className={`room-rules${isHost ? ' is-editable' : ''}`} aria-label="這間房間的玩法">
+        <p className="room-rules-label">這間房間玩的是 {MODE_NAME[game.settings.mode]}</p>
+        <RuleSummary settings={game.settings} />
+        {isHost && (
+          <>
+            <div className="room-rules-actions">
+              <button type="button" className="btn btn--outline" onClick={() => editSettings('game')}>
+                換遊戲
+              </button>
+              <button type="button" className="btn btn--outline" onClick={() => editSettings('details')}>
+                調整細項
+              </button>
+            </div>
+            <p className="hint">開始之前都可以換，房號和邀請連結不變，不用重傳。</p>
+          </>
+        )}
+      </section>
+      {cap === 2 && invite}
       {/* 用 Google 登入的人：直接邀請好友，不用傳連結 */}
       <InviteFriends gameId={game.id} inRoom={game.playerIds} navigate={navigate} />
-      {cap > 2 && (
-        // 多人房：顯示誰已經進來了、還差幾位
-        <ol className="seat-list" aria-label="玩家">
-          {Array.from({ length: cap }, (_, i) => {
-            const id = game.playerIds[i];
-            return (
-              <li key={i} className={id ? 'is-filled' : ''}>
-                <span className="ck-dot" style={{ background: id ? checkerColorOf(game, id).hex : undefined }} aria-hidden="true" />
-                {id ? (
-                  <>
-                    {game.players[id]?.name}
-                    {id === uid && <span className="lb-you">你</span>}
-                  </>
-                ) : (
-                  <span className="muted">等人加入…</span>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      )}
       {game.settings.mode === 'checkers' && <WaitingPegColor game={game} uid={uid} act={act} />}
-      {canAddBot && (
-        <div className="add-bot">
-          <p>不想等第三位朋友？加一台電腦，2 個真人 + 1 台電腦直接開始。</p>
-          <div className="practice-row">
-            <fieldset className="segmented segmented--small">
-              <legend className="sr-only">電腦難度</legend>
-              {BOT_LEVELS.map((l) => (
-                <label key={l} className={botLevel === l ? 'is-on' : ''}>
-                  <input type="radio" name="room-bot-level" checked={botLevel === l} onChange={() => setBotLevel(l)} />
-                  {BOT_LEVEL_NAME[l]}
-                </label>
-              ))}
-            </fieldset>
-            <button
-              type="button"
-              className="btn"
-              disabled={adding}
-              onClick={async () => {
-                setAdding(true);
-                await act('addBot', { level: botLevel });
-                setAdding(false);
-              }}
-            >
-              加電腦開始
-            </button>
-          </div>
-        </div>
+      {!isParty(game.settings) && (
+        <p className="waiting-status">
+          <span className="pulse" aria-hidden="true" />
+          {cap > 2
+            ? `還差 ${cap - game.playerIds.length} 位。把連結傳給朋友，人到齊就會自動開始。`
+            : '等朋友加入中。對方打開連結、輸入暱稱就會進來，你不用重新整理。'}
+        </p>
       )}
-      {!isHost && game.settings.mode === 'checkers' && cap === 3 && game.playerIds.length === 2 && (
-        <p className="hint">開房的人也可以加一台電腦，三個人（含電腦）直接開始。</p>
-      )}
-      <p className="waiting-status">
-        <span className="pulse" aria-hidden="true" />
-        {cap > 2
-          ? `還差 ${cap - game.playerIds.length} 位。把連結傳給朋友，人到齊就會自動開始。`
-          : '等朋友加入中。對方打開連結、輸入暱稱就會進來，你不用重新整理。'}
-      </p>
       <ConfirmButton
         className="btn btn--danger"
         label={game.hostId === uid && game.playerIds.length === 1 ? '取消房間' : '離開房間'}
@@ -544,6 +513,36 @@ export function RuleSummary({ settings }: { settings: Settings }) {
         <p>
           <span className="rule-line">終極密碼：系統在 1～{settings.max} 藏一個數字</span>
           <span className="rule-line muted">輪流喊數字、範圍越縮越小，喊中密碼的人輸</span>
+        </p>
+      </div>
+    );
+  }
+  if (settings.mode === 'trio') {
+    return (
+      <div className="rule-summary">
+        <span className="mini-cards" aria-hidden="true">
+          {[7, 7, 7].map((v, i) => (
+            <TrioCard key={i} v={v} />
+          ))}
+        </span>
+        <p>
+          <span className="rule-line">三重奏：2～6 人，湊三張一樣的</span>
+          <span className="rule-line muted">{trioGoal(settings.rule)}，就贏了</span>
+        </p>
+      </div>
+    );
+  }
+  if (settings.mode === 'davinci') {
+    return (
+      <div className="rule-summary">
+        <span className="mini-cards" aria-hidden="true">
+          <DvTile c={0} v={3} />
+          <DvTile c={1} v={null} />
+          <DvTile c={0} v={settings.joker ? 12 : 9} />
+        </span>
+        <p>
+          <span className="rule-line">達文西密碼：2～4 人，猜別人蓋著的數字</span>
+          <span className="rule-line muted">{settings.joker ? '有黑白各一張「－」，' : ''}最後還沒被猜光的人贏</span>
         </p>
       </div>
     );

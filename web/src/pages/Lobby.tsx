@@ -163,6 +163,8 @@ const MODE_DESC: Record<GameMode, string> = {
   color: '各自藏一排彩色珠子，輪流猜顏色和位置，用黑白小釘當提示，先猜中的人獲勝。',
   checkers: '六角星棋盤，2 人或 3 人一起玩。輪流走一步或一路連跳，先把棋子全部移到對面角落的人獲勝。',
   gomoku: '兩人輪流在棋盤上下黑白子，先把五顆連成一直線（橫、直、斜都可以）的人獲勝。',
+  trio: '2～6 人。一次翻一張牌，靠記憶湊齊三張一樣的，先收下三組的人獲勝。',
+  davinci: '2～4 人。每人一排黑白數字牌，輪流猜別人蓋著的數字，最後還沒被猜光的人獲勝。',
 };
 
 export function ModeStep({ navigate }: LobbyProps) {
@@ -265,9 +267,9 @@ export function SetupStep({ mode, backend, bootError, navigate }: LobbyProps & {
   };
 
   // 跟電腦練習完全在瀏覽器裡執行，不需要伺服器
-  const practice = async (settings: Settings, level: BotLevel, name: string) => {
+  const practice = async (settings: Settings, level: BotLevel, bots: number, name: string) => {
     try {
-      const v = await practiceBackend().call<GameView>('create', { name, settings, level, color: preferredPegColor() });
+      const v = await practiceBackend().call<GameView>('create', { name, settings, level, bots, color: preferredPegColor() });
       navigate(`/p/${v.game.id}`);
     } catch (e) {
       toast((e as Error).message);
@@ -299,7 +301,7 @@ export function SetupStep({ mode, backend, bootError, navigate }: LobbyProps & {
         busy={busy}
         applyTo={editing}
         onCreate={(settings) => (editing ? void apply(settings) : withName((n) => void create(settings, n))())}
-        onPractice={(settings, level) => withName((n) => void practice(settings, level, n))()}
+        onPractice={(settings, level, bots) => withName((n) => void practice(settings, level, bots, n))()}
       />
       <HowToPlay mode={help} onClose={() => setHelp(null)} />
     </section>

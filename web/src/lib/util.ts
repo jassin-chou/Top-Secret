@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { GameMode } from '@planehunt/shared';
+import { ALL_MODES, type GameMode } from '@planehunt/shared';
 
 /** 網站名稱：要改名只改這裡（index.html 的 <title> 也要跟著改） */
 export const APP_NAME = '絕對機密';
@@ -53,8 +53,8 @@ export type Route =
 export function parseRoute(hash: string): Route {
   const room = /^#\/(r|p)\/([A-Za-z0-9]+)/.exec(hash);
   if (room) return { page: room[1] === 'p' ? 'practice' : 'room', code: room[2].toUpperCase() };
-  const setup = /^#\/new\/(plane|ship|ab|range|color|checkers|gomoku)\b/.exec(hash);
-  if (setup) return { page: 'setup', mode: setup[1] as GameMode };
+  const setup = ALL_MODES.find((m) => new RegExp(`^#/new/${m}\\b`).test(hash));
+  if (setup) return { page: 'setup', mode: setup };
   if (/^#\/new\b/.test(hash)) return { page: 'new' };
   if (/^#\/join\b/.test(hash)) return { page: 'join' };
   const vs = /^#\/history\/vs\/([A-Za-z0-9_-]+)/.exec(hash);

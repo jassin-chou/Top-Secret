@@ -196,7 +196,7 @@ export class FirestoreStore implements GameStore {
     if (!snap.exists) return null;
     const pub = this.fromDoc(snap.data()!);
     const priv: Record<string, PrivateDoc> = {};
-    // 玩家各一份；終極密碼另有一份系統保管的數字（HOUSE_ID）
+    // 玩家各一份；有些玩法另有一份系統保管的（HOUSE_ID：終極密碼的數字、桌上的牌、牌堆）
     const ids = privateIds(pub);
     const refs = ids.map((uid) => this.privRef(ref, uid));
     const snaps = refs.length ? await this.db.getAll(...refs) : [];
