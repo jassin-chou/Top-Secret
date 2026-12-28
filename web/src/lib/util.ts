@@ -33,7 +33,7 @@ export type Route =
   | { page: 'history'; vs?: string }
   | { page: 'friends' }
   | { page: 'record'; id: string }
-  | { page: 'leaderboard' }
+  | { page: 'leaderboard'; games?: boolean }
   | { page: 'medals' };
 
 /**
@@ -45,7 +45,7 @@ export type Route =
  *   #/r/房號      線上房間；#/p/代碼 跟電腦練習
  *   #/history     對戰紀錄與帳號
  *   #/history/編號 一局的詳細紀錄（重播）
- *   #/leaderboard 排行榜（經典版連獎牌也在這頁）
+ *   #/leaderboard 排行榜（經典版連獎牌也在這頁）；#/leaderboard/games 全站熱門遊戲
  *   #/medals      獎牌（新版獨立一頁）
  *   #/friends     好友
  *   #/history/vs/好友uid  跟某位好友的對戰紀錄
@@ -62,7 +62,7 @@ export function parseRoute(hash: string): Route {
   const record = /^#\/history\/([A-Za-z0-9-]+)/.exec(hash);
   if (record) return { page: 'record', id: record[1] };
   if (/^#\/history\b/.test(hash)) return { page: 'history' };
-  if (/^#\/leaderboard\b/.test(hash)) return { page: 'leaderboard' };
+  if (/^#\/leaderboard\b/.test(hash)) return { page: 'leaderboard', games: /^#\/leaderboard\/games\b/.test(hash) };
   if (/^#\/medals\b/.test(hash)) return { page: 'medals' };
   if (/^#\/friends\b/.test(hash)) return { page: 'friends' };
   return { page: 'start' };

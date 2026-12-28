@@ -8,6 +8,7 @@ import {
   nameFromEmail,
   normalizeShowcase,
   normalizeStats,
+  popularGames,
   rankPlayers,
   createGameRecord,
   assertRoomActive,
@@ -46,6 +47,7 @@ import {
   removeFriend,
   requestFriend,
   respondFriend,
+  type GameMode,
   type GameRecord,
   type SocialDoc,
   type SocialView,
@@ -163,6 +165,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
             ),
           ),
         );
+        await countPlays(rec.pub.settings.mode, entries.length);
       } catch (e) {
         // 紀錄寫失敗不影響這一步棋
         console.error('寫入對戰紀錄失敗', e);
@@ -171,9 +174,24 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
     return rec;
   };
 
-  /** 把一局加進某人的戰績（同一局重複送來不會算兩次） */
-  const countGame = (who: string, entry: HistoryEntry, oppUids: string[] = []) =>
-    store.updateStats(who, (s) => applyResult(s, entry, { oppUids, now: now() }).stats);
+  /** 把一局加進某人的戰績（同一局重複送來不會算兩次）；回傳是不是第一次算 */
+  const countGame = async (who: string, entry: HistoryEntry, oppUids: string[] = []): Promise<boolean> => {
+    let first = false;
+    await store.updateStats(who, (s) => {
+      first = !normalizeStats(s).recent.includes(entry.id);
+      return applyResult(s, entry, { oppUids, now: now() }).stats;
+    });
+    return first;
+  };
+
+  /** 熱門遊戲：這一局有幾個真人玩（記不到也不影響遊戲） */
+  const countPlays = async (mode: GameMode, people: number) => {
+    try {
+      await store.addPlays(mode, people, now());
+    } catch (e) {
+      console.error('記錄熱門遊戲失敗', e);
+    }
+  };
 
   /** 用 Google 登入的人：記下排行榜名字（Gmail 的 @ 前面那段） */
   const syncProfile = async (): Promise<PlayerStats> => {
@@ -555,11 +573,16 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
 
     case 'leaderboard': {
       const mine = await syncProfile();
-      const players = (await store.listRankedPlayers()).map((p) => ({ ...p, stats: withExclusive(p.uid, p.stats) }));
+      const [ranked, plays] = await Promise.all([
+        store.listRankedPlayers(),
+        store.getPlays().catch(() => ({})), // 讀不到熱門遊戲，排行榜還是要看得到
+      ]);
+      const players = ranked.map((p) => ({ ...p, stats: withExclusive(p.uid, p.stats) }));
       const boards = Object.fromEntries(
         (['all', ...ALL_MODES] as const).map((scope) => [scope, rankPlayers(players, scope, uid)]),
       );
-      return { boards, me: publicStats(withExclusive(uid, mine)) };
+      const popular = popularGames(plays, ranked.map((p) => p.stats), now());
+      return { boards, me: publicStats(withExclusive(uid, mine)), popular };
     }
 
     case 'showcase': {
@@ -604,7 +627,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
       // 跟電腦練習的紀錄（練習在瀏覽器裡跑，打完才送來保存）
       const entry = normalizePracticeEntry(body.entry, now());
       await store.addHistory(uid, entry);
-      await countGame(uid, entry);
+      if (await countGame(uid, entry)) await countPlays(entry.mode, 1);
       return { ok: true };
     }
   }

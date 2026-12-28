@@ -1,5 +1,6 @@
 /**
  * 排行榜與獎牌：#/leaderboard、#/medals
+ * - 排行榜分成「玩家」和「熱門遊戲」（#/leaderboard/games）兩頁，一次只看一種
  * - 只計算跟真人的對戰；用 Google 登入、打滿 MIN_RANKED_GAMES 場才會上榜
  * - 名字是 Gmail 的 @ 前面那段，後面接著獎牌：
  *   固定最多顯示 4 面：登入的人可以自己挑，沒挑過就自動顯示最稀有的 4 面；
@@ -16,6 +17,7 @@ import {
   tierName,
   type BoardScope,
   type MedalId,
+  type Popular,
 } from '@planehunt/shared';
 import type { Account, Backend } from '../net/backend';
 import { GoogleButton } from '../components/Account';
@@ -23,6 +25,7 @@ import { ListAvatar } from '../components/avatar/Avatar';
 import { Medal } from '../components/medal';
 import { useToast } from '../components/Toasts';
 import { GameFilter } from '../components/GameFilter';
+import { PopularGames } from '../components/popular/PopularGames';
 import type { LeaderRowView, MyStats } from '../lib/api';
 import { ALL_MODES, MODE_NAME } from '../lib/modes';
 import { useTheme } from '../theme/theme';
@@ -30,6 +33,8 @@ import { useTheme } from '../theme/theme';
 interface Props {
   /** 新版把排行榜和獎牌分成兩頁；經典版一頁全部顯示 */
   page: 'leaderboard' | 'medals';
+  /** 看的是「熱門遊戲」那一頁 */
+  games: boolean;
   backend: Backend;
   account: Account | null;
   onSignIn(): Promise<Account | null>;
@@ -38,6 +43,7 @@ interface Props {
 interface Data {
   boards: Record<BoardScope, LeaderRowView[]>;
   me: MyStats;
+  popular: Popular;
 }
 
 const SCOPES: BoardScope[] = ['all', ...ALL_MODES];
@@ -66,10 +72,10 @@ function when(ts: number) {
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
 }
 
-export function LeaderboardPage({ page, backend, account, onSignIn }: Props) {
+export function LeaderboardPage({ page, games, backend, account, onSignIn }: Props) {
   const onePage = useTheme().theme === 'classic';
   const showRank = onePage || page === 'leaderboard';
-  const showMedals = onePage || page === 'medals';
+  const showMedals = page === 'medals' || (onePage && !games);
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [scope, setScope] = useState<BoardScope>('all');
@@ -131,8 +137,23 @@ export function LeaderboardPage({ page, backend, account, onSignIn }: Props) {
         <>
           <header className="history-head">
             <h1 className="room-title">排行榜</h1>
-            <p className="hint lb-intro">只算跟真人的對戰，跟電腦練習不算。用 Google 登入、跟真人打滿 {MIN_RANKED_GAMES} 場（各玩法合計）就會上榜。</p>
           </header>
+          <nav className="lb-tabs" aria-label="排行榜分頁">
+            <a href="#/leaderboard" aria-current={games ? undefined : 'page'}>
+              玩家
+            </a>
+            <a href="#/leaderboard/games" aria-current={games ? 'page' : undefined}>
+              熱門遊戲
+            </a>
+          </nav>
+        </>
+      )}
+
+      {showRank && games && (error ? <Retry error={error} onRetry={load} /> : data ? <PopularGames popular={data.popular} /> : <p className="loading">讀取熱門遊戲中…</p>)}
+
+      {showRank && !games && (
+        <>
+          <p className="hint lb-intro">只算跟真人的對戰，跟電腦練習不算。用 Google 登入、跟真人打滿 {MIN_RANKED_GAMES} 場（各玩法合計）就會上榜。</p>
 
           {guest && (
             <div className="account-card account-card--guest">
@@ -147,12 +168,7 @@ export function LeaderboardPage({ page, backend, account, onSignIn }: Props) {
           <GameFilter value={scope} options={SCOPES} onChange={setScope} />
 
           {error ? (
-            <div className="history-empty">
-              <p>{error}</p>
-              <button type="button" className="btn btn--outline" onClick={load}>
-                再試一次
-              </button>
-            </div>
+            <Retry error={error} onRetry={load} />
           ) : !data ? (
             <p className="loading">讀取排行榜中…</p>
           ) : rows.length === 0 ? (
@@ -263,6 +279,17 @@ export function LeaderboardPage({ page, backend, account, onSignIn }: Props) {
         </section>
       )}
     </section>
+  );
+}
+
+function Retry({ error, onRetry }: { error: string; onRetry(): void }) {
+  return (
+    <div className="history-empty">
+      <p>{error}</p>
+      <button type="button" className="btn btn--outline" onClick={onRetry}>
+        再試一次
+      </button>
+    </div>
   );
 }
 

@@ -100,7 +100,7 @@ export default function App() {
   } else if (!backend || !uid) {
     body = <p className="loading">連線中…</p>;
   } else if (route.page === 'leaderboard' || route.page === 'medals') {
-    body = <LeaderboardPage page={route.page} backend={backend} account={account} onSignIn={signIn} />;
+    body = <LeaderboardPage page={route.page} games={route.page === 'leaderboard' && !!route.games} backend={backend} account={account} onSignIn={signIn} />;
   } else if (route.page === 'record') {
     body = <GameRecordPage key={route.id} backend={backend} id={route.id} navigate={navigate} />;
   } else if (route.page === 'history') {

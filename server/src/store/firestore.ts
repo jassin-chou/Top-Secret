@@ -1,13 +1,17 @@
-import { getFirestore, Timestamp, type DocumentData, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, Timestamp, type DocumentData, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
 import {
   GameError,
   HOUSE_ID,
   normalizeSocial,
   normalizeStats,
+  playDay,
   privateIds,
+  stalePlayDays,
   type GameDoc,
+  type GameMode,
   type GameRecord,
   type HistoryEntry,
+  type PlayLog,
   type PlayerStats,
   type Presence,
   type PrivateDoc,
@@ -28,6 +32,7 @@ const KEEP_MS = 2 * 24 * 60 * 60 * 1000;
  *   avatars/{uid}                    自己上傳的頭貼圖檔（只透過後端讀寫；瀏覽器從 /api/avatar/<代號> 拿圖）
  *   social/{uid}                     好友、好友申請、遊戲邀請（security rules 只允許本人讀取，前端即時監聽）
  *   presence/{uid}                   最後上線時間、頭貼代號（好友清單用，只透過後端讀寫）
+ *   site/plays                       最近每天每種遊戲幾人次（熱門遊戲用，只透過後端讀寫）
  * 所有寫入都由後端以 Admin SDK 進行，前端沒有任何寫入權限。
  */
 export class FirestoreStore implements GameStore {
@@ -123,6 +128,21 @@ export class FirestoreStore implements GameStore {
   async listRankedPlayers(): Promise<Array<{ uid: string; stats: PlayerStats }>> {
     const snap = await this.db.collection('players').where('google', '==', true).limit(2000).get();
     return snap.docs.map((d) => ({ uid: d.id, stats: normalizeStats(d.data() as PlayerStats) }));
+  }
+
+  private playsRef() {
+    return this.db.collection('site').doc('plays');
+  }
+
+  async addPlays(mode: GameMode, people: number, now: number): Promise<void> {
+    // 直接加上去，不用先讀：一局只多一次寫入
+    const old = Object.fromEntries(stalePlayDays(now).map((day) => [day, FieldValue.delete()]));
+    await this.playsRef().set({ days: { ...old, [playDay(now)]: { [mode]: FieldValue.increment(people) } } }, { merge: true });
+  }
+
+  async getPlays(): Promise<PlayLog> {
+    const snap = await this.playsRef().get();
+    return (snap.data()?.days ?? {}) as PlayLog;
   }
 
   async findPlayerByName(name: string): Promise<{ uid: string; name: string } | null> {

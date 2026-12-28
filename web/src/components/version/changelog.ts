@@ -16,6 +16,11 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.7.0',
+    date: '2026-12-28',
+    notes: ['排行榜多了「熱門遊戲」：看全站最多人玩什麼，點一下就能開始'],
+  },
+  {
     version: '2.6.0',
     date: '2026-12-28',
     notes: [

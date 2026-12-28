@@ -737,6 +737,16 @@ try {
   const overflow = await G.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   if (overflow > 0) throw new Error(`手機版排行榜橫向溢出 ${overflow}px`);
 
+  step('熱門遊戲：在排行榜的另一個分頁，幾A幾B 有人玩過就會出現');
+  await G.locator('.lb-tabs').getByText('熱門遊戲').click();
+  await G.locator('.pop', { hasText: '幾A幾B' }).waitFor();
+  if (await G.locator('.lb-row, .medal-card').count()) throw new Error('看熱門遊戲時不要混到玩家排行和獎牌');
+  await shot(G, '24b-popular-mobile');
+  const wide = await G.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  if (wide > 0) throw new Error(`手機版熱門遊戲橫向溢出 ${wide}px`);
+  await G.locator('.lb-tabs').getByText('玩家').click();
+  await G.locator('.lb-row.is-me').waitFor();
+
   // ---------- 終極密碼：線上對戰（桌機 × 手機）----------
   step('選玩法頁有十種玩法；打開「終極密碼怎麼玩」');
   const R1 = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();

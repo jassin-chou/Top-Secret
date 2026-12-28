@@ -1,4 +1,4 @@
-import type { GameRecord, HistoryEntry, PlayerStats, Presence, SocialDoc } from '@planehunt/shared';
+import type { GameMode, GameRecord, HistoryEntry, PlayLog, PlayerStats, Presence, SocialDoc } from '@planehunt/shared';
 
 /** 自己上傳的頭貼（小張的 JPEG） */
 export interface StoredAvatar {
@@ -36,6 +36,10 @@ export interface GameStore {
   setAvatar(uid: string, avatar: StoredAvatar | null): Promise<void>;
   /** 所有用 Google 登入過的玩家（排行榜用） */
   listRankedPlayers(): Promise<Array<{ uid: string; stats: PlayerStats }>>;
+  /** 熱門遊戲：這種遊戲今天多了幾人次 */
+  addPlays(mode: GameMode, people: number, now: number): Promise<void>;
+  /** 最近每天每種遊戲幾人次 */
+  getPlays(): Promise<PlayLog>;
 
   // ---- 好友 ----
   /** 用排行榜名字（Gmail 的 @ 前面那段）找人；找不到回傳 null */
