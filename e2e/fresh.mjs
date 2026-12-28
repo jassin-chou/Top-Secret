@@ -163,7 +163,7 @@ try {
   await B.goto(BASE);
   await B.locator('.player-card').waitFor();
   await shot(B, 'n08-home-mobile');
-  for (const hash of ['#/new', '#/join', '#/friends', '#/history', '#/leaderboard', '#/medals']) {
+  for (const hash of ['#/new', '#/join', '#/friends', '#/history', '#/leaderboard', '#/leaderboard/games', '#/medals']) {
     await B.goto(BASE + hash);
     await B.waitForTimeout(400);
     await fits(B, hash);
@@ -307,6 +307,22 @@ try {
   must((await S.locator('.lb-row').count()) === (await S.locator('.lb-row .avatar').count()), '排行榜每個人都要有頭像');
   await fits(S, '排行榜');
   await shot(S, 'n09e-avatar-leaderboard');
+
+  step('排行榜的「熱門遊戲」：跟玩家排行分開看，點第一名就去開那種遊戲，按上一頁會回來');
+  const tabs = S.locator('.lb-tabs');
+  await tabs.getByText('熱門遊戲').click();
+  await S.locator('.pop-top').waitFor();
+  must((await S.locator('.lb-row, .game-filter, .account-card').count()) === 0, '看熱門遊戲時不要混到玩家排行');
+  const plays = (await S.locator('.pop-plays').allInnerTexts()).map((t) => parseInt(t));
+  must(plays.length <= 5 && plays.every((n, i) => n > 0 && (!i || plays[i - 1] >= n)), `要從多排到少，最多五個：${plays}`);
+  await fits(S, '熱門遊戲');
+  await shot(S, 'n09e-popular-games');
+  await S.locator('.pop-top').click();
+  await S.waitForURL(/#\/new\/[a-z]+$/);
+  await S.goBack();
+  await S.locator('.pop-top').waitFor();
+  await tabs.getByText('玩家').click();
+  await S.locator('.lb-row.is-me').waitFor();
   await S.goto(`${BASE}#/friends`);
   const palRow = S.locator('.friend-row', { hasText: `pal.${tag}` });
   await palRow.locator('.avatar svg').waitFor();

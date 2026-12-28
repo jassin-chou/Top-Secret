@@ -12,6 +12,7 @@ export * from './davinci.js';
 export * from './davinciBot.js';
 export * from './pairs.js';
 export * from './pairsDecks.js';
+export * from './popular.js';
 export * from './pairsBot.js';
 export * from './party.js';
 export * from './lookback.js';

@@ -1,0 +1,206 @@
+/* ==========================================================================
+   排行榜的分頁、全站熱門遊戲（兩種外觀共用；新版的差異在 theme/fresh/popular.css）
+   ========================================================================== */
+
+/* 玩家、熱門遊戲：一次只看一種 */
+.lb-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: min(100%, 360px);
+}
+
+.lb-tabs a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border: 2px solid var(--grid-strong);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.lb-tabs a[aria-current] {
+  border-color: var(--ink);
+  background: var(--hl);
+}
+
+.pop {
+  display: grid;
+  gap: 14px;
+}
+
+.pop a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.pop-top,
+.pop-row {
+  display: grid;
+  align-items: center;
+  border: 1.5px solid var(--grid-strong);
+  border-radius: 20px;
+  background: var(--card);
+}
+
+.pop-top {
+  grid-template-columns: 132px minmax(0, 1fr) auto;
+  gap: 22px;
+  padding: 18px 24px 18px 18px;
+}
+
+.pop-row {
+  grid-template-columns: 36px 60px minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 9px 18px 9px 14px;
+}
+
+.pop-top:hover,
+.pop-row:hover {
+  border-color: var(--ink);
+}
+
+.pop-top:focus-visible,
+.pop-row:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.pop-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 每種遊戲的小圖大小不一：放進固定的框裡，--fit 是縮到剛好放得下的倍率 */
+.pop-art {
+  --fit: 0.8;
+  --zoom: 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 60px;
+  height: 52px;
+}
+
+.pop-art[data-mode='plane'] {
+  --fit: 0.72;
+}
+
+.pop-art[data-mode='ab'] {
+  --fit: 0.42;
+}
+
+.pop-art[data-mode='range'] {
+  --fit: 0.32;
+}
+
+.pop-art[data-mode='color'] {
+  --fit: 0.36;
+}
+
+.pop-art > * {
+  flex: none;
+  zoom: calc(var(--fit) * var(--zoom));
+}
+
+.pop-art > .shape-preview {
+  width: 64px;
+  height: 64px;
+}
+
+.pop-top .pop-art {
+  --zoom: 2;
+  width: 132px;
+  height: 116px;
+  border-radius: 14px;
+  background: var(--ink-tint);
+}
+
+.pop-text {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.pop-badge {
+  margin-bottom: 6px;
+  padding: 1px 12px;
+  border-radius: 99px;
+  background: var(--hl);
+  color: var(--ink);
+  font-size: var(--step--1);
+}
+
+.pop-name {
+  color: var(--ink);
+  font-size: var(--step-0);
+}
+
+.pop-top .pop-name {
+  font-size: var(--step-2);
+}
+
+.pop-goal,
+.pop-plays {
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.pop-plays {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pop-side {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .lb-tabs {
+    width: 100%;
+  }
+
+  .pop-top {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 12px 16px;
+    padding: 14px;
+  }
+
+  .pop-top .pop-art {
+    --zoom: 1.5;
+    width: 96px;
+    height: 96px;
+  }
+
+  .pop-side {
+    grid-column: 1 / -1;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+  }
+
+  .pop-side .pop-go {
+    width: 100%;
+    text-align: center;
+  }
+
+  .pop-row {
+    grid-template-columns: 30px 50px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 8px 14px 8px 10px;
+  }
+
+  .pop-row .pop-art {
+    --zoom: 0.88;
+    width: 50px;
+    height: 46px;
+  }
+}

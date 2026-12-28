@@ -1,0 +1,97 @@
+/* 新版：排行榜的分頁、全站熱門遊戲 */
+
+:root[data-ui='fresh'] {
+  .lb-tabs {
+    gap: 4px;
+    padding: 5px;
+    border-radius: 20px;
+    background: #ffffff;
+    box-shadow: var(--lift);
+  }
+
+  .lb-tabs a {
+    border: 0;
+    border-radius: 16px;
+    background: none;
+    color: var(--navy);
+    font-weight: 700;
+  }
+
+  .lb-tabs a[aria-current] {
+    background: var(--fill);
+    color: #ffffff;
+  }
+
+  .pop {
+    gap: 12px;
+  }
+
+  .pop-top,
+  .pop-row {
+    border: 0;
+    background: #ffffff;
+    box-shadow: var(--lift);
+    transition: box-shadow 0.15s;
+  }
+
+  .pop-top:hover,
+  .pop-row:hover {
+    box-shadow: var(--lift-high);
+  }
+
+  .pop-top {
+    border-radius: 28px;
+  }
+
+  .pop-row {
+    border-radius: 22px;
+  }
+
+  .pop-art > .game-art {
+    width: 48px;
+    height: 48px;
+    zoom: 1;
+  }
+
+  .pop-top .pop-art {
+    border-radius: 22px;
+    background: var(--well);
+  }
+
+  .pop-top .pop-art > .game-art {
+    width: 92px;
+    height: 92px;
+  }
+
+  .pop-badge {
+    background: #ffd25e;
+    color: #5a3b00;
+    font-weight: 800;
+  }
+
+  .pop-name {
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .pop-goal,
+  .pop-plays {
+    font-weight: 700;
+  }
+
+  .pop-row .lb-rank {
+    grid-row: auto;
+  }
+
+  @media (max-width: 640px) {
+    .pop-top .pop-art > .game-art {
+      width: 72px;
+      height: 72px;
+    }
+
+    .pop-row .pop-art > .game-art {
+      width: 44px;
+      height: 44px;
+    }
+  }
+}

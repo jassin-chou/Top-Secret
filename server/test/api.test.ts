@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
-import { AVATAR_MAX_BYTES, AVATAR_SIZE, CLASSIC_SHAPE, emptyStats, HOUSE_ID, planeCells, sortMedals, type GameView, type Plane } from '@planehunt/shared';
+import { AVATAR_MAX_BYTES, AVATAR_SIZE, CLASSIC_SHAPE, emptyStats, HOUSE_ID, planeCells, playDay, sortMedals, type GameView, type Plane } from '@planehunt/shared';
 import { lanAddresses, startServer } from '../src/server.js';
 import { MemoryStore } from '../src/store/memory.js';
 import { LocalAuth } from '../src/auth/index.js';
@@ -414,6 +414,30 @@ test('leaderboard: Google players, games against people only, medals', async () 
   assert.equal((await amy<Show>('showcase', { medals: null })).stats.showcase, null);
   const back = await amy<Board>('leaderboard');
   assert.deepEqual(back.boards.all.find((r) => r.me)!.medals, sortMedals(Object.keys(back.me.medals)).slice(0, 4));
+});
+
+test('popular games: people are counted once per game, computers never, repeats never', async () => {
+  type Pop = { popular: { recent: boolean; games: Array<{ mode: string; plays: number }> } };
+  const ann = client('token-pop-ann-pop-ann');
+  const ben = client('token-pop-ben-pop-ben');
+  // 別的測試也在同一個伺服器上玩：只看這裡多了多少
+  const today = async () => (await store.getPlays())[playDay(Date.now())] ?? {};
+  const before = await today();
+  const more = async (m: 'range' | 'gomoku') => ((await today())[m] ?? 0) - (before[m] ?? 0);
+
+  const { game } = await ann<{ game: { id: string } }>('create', { name: 'Ann', settings: { mode: 'gomoku' } });
+  await ben('join', { gameId: game.id, name: 'Ben' });
+  assert.equal(await more('gomoku'), 0, '還沒分出勝負不算');
+  await ben('leave', { gameId: game.id });
+  assert.equal(await more('gomoku'), 2, '兩個人玩一局是 2 人次');
+
+  const entry = { mode: 'range', result: 'win', myName: 'Ann', oppName: '電腦（簡單）', gameId: 'POP234', round: 1, summary: '1～100', moves: 4, level: 'easy' };
+  await ann('record', { entry });
+  await ann('record', { entry });
+  assert.equal(await more('range'), 1, '同一局練習送兩次只算一次');
+
+  const { popular } = await ann<Pop>('leaderboard');
+  assert.ok(popular.games.every((g, i, all) => g.plays > 0 && (!i || all[i - 1].plays >= g.plays)), '多的在前面');
 });
 
 test('checkers: three players over the API, moves validated by the server', async () => {

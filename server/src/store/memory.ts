@@ -2,8 +2,12 @@ import { EventEmitter } from 'node:events';
 import {
   GameError,
   normalizeSocial,
+  playDay,
+  stalePlayDays,
+  type GameMode,
   type GameRecord,
   type HistoryEntry,
+  type PlayLog,
   type PlayerStats,
   type Presence,
   type SocialDoc,
@@ -18,6 +22,7 @@ export class MemoryStore implements ObservableStore {
   private avatars = new Map<string, StoredAvatar>();
   private social = new Map<string, SocialDoc>();
   private presence = new Map<string, Presence>();
+  private plays: PlayLog = {};
   private emitter = new EventEmitter();
 
   constructor() {
@@ -90,6 +95,16 @@ export class MemoryStore implements ObservableStore {
 
   async listRankedPlayers(): Promise<Array<{ uid: string; stats: PlayerStats }>> {
     return [...this.stats.entries()].filter(([, s]) => s.google).map(([uid, s]) => ({ uid, stats: structuredClone(s) }));
+  }
+
+  async addPlays(mode: GameMode, people: number, now: number): Promise<void> {
+    const today = (this.plays[playDay(now)] ??= {});
+    today[mode] = (today[mode] ?? 0) + people;
+    for (const day of stalePlayDays(now)) delete this.plays[day];
+  }
+
+  async getPlays(): Promise<PlayLog> {
+    return structuredClone(this.plays);
   }
 
   async findPlayerByName(name: string): Promise<{ uid: string; name: string } | null> {
