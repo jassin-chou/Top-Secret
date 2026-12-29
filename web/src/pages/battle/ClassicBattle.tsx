@@ -45,7 +45,6 @@ export function ClassicBattle(props: BattleProps) {
       <RoomHead game={game} ids={[uid, opp]} roomLabel={roomLabel} onLeave={onLeave} />
       <TurnBanner {...b.turn} eventKey={game.last?.n} action={<PokeButton game={game} uid={uid} act={act} inline />} />
       <BattleResult battle={b} {...props} />
-      <HeadHitNote battle={b} />
 
       <div className="battle-grid">
         <div className="enemy">
@@ -68,7 +67,7 @@ export function ClassicBattle(props: BattleProps) {
                 type="button"
                 className={`chip${autoMark ? ' is-on' : ''}`}
                 aria-pressed={autoMark}
-                title="找到機頭後幫你推理：推得出位置的飛機會框起來，周圍一定是空的格子會標上淡淡的點"
+                title="用小點標出飛機周圍一定是空的格子"
                 onClick={() => setAutoMark(!autoMark)}
               >
                 {autoMark ? '標示邊界：開' : '標示邊界'}
@@ -76,6 +75,7 @@ export function ClassicBattle(props: BattleProps) {
             )}
           </div>
           <EnemyBoard battle={b} />
+          <HeadHitNote battle={b} />
           <p className="hint">
             {playing
               ? coarse
@@ -129,15 +129,16 @@ export function ClassicBattle(props: BattleProps) {
 /** 飛機版「標示邊界」的說明：還推不出位置時，告訴玩家為什麼還沒框出來 */
 function AutoMarkStatus({ on, deduced, headsFound }: { on: boolean; deduced: FoundPlane[]; headsFound: number }) {
   if (!headsFound) return null;
-  if (!on) return <p className="hint automark-status">想讓系統幫你推理飛機位置、標出旁邊一定是空的格子，可以按上方的「標示邊界」。</p>;
+  if (!deduced.length || deduced.some((d) => !d.options.length)) return null;
+  const hint = on ? '淡淡的點一定是空的。' : '開「標示邊界」可顯示周圍的空格。';
   const pending = deduced.filter((d) => !d.known && d.options.length > 1);
   if (!pending.length) {
-    return <p className="hint automark-status">找到的飛機位置都推出來了：紅框是飛機，淡淡的點一定是空的。</p>;
+    return <p className="hint automark-status">找到的飛機都已經框出來了。{hint}</p>;
   }
   const list = pending.map((d) => `${coordLabel(d.head.x, d.head.y)} 的飛機還有 ${d.options.length} 種可能的方向`).join('、');
   return (
     <p className="hint automark-status">
-      {list}，多開幾砲排除掉其他方向後就會框出來；淡淡的點是不管朝哪邊都一定空的格子。
+      {list}，方向確定就會框出來。{hint}
     </p>
   );
 }

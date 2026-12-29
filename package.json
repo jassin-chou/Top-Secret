@@ -19,7 +19,7 @@
     "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w web",
     "build": "npm run build -w web",
     "vercel-build": "node scripts/build-vercel.mjs",
-    "e2e": "node e2e/play.mjs && node e2e/fresh.mjs && node e2e/party.mjs && node e2e/phone.mjs"
+    "e2e": "node e2e/play.mjs && node e2e/fresh.mjs && node e2e/party.mjs && node e2e/phone.mjs && node e2e/recovery.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

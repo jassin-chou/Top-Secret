@@ -219,6 +219,8 @@ plane-hunt/
 | `npm run build` | 建置前端（`web/dist`，本機模式） |
 | `npm run vercel-build` | 產生 Vercel 部署檔（`.vercel/output`）；Vercel 部署時會自動執行，需要的環境變數見 DEPLOY.md |
 | `npm run e2e` | 開瀏覽器實際玩過每種遊戲（經典版、新版各跑一次）並截圖到 `e2e/screens/`（要先 `npm run dev`，並安裝 `npm i -D playwright && npx playwright install chromium`） |
+| `node e2e/recovery.mjs` | 單獨測兩種外觀的 A7 機頭、背景斷網、開火逾時重送和漏推。先啟動 `npm run dev` |
+| `node e2e/firebase-recovery.mjs` | 另用 `npm run dev:firebase` 測兩位訪客在 Firestore 失聯時進房、恢復連線後翻牌。這兩支恢復測試都可設定環境變數 `WEBKIT=1` 改用 WebKit（先執行 `npx playwright install webkit`） |
 
 ---
 
@@ -303,7 +305,7 @@ plane-hunt/
 - 圖都是自己畫的（`web/src/components/pairs/decks/`，畫圖的小工具在 `kit.tsx`）：每個圖案只用四個顏色變數，單色就是換成同一色的深淺，不用畫兩份。整包用到時才下載（`useArt.ts`）
 - **要加題目**：在 `pairsDecks.ts` 對應的清單加「題目=答案」就好，題目、答案都不能重複，而且一題只能有一個對得上的答案。**要加圖案**：清單和 `decks/` 裡的順序要一樣，數量不對時開發模式會印錯誤
 - 牌上的字由 `layText.ts` 決定分幾行、多大；太長的字用「|」標可以換行的地方
-- 桌面的欄數和牌的大小由 `useBoardFit` 依畫面算到最大，幾張牌都不用往下滑；下面要留多少高度寫在 CSS 的 `scroll-margin-bottom`
+- `useBoardFit` 在開局時計算欄數，依房間和局數存進分頁的 `sessionStorage`。同一局重整、轉向或高度改變都只調整牌的大小和間距。牌桌下方要留的高度寫在 CSS 的 `scroll-margin-bottom`
 - 電腦差在記性（`pairsBot.ts`）：簡單只記得最近翻過的一部分，普通記得六成，困難九成。模擬對戰：困難對普通約 8 成勝
 
 ### 多人房與電腦
@@ -407,6 +409,9 @@ plane-hunt/
 
 ### 共通規則
 
+- 切回前景或網路恢復時，`useRoomView` 會重新訂閱並向伺服器補抓狀態。走棋遇到連線錯誤可以用原本的 `round` 和 `seq` 重送一次，伺服器會在寫入交易中檢查局數和步數。
+- 分享圖用 `node scripts/make-og-images.mjs` 重新產生。改圖後同步更新 `web/index.html` 和 `server/src/core/invite.ts` 的圖片網址版本號，讓聊天軟體重新抓圖。
+
 - 聊天：雙方都進房後就能聊天（經典版在右下角或底部；新版在下方工具列，電腦的飛機版、海戰棋固定在右邊），可以按快捷句（太慢了！、我會贏喔！、好險！、厲害！、哈哈哈、可惡！）或自己打字（最多 40 字）。對方說話時畫面上方會跳出泡泡；可以勾選「隱藏對方打的字」
 - 「太慢了！」＝戳對方一下：輪到對方、或自己已經擺好／設好密碼在等對方時，色帶旁邊會出現這個按鈕。對方的畫面會晃一下、手機會震動；同一個人 5 秒內只能戳一次，每則訊息至少隔 1 秒
 - 跟電腦練習時，電腦也會回你的話；輪到你超過 30 秒，電腦會戳你（每回合最多一次）
@@ -423,6 +428,7 @@ plane-hunt/
 - 離開：對戰中離開房間算輸
 - 標記：灰色叉叉＝沒打中、綠色圈圈＝打中（機身或船）、紅色「頭」印章＝打中機頭、紅色的整艘船＝擊沉（經典版是紅框）。新版裡，飛機和船畫出來之後都是塗滿的，打中的格子改成黃色圈圈
 - 推理筆記：在對手棋盤按右鍵（手機用「標記模式」）可以點上淡灰色小點，只存在自己的分頁
+- 飛機版打中機頭後，背景執行的 `deduceFoundPlanes` 會檢查每個方向能否放滿整盤飛機並符合所有砲擊。只剩一個方向就顯示整架，「標示邊界」只切換周圍確定是空格的小點。
 
 要調整的話，改這幾個地方：預設飛機形狀在 `shared/src/shapes.ts` 的 `SHAPE_PRESETS`（用 `H` / `#` / `.` 畫），預設艦隊在同一個檔案的 `FLEET_PRESETS`，棋盤與數量範圍在 `shared/src/plane.ts` 的 `MIN_SIZE`、`MAX_SIZE`、`MAX_PLANES`。改完跑 `npm test`，前後端會一起套用。
 

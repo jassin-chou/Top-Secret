@@ -56,7 +56,7 @@ export function PairsGame({ game, uid, act, botAct, onLeave, roomLabel }: Props)
   // 桌上攤開的牌：這次翻的；還沒開始翻就是上一次的
   const fresh = state.open.length > 0;
   const shown: PairsFlip[] = fresh ? state.open : (prev?.open ?? []);
-  const { ref, cols, w } = useBoardFit(state.table.length, finished);
+  const { ref, cols, w, gap } = useBoardFit(state.table.length, `${game.id}.${game.createdAt}.${game.round}`);
 
   const { kind, status, detail, event } = describe(game, uid, nameOf);
   const result = useResultModal(game);
@@ -133,7 +133,7 @@ export function PairsGame({ game, uid, act, botAct, onLeave, roomLabel }: Props)
               );
             })}
           </ul>
-          <div ref={ref} className={`pr-table${canFlip ? ' is-my-turn' : ''}`} style={{ '--cols': cols, '--pw': `${w}px` } as CSSProperties} role="group" aria-label="桌上的牌">
+          <div ref={ref} className={`pr-table${canFlip ? ' is-my-turn' : ''}`} style={{ '--cols': cols, '--pw': `${w}px`, gap } as CSSProperties} role="group" aria-label="桌上的牌">
             {state.table.map(card)}
           </div>
         </>

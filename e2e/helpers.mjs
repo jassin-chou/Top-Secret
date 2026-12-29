@@ -1,9 +1,10 @@
 // 端對端測試共用的工具
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 
 export const BASE = process.env.E2E_BASE ?? 'http://localhost:5173/';
-const OUT = new URL('./screens/', import.meta.url).pathname;
+const OUT = fileURLToPath(new URL('./screens/', import.meta.url));
 
 /** 開瀏覽器。ui：每個分頁一開始用哪種介面風格（不給就是網站的預設） */
 export async function openBrowser(ui) {

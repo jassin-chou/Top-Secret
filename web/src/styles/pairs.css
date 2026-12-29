@@ -208,6 +208,58 @@
   border-color: var(--ink);
 }
 
+/* 手機橫放時欄數仍然固定，把資訊放在牌桌右邊，留足高度給牌。 */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) {
+  :root[data-ui] .pr-battle:has(.pr-table) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44%;
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    gap: 8px 16px;
+  }
+
+  :root[data-ui] .pr-battle .pr-table {
+    grid-area: 1 / 1 / 4 / 2;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    scroll-margin-bottom: 12px;
+  }
+
+  :root[data-ui] .pr-battle .room-head,
+  :root[data-ui] .pr-battle .banner {
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+  }
+
+  .pr-battle .room-sub,
+  .pr-battle .pr-seat small {
+    display: none;
+  }
+
+  .pr-battle .pr-seats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  :root[data-ui='fresh'] .page:has(.pr-table) .dock--room {
+    left: auto;
+    right: var(--gutter);
+    width: 40vw;
+    transform: none;
+  }
+
+  .page:has(.pr-table) .topbar {
+    margin-bottom: 8px;
+  }
+
+  .page:has(.pr-table) .chat-dock {
+    left: auto;
+    width: 44%;
+  }
+}
+
 /* ---------- 每個人幾對 ---------- */
 
 .pr-seats {

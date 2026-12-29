@@ -203,7 +203,7 @@
 
   .banner--mine .banner-dot {
     background: var(--brand-bright);
-    animation: turn-pulse 1.6s ease-out infinite;
+    animation: turn-pulse 1.6s ease-out 2;
   }
 
   .banner--mine .banner-sub {

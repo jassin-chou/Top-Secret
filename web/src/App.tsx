@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { createBackend, type Account, type Backend } from './net/backend';
+import { createBackend, withTimeout, type Account, type Backend } from './net/backend';
 import { useRoute } from './lib/util';
 import { ToastProvider } from './components/Toasts';
 import { InAppNotice } from './components/InAppNotice';
@@ -27,20 +27,29 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    let retry: ReturnType<typeof setTimeout>;
+    let client: Backend | undefined;
+    const boot = async () => {
       try {
-        const b = await createBackend();
-        const id = await b.init();
+        client ??= await createBackend();
+        // StrictMode 會先清理再重跑 effect，避免同時登入兩個匿名帳號。
+        if (cancelled) return;
+        const id = await withTimeout(client.init(), 12000);
         if (!cancelled) {
-          setBackend(b);
+          setBootError(null);
+          setBackend(client);
           setUid(id);
-          setAccount(b.account?.() ?? null);
+          setAccount(client.account?.() ?? null);
         }
       } catch (e) {
-        if (!cancelled) setBootError((e as Error).message);
+        if (cancelled) return;
+        setBootError((e as Error).message);
+        retry = setTimeout(boot, 5000);
       }
-    })();
+    };
+    void boot();
     return () => {
+      clearTimeout(retry);
       cancelled = true;
     };
   }, []);
@@ -91,7 +100,7 @@ export default function App() {
       <section className="notice">
         <h1 className="notice-title">連不上遊戲伺服器</h1>
         <p>{bootError}</p>
-        <p className="muted">本機測試時請確認在專案根目錄執行了 npm run dev，並且 API 有顯示「已啟動」。</p>
+        <p className="muted">網路恢復後會自動重試。</p>
         <button type="button" className="btn" onClick={() => location.reload()}>
           重新連線
         </button>

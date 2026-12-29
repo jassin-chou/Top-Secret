@@ -1,5 +1,6 @@
 // 端對端實測（手機）：版本紀錄、十個遊戲的「怎麼玩」圖解每一步都點得動；現在要按的按鈕不用往下滑；分享連結。兩種外觀都跑一次。
 import { BASE, cellPoint, openBrowser, readLessons, setNick, shot, shotAll, step, watchErrors } from './helpers.mjs';
+import { fileURLToPath } from 'node:url';
 
 const must = (ok, msg) => {
   if (!ok) throw new Error(msg);
@@ -203,7 +204,7 @@ for (const ui of ['fresh', 'classic']) {
         await onScreen(P.locator('.lesson-foot .btn').last(), `${mode} 第 ${n} 步的「下一步」`);
         must(await lesson.locator('svg, .lesson-number, .lesson-split, .lesson-card, .lesson-chip, .dv-tile, .lesson-cell, .pr-card, .pr-mini').count(), `${mode} 第 ${n} 步要有圖`);
         await plays[n - 1]();
-        await P.screenshot({ path: new URL(`./screens/h-${ui}-${mode}-${n}.png`, import.meta.url).pathname });
+        await P.screenshot({ path: fileURLToPath(new URL(`./screens/h-${ui}-${mode}-${n}.png`, import.meta.url)) });
       });
       must(total === plays.length, `${mode} 應該有 ${plays.length} 步，實際 ${total} 步`);
     }

@@ -69,7 +69,7 @@ export function inviteCard(game: GameDoc | null, code: string, siteUrl: string, 
     return {
       title: `${SITE}｜這個邀請已經失效`,
       description: '房間不存在或已經過期了，請朋友再開一間新的房間給你。',
-      image: `${siteUrl}/og/home.png`,
+      image: `${siteUrl}/og/home.png?v=2`,
       target,
     };
   }
@@ -84,7 +84,7 @@ export function inviteCard(game: GameDoc | null, code: string, siteUrl: string, 
     description: full
       ? `房號 ${code}：這間已經滿了（${cap} 位玩家）。${inviteRules(game)}。`
       : `房號 ${code}：${inviteRules(game)}。${seatsLeft}${MODE_PITCH[mode]}。點開就能加入，不用註冊。`,
-    image: `${siteUrl}/og/${mode}.png`,
+    image: `${siteUrl}/og/${mode}.png?v=2`,
     target,
   };
 }
@@ -117,10 +117,10 @@ export function invitePageHtml(card: InviteCard, pageUrl: string): string {
 <meta name="twitter:title" content="${t}">
 <meta name="twitter:description" content="${d}">
 <meta name="twitter:image" content="${img}">
-<meta name="theme-color" content="#223f94">
+<meta name="theme-color" content="#688cdf">
 <meta http-equiv="refresh" content="0; url=${to}">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<style>body{font-family:system-ui,sans-serif;color:#223f94;text-align:center;padding:3rem 1rem}a{color:#cf2338}</style>
+<style>body{font-family:system-ui,sans-serif;background:#e4ebfb;color:#263653;text-align:center;padding:3rem 1rem}a{color:#48629e}</style>
 </head>
 <body>
 <p>正在進入房間…</p>

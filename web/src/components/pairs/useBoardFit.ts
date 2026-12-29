@@ -8,36 +8,56 @@ import { useLayoutEffect, useRef, useState } from 'react';
 export const CARD_RATIO = 1.3;
 const GAP = 6;
 const MAX_WIDTH = 104;
-/** 再小就很難點，寧可往下滑 */
-const MIN_WIDTH = 34;
+
+function cardWidth(n: number, cols: number, width: number, height: number, gap: number) {
+  const rows = Math.ceil(n / cols);
+  const w = Math.min((width - (cols - 1) * gap) / cols, (height - (rows - 1) * gap) / rows / CARD_RATIO, MAX_WIDTH);
+  return Math.max(1, Math.floor(w * 10) / 10);
+}
 
 export function bestGrid(n: number, width: number, height: number): { cols: number; w: number } {
   let best = { cols: 4, w: 0, score: 0 };
   for (let cols = 3; cols <= Math.min(n, 13); cols++) {
-    const rows = Math.ceil(n / cols);
-    const w = Math.min((width - (cols - 1) * GAP) / cols, (height - (rows - 1) * GAP) / rows / CARD_RATIO, MAX_WIDTH);
+    const w = cardWidth(n, cols, width, height, GAP);
     // 最後一排排不滿的話，除非牌明顯比較大，不然不選
     const score = w * (n % cols ? 0.9 : 1);
     if (score > best.score) best = { cols, w, score };
   }
-  const w = Math.max(best.w, Math.min(MIN_WIDTH, (width - (best.cols - 1) * GAP) / best.cols));
-  return { cols: best.cols, w: Math.floor(w * 10) / 10 };
+  return { cols: best.cols, w: best.w };
 }
 
-export function useBoardFit(n: number, key: unknown) {
+// 同一分頁重整、離開再回房都沿用開局時的欄數。瀏覽器禁用儲存時依牌數固定。
+function roundColumns(key: string, n: number, width: number, height: number) {
+  try {
+    const stored = Number(sessionStorage.getItem(key));
+    if (Number.isInteger(stored) && stored >= 3 && stored <= Math.min(n, 13)) return stored;
+    const { cols } = bestGrid(n, width, height);
+    sessionStorage.setItem(key, String(cols));
+    return cols;
+  } catch {
+    return bestGrid(n, 390, 460).cols;
+  }
+}
+
+export function useBoardFit(n: number, round: string) {
   const ref = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState({ cols: 4, w: 60 });
+  const [fit, setFit] = useState({ cols: 4, w: 60, gap: GAP });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    let cols: number | undefined;
     const measure = () => {
       const css = getComputedStyle(el);
       const px = (v: string) => parseFloat(v) || 0;
       const width = el.clientWidth - px(css.paddingLeft) - px(css.paddingRight);
       const top = el.getBoundingClientRect().top + window.scrollY;
-      const height = window.innerHeight - top - px(css.scrollMarginBottom) - px(css.paddingTop) - px(css.paddingBottom);
-      const next = bestGrid(n, width, height);
-      setFit((old) => (old.cols === next.cols && Math.abs(old.w - next.w) < 0.5 ? old : next));
+      const height = window.innerHeight - top - px(css.scrollMarginBottom) - px(css.paddingTop) - px(css.paddingBottom)
+        - px(css.borderTopWidth) - px(css.borderBottomWidth);
+      if (width <= 0 || height <= 0) return;
+      cols ??= roundColumns(`planehunt.pairs.cols.${round}.${n}`, n, width, height);
+      const gap = Math.min(GAP, Math.max(2, Math.floor(Math.min(width / cols, height / Math.ceil(n / cols)) / 8)));
+      const next = { cols, w: cardWidth(n, cols, width, height, gap), gap };
+      setFit((old) => (old.cols === next.cols && old.w === next.w && old.gap === gap ? old : next));
     };
     measure();
     window.addEventListener('resize', measure);
@@ -48,6 +68,6 @@ export function useBoardFit(n: number, key: unknown) {
       window.removeEventListener('resize', measure);
       watch.disconnect();
     };
-  }, [n, key]);
+  }, [n, round]);
   return { ref, ...fit };
 }

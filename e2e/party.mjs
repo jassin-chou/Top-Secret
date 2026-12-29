@@ -249,6 +249,19 @@ try {
   const c = await openRoom('pairs', ['簡單']);
   await A.getByRole('button', { name: '3 個人開始玩' }).click();
   for (const p of [A, B]) await p.locator('.pr-table').waitFor();
+  step('對對碰：轉向、重整、縮短視窗都只改牌的大小');
+  const columns = () => B.locator('.pr-table').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  const initial = await columns();
+  await B.setViewportSize({ width: 800, height: 390 });
+  await B.reload();
+  await B.locator('.pr-table').waitFor();
+  for (const height of [390, 650, 800]) {
+    await B.setViewportSize({ width: height === 390 ? 800 : 390, height });
+    await B.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    must(await columns() === initial, '同一局每排的張數不能變');
+    const table = await B.locator('.pr-table').boundingBox();
+    must(table.y + table.height <= height, `牌桌超出畫面 ${table.y + table.height - height}px`);
+  }
   const hidden = await view(B, c);
   must(hidden.game.pairs.table.length === 12 && !JSON.stringify(hidden).includes('"v"'), '看不到蓋著的牌');
   must(hidden.game.settings.back === 'blue' && hidden.game.settings.face === 'poker', '設定要跟選的一樣');

@@ -92,10 +92,7 @@ export function createLocalBackend(apiBase: string): Backend {
     watch(gameId, { onView, onFatal, onConnection }) {
       const url = `${apiBase}/stream?gameId=${encodeURIComponent(gameId)}&token=${encodeURIComponent(authToken())}`;
       const es = new EventSource(url);
-      let lastEvent = Date.now();
-      let closed = false;
       es.addEventListener('view', (e) => {
-        lastEvent = Date.now();
         onConnection?.('online');
         onView(JSON.parse((e as MessageEvent).data) as GameView);
       });
@@ -108,24 +105,7 @@ export function createLocalBackend(apiBase: string): Backend {
         onConnection?.('reconnecting');
       };
 
-      // 保險：有些雲端開發環境（例如 Codespaces 的轉發網址）可能會延遲即時推播，
-      // 幾秒沒收到推播就主動問一次最新狀態
-      const poll = setInterval(async () => {
-        if (closed || Date.now() - lastEvent < 4000) return;
-        try {
-          const v = await callApi<GameView>(apiBase, authToken(), 'state', { gameId });
-          lastEvent = Date.now();
-          onView(v);
-        } catch (e) {
-          if ((e as { code?: string }).code === 'NOT_FOUND') onFatal((e as Error).message);
-        }
-      }, 2000);
-
-      return () => {
-        closed = true;
-        clearInterval(poll);
-        es.close();
-      };
+      return () => es.close();
     },
   };
 }
