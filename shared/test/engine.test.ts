@@ -616,6 +616,27 @@ test('plane auto-mark: deduce found planes from your own shots', async () => {
   assert.equal(byBody.known?.plane.dir, 'up');
 });
 
+test('plane deduction needs a complete fleet that accounts for every hit', async () => {
+  const { deduceFoundPlanes } = await import('../src/index.js');
+  const board = { ...settings, size: 9, planes: 3 };
+  const shots = [
+    { x: 2, y: 2, r: 'miss' as const },
+    { x: 1, y: 4, r: 'body' as const },
+    { x: 2, y: 6, r: 'body' as const },
+    { x: 0, y: 6, r: 'head' as const },
+  ];
+  assert.deepEqual(deduceFoundPlanes(board, shots)[0].known?.plane, { x: 0, y: 6, dir: 'left' });
+  // C4 本身能放好幾個方向，但只有向下還能擺滿三架。
+  assert.equal(deduceFoundPlanes(board, [{ x: 2, y: 3, r: 'head' }])[0].known?.plane.dir, 'down');
+  // D4 還有兩種擺法。H2 遠離機頭，必須留出另一架飛機來覆蓋它。
+  const head = { x: 3, y: 3, r: 'head' as const };
+  assert.equal(deduceFoundPlanes(board, [head])[0].known, null);
+  assert.equal(deduceFoundPlanes(board, [head, { x: 7, y: 1, r: 'body' }])[0].known?.plane.dir, 'right');
+  const [impossible] = deduceFoundPlanes(board, [...shots, { x: 1, y: 6, r: 'miss' }]);
+  assert.equal(impossible.known, null);
+  assert.deepEqual(impossible.empty, []);
+});
+
 test('mastermind (colors): settings, codes, scoring as black/white pegs', async () => {
   const { checkCode, randomCode, allCodes, codeCombos, abScore, colorNames } = await import('../src/index.js');
   assert.deepEqual(normalizeSettings({ mode: 'color' }), { mode: 'color', pegs: 4, colors: 6, repeat: true });

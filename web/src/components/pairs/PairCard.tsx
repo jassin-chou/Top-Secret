@@ -123,7 +123,7 @@ export function PairCard({ look, v, className = '', disabled, label, onClick }: 
     >
       <span className="pr-turn">
         <span className="pr-back" />
-        <span className={frontClass(face, look)}>{face !== undefined && <PairFace v={face} look={look} />}</span>
+        {face !== undefined && <span className={frontClass(face, look)}><PairFace v={face} look={look} /></span>}
       </span>
     </button>
   );

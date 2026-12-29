@@ -574,7 +574,7 @@ test('invite link preview: /i/<code> shows who invites you to which game (for LI
   const html = await page(`/i/${game.id}?openExternalBrowser=1`);
   assert.equal(meta(html, 'og:title'), '阿明&lt;b&gt; 邀請你玩「海戰棋」｜絕對機密 Top Secret');
   assert.match(meta(html, 'og:description') ?? '', new RegExp(`房號 ${game.id}：10×10 海域，每人 5 艘船`));
-  assert.equal(meta(html, 'og:image'), 'https://top-secret.example/og/ship.png');
+  assert.equal(meta(html, 'og:image'), 'https://top-secret.example/og/ship.png?v=2');
   assert.ok(html.includes(`url=https://top-secret.example/?openExternalBrowser=1#/r/${game.id}`), '要轉進房間');
   assert.ok(!html.includes('<b>'), '暱稱要跳脫，不能變成 HTML');
   // 小寫、帶連字號也認得
@@ -587,7 +587,7 @@ test('invite link preview: /i/<code> shows who invites you to which game (for LI
   // 不存在的房號：通用卡片
   const gone = await page('/i/ZZZZZZ');
   assert.match(meta(gone, 'og:title') ?? '', /邀請已經失效/);
-  assert.equal(meta(gone, 'og:image'), 'https://top-secret.example/og/home.png');
+  assert.equal(meta(gone, 'og:image'), 'https://top-secret.example/og/home.png?v=2');
 });
 
 test('終極密碼 over the API: starts on join, the number stays server-side, hitting it loses', async () => {
@@ -901,6 +901,24 @@ test('trio room over HTTP: host adds computers and starts; hidden cards stay pri
   const { entries } = await b<{ entries: Array<{ id: string; mode: string; vs: string; players: number }> }>('history');
   assert.deepEqual([entries[0].id, entries[0].mode, entries[0].vs, entries[0].players], [`${id}-1`, 'trio', 'friend', 3]);
   await assert.rejects(a('play', { gameId: id, move: { do: 'dance' } }), /沒有這個動作/);
+});
+
+test('simultaneous moves based on the same position only change the game once', async () => {
+  const a = client(TOKEN_A);
+  const b = client(TOKEN_B);
+  const { game: { id: gameId, hostId } } = await a('create', { name: '甲', settings: { mode: 'pairs', cards: 12 } });
+  await b('join', { gameId, name: '乙' });
+  const { game: { turn, round, seq } } = await a('start', { gameId });
+  const player = turn === hostId ? a : b;
+  const flip = (i: number, r = round) => player('play', { gameId, seq, round: r, move: { do: 'pick', i } });
+  await assert.rejects(flip(0, round - 1), { code: 'STALE_MOVE', status: 409 });
+  const results = await Promise.allSettled([flip(0), flip(1)]);
+  assert.equal(results.filter((x) => x.status === 'fulfilled').length, 1);
+  assert.equal(results.find((x) => x.status === 'rejected')?.reason.code, 'STALE_MOVE');
+  await assert.rejects(flip(0), { code: 'STALE_MOVE' });
+  const { game } = await a('state', { gameId });
+  assert.equal(game.seq, seq + 1);
+  assert.equal(game.pairs!.open.length, 1);
 });
 
 test('pairs room over HTTP: the layout stays secret, players take turns, and the result is saved', async () => {

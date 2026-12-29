@@ -16,7 +16,7 @@ import {
 } from 'firebase/auth';
 import { connectFirestoreEmulator, disableNetwork, doc, enableNetwork, getFirestore, onSnapshot } from 'firebase/firestore';
 import type { GameDoc, PrivateDoc } from '@planehunt/shared';
-import { callApi, type Account, type Backend } from './backend';
+import { ApiError, callApi, withTimeout, type Account, type Backend } from './backend';
 
 export function createFirebaseBackend(apiBase: string): Backend {
   const env = import.meta.env;
@@ -39,6 +39,17 @@ export function createFirebaseBackend(apiBase: string): Backend {
   const currentUser = () => {
     if (!auth.currentUser) throw new Error('尚未登入');
     return auth.currentUser;
+  };
+
+  const tokenFor = async (user: User, refresh = false) => {
+    try {
+      return await withTimeout(user.getIdToken(refresh), 6000);
+    } catch (err) {
+      if ((err as { code?: string }).code === 'auth/network-request-failed') {
+        throw new ApiError('NETWORK', '網路連線不穩，請稍後再試', 0);
+      }
+      throw err;
+    }
   };
 
   const toAccount = (u: User): Account => {
@@ -94,11 +105,11 @@ export function createFirebaseBackend(apiBase: string): Backend {
           const cred = GoogleAuthProvider.credentialFromError(e as never);
           if (!cred) throw new Error('登入失敗，請再試一次');
           const guest = auth.currentUser?.isAnonymous ? auth.currentUser : null;
-          const guestToken = guest ? await guest.getIdToken() : null;
+          const guestToken = guest ? await tokenFor(guest) : null;
           await signInWithCredential(auth, cred);
           if (guest && guestToken) {
             try {
-              await callApi(apiBase, await currentUser().getIdToken(), 'merge', { guestToken, gameId: ctx?.gameId });
+              await callApi(apiBase, await tokenFor(currentUser()), 'merge', { guestToken, gameId: ctx?.gameId });
             } catch (err) {
               // 搬不過去（例如這個帳號就是房間裡的對手）：換回原本的訪客身分，這一局不受影響
               await updateCurrentUser(auth, guest);
@@ -114,7 +125,7 @@ export function createFirebaseBackend(apiBase: string): Backend {
       }
       await setPersistence(auth, browserLocalPersistence);
       // 換發 token，讓後端拿到最新的登入資訊
-      await currentUser().getIdToken(true);
+      await tokenFor(currentUser(), true);
       return toAccount(currentUser());
     },
     async signOut() {
@@ -124,14 +135,14 @@ export function createFirebaseBackend(apiBase: string): Backend {
       return toAccount(currentUser());
     },
     async call(action, body) {
-      const token = await currentUser().getIdToken();
+      const token = await tokenFor(currentUser());
       return callApi(apiBase, token, action, body);
     },
     async reconnect() {
       try {
-        await disableNetwork(db);
+        await withTimeout(disableNetwork(db), 2500);
       } finally {
-        await enableNetwork(db);
+        await withTimeout(enableNetwork(db), 2500);
       }
     },
     watchSocial(uid, onChange, onError) {
@@ -145,23 +156,34 @@ export function createFirebaseBackend(apiBase: string): Backend {
     },
     watch(gameId, { onView, onFatal, onConnection }) {
       const uid = currentUser().uid;
+      const retry = () => onConnection?.('reconnecting');
       // includeMetadataChanges：從快取讀到的畫面之後，伺服器確認「資料沒變」也會再通知一次，
       // 不然回到房間時第一筆是快取（fromCache），會一直誤顯示「連線中斷」
       const stopGame = onSnapshot(
         doc(db, 'games', gameId),
         { includeMetadataChanges: true },
         (snap) => {
-          if (!snap.exists()) return onFatal('找不到這個房間，可能已經過期了');
+          if (snap.metadata.fromCache) {
+            retry();
+            if (!snap.exists()) return;
+          } else if (!snap.exists()) {
+            return onFatal('找不到這個房間，可能已經過期了');
+          } else {
+            onConnection?.('online');
+          }
           const { expireAt: _ignored, ...game } = snap.data();
-          onConnection?.(snap.metadata.fromCache ? 'reconnecting' : 'online');
           onView({ game: game as GameDoc });
         },
-        (err) => onFatal(`無法讀取房間：${err.message}`),
+        // 監聽出錯後不會再推播，交給房間重新訂閱並透過 state 確認。
+        retry,
       );
       const stopMe = onSnapshot(
         doc(db, 'games', gameId, 'private', uid),
-        (snap) => onView({ me: snap.exists() ? (snap.data() as PrivateDoc) : { planes: null, secret: null } }),
-        () => onView({ me: null }),
+        { includeMetadataChanges: true },
+        (snap) => {
+          if (!snap.metadata.fromCache) onView({ me: snap.exists() ? (snap.data() as PrivateDoc) : { planes: null, secret: null } });
+        },
+        retry,
       );
       return () => {
         stopGame();

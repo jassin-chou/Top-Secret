@@ -111,18 +111,15 @@ export function BattleResult({ battle: b, game, uid, act, onLeave }: { battle: B
   );
 }
 
-/** 打中機頭後的提醒：這架已經算找到了，但整架飛機不會自動顯示 */
+/** 打中機頭就算找到，方向確定後顯示整架。 */
 export function HeadHitNote({ battle: b }: { battle: BattleState }) {
   if (!b.headHit) return null;
-  const options = b.headInfo ? (b.headInfo.known ? 1 : b.headInfo.options.length) : 0;
-  let more: string;
-  if (!b.autoMark) {
-    more = '機頭只有一格，看不出飛機朝哪邊，所以整架不會自動顯示，機身也不用再打。想讓系統幫你推出位置，可以開「標示邊界」。';
-  } else if (options === 1) {
-    more = '整架的位置推出來了，已經標在棋盤上；旁邊淡淡的點一定是空的。';
-  } else {
-    more = `機頭只有一格，這架飛機還有 ${options} 種可能的方向，所以還沒標出整架。多打幾砲把其他方向排除掉，就會自動標出來。`;
-  }
+  const options = b.headInfo?.options.length ?? 0;
+  const more = options === 1
+    ? '整架的位置推出來了，已經標在棋盤上。'
+    : options > 1
+      ? `還有 ${options} 種可能的方向，確定後會自動畫出整架。`
+      : '方向確定後會自動畫出整架。';
   return (
     <p className="headhit-note" role="status">
       <b>命中 {coordLabel(b.headHit.x, b.headHit.y)} 的機頭，這架算找到了！</b>

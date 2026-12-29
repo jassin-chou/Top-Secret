@@ -391,79 +391,78 @@ export interface FoundPlane {
   empty: Cell[];
 }
 
-/** 機頭在 head、朝 dir 的那架飛機 */
-function planeWithHeadAt(head: Cell, dir: Dir, shape: ShapeDef): Plane {
-  const h = planeCells({ x: 0, y: 0, dir }, shape)[0];
-  return { x: head.x - h.x, y: head.y - h.y, dir };
-}
+
+/** 同一局的每一砲都共用幾何資料。只留最近一種棋盤，避免累積自訂機型。 */
+let geometry: { key: string; candidates: Candidate[] } | undefined;
 
 /**
- * 根據自己打出去的砲推理每架被找到的飛機：
- * - 飛機的格子不會是「沒打中」，也不會是另一個機頭
- * - 飛機之間完全分開，所以任何打中的格子（機頭或機身）都不會貼著別架飛機
- * 只有一種擺法的飛機會再拿來排除其他飛機的擺法，反覆到沒有變化為止。
- * 只有一架飛機時，找到機頭就贏了，不需要推理。
+ * 對每個已知機頭的每個方向，找一盤符合所有砲擊的完整擺法作證。
+ * 先滿足選擇最少的命中格，再補完全沒被打中的飛機。找到一盤就能停止，
+ * 只有窮盡可能性才排除方向（不能把隨機擺放的步數上限當作無解）。
  */
 export function deduceFoundPlanes(settings: PlaneSettings, shots: Array<Pick<Shot, 'x' | 'y' | 'r'>>): FoundPlane[] {
-  if (settings.planes < 2) return [];
-  const { size, shape } = settings;
-  const result = new Map<number, ShotResult>();
-  for (const s of shots) result.set(cellKey(s.x, s.y), s.r);
+  const { size, shape, planes } = settings;
   const heads = shots.filter((s) => s.r === 'head').map(({ x, y }) => ({ x, y }));
-  const known = new Map<number, Placed>(); // 機頭 → 確定的擺法
+  if (planes < 2 || !heads.length) return [];
 
-  const optionsFor = (head: Cell): Placed[] => {
-    const hk = cellKey(head.x, head.y);
-    const others = [...known.entries()].filter(([k]) => k !== hk).map(([, p]) => p);
-    return DIRS.map((dir) => ({ plane: planeWithHeadAt(head, dir, shape), shape })).filter((cand) => {
-      const cells = planeCells(cand.plane, cand.shape);
-      if (!cells.every((c) => inBounds(c, size))) return false;
-      const own = new Set(cells.map((c) => cellKey(c.x, c.y)));
-      for (const c of cells) {
-        const r = result.get(cellKey(c.x, c.y));
-        if (r === 'miss' || (r === 'head' && cellKey(c.x, c.y) !== hk)) return false;
-        for (const [dx, dy] of TOUCH) {
-          const k = cellKey(c.x + dx, c.y + dy);
-          const nr = result.get(k);
-          if (!own.has(k) && (nr === 'head' || nr === 'body')) return false;
-        }
-      }
-      return placementConflict(settings, others, cand) === null;
-    });
-  };
+  const key = size + ':' + shapeKey(shape);
+  if (geometry?.key !== key) geometry = { key, candidates: candidatesFor(shape, size, true, false) };
 
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const h of heads) {
-      const k = cellKey(h.x, h.y);
-      if (known.has(k)) continue;
-      const opts = optionsFor(h);
-      if (opts.length === 1) {
-        known.set(k, opts[0]);
-        changed = true;
+  const index = (c: Cell) => c.y * size + c.x;
+  const result = new Map<number, ShotResult>();
+  const hits = new Map<number, Candidate[]>();
+  for (const s of shots) {
+    result.set(index(s), s.r);
+    if (s.r === 'head' || s.r === 'body') hits.set(index(s), []);
+  }
+
+  const untouched: Candidate[] = [];
+  for (const c of geometry.candidates) {
+    // cells[0] 是機頭。飛機本身和四周的禁放區都不能跟別架的命中格衝突。
+    if (c.cells.some((k, i) => result.has(k) && result.get(k) !== (i ? 'body' : 'head'))) continue;
+    if (c.zone.some((k) => hits.has(k) && !c.cells.includes(k))) continue;
+    let hit = false;
+    for (const k of c.cells) {
+      const choices = hits.get(k);
+      if (choices) {
+        choices.push(c);
+        hit = true;
       }
     }
+    if (!hit) untouched.push(c);
+  }
+
+  const required = [...hits.keys()].sort((a, b) => hits.get(a)!.length - hits.get(b)!.length);
+  const blocked = new Uint8Array(size * size);
+  const tryPlane = (c: Candidate, left: number, start: number): boolean => {
+    for (const k of c.cells) if (blocked[k]) return false;
+    for (const k of c.zone) blocked[k]++;
+    const ok = complete(left - 1, start);
+    for (const k of c.zone) blocked[k]--;
+    return ok;
+  };
+  function complete(left: number, start: number): boolean {
+    // 候選已排除周圍有命中格的情形，所以被擋住的命中格一定在機身或機頭上。
+    for (const k of required) {
+      if (!blocked[k]) return left > 0 && hits.get(k)!.some((c) => tryPlane(c, left, 0));
+    }
+    if (left === 0) return true;
+    // 剩下的飛機可以互換，只搜尋遞增的組合。
+    for (let i = start; i <= untouched.length - left; i++) {
+      if (tryPlane(untouched[i], left, i + 1)) return true;
+    }
+    return false;
   }
 
   return heads.map((head) => {
-    const k = cellKey(head.x, head.y);
-    const fixed = known.get(k);
-    const options = fixed ? [fixed] : optionsFor(head);
-    let empty: Cell[] = [];
-    if (options.length) {
-      const counts = new Map<number, { cell: Cell; n: number }>();
-      for (const o of options) {
-        for (const c of surroundingCells([o], size)) {
-          const ck = cellKey(c.x, c.y);
-          const e = counts.get(ck);
-          if (e) e.n++;
-          else counts.set(ck, { cell: c, n: 1 });
-        }
-      }
-      empty = [...counts.entries()]
-        .filter(([ck, e]) => e.n === options.length && !result.has(ck))
-        .map(([, e]) => e.cell);
-    }
-    return { head, options, known: fixed ?? null, empty };
+    const viable = hits.get(index(head))!.filter((c) => tryPlane(c, planes, 0));
+    const options = viable.map(({ plane }) => ({ plane: { ...plane }, shape }));
+    const empty = viable.length
+      ? surroundingCells([options[0]], size).filter((c) => {
+          const k = index(c);
+          return !result.has(k) && viable.every((v) => v.zone.includes(k) && !v.cells.includes(k));
+        })
+      : [];
+    return { head, options, known: options.length === 1 ? options[0] : null, empty };
   });
 }

@@ -2,7 +2,7 @@
  * 飛機版、海戰棋的對戰邏輯（沒有畫面）：開火、標記、推理筆記、回合提示、勝負說明。
  * 經典版和新版的畫面都從這裡拿資料。
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   cellKey,
   coordLabel,
@@ -14,6 +14,7 @@ import {
   surroundingCells,
   type BoardSettings,
   type Cell,
+  type FoundPlane,
   type GameDoc,
   type PrivateDoc,
   type Shot,
@@ -58,6 +59,42 @@ export function resultText(shot: Pick<Shot, 'r' | 'k'>, settings: BoardSettings,
 /** 找到機頭、擊沉船：要讓人一眼看出來的大事 */
 const isBigHit = (r: Shot['r']) => r === 'head' || r === 'sunk';
 
+function useFoundPlanes(settings: BoardSettings, shots: Shot[], playing: boolean) {
+  const worker = useRef<Worker | null>(null);
+  const [answer, setAnswer] = useState<{ id: string; found: FoundPlane[] }>();
+  // 推播、聊天、補抓狀態會換掉物件，但砲擊沒變就不重算。
+  const id = useMemo(
+    () => playing && settings.mode === 'plane' && settings.planes > 1 && shots.some((s) => s.r === 'head')
+      ? JSON.stringify([settings, shots])
+      : '',
+    [playing, settings, shots],
+  );
+  useEffect(() => () => {
+    worker.current?.terminate();
+    worker.current = null;
+  }, []);
+  useEffect(() => {
+    if (!id || settings.mode !== 'plane') return;
+    // 瀏覽器無法載入 worker 時，仍然使用同一套規則。
+    const fallback = () => {
+      worker.current?.terminate();
+      worker.current = null;
+      setAnswer({ id, found: deduceFoundPlanes(settings, shots) });
+    };
+    try {
+      const w = worker.current ??= new Worker(new URL('./plane.worker.ts', import.meta.url), { type: 'module' });
+      w.onmessage = ({ data }) => {
+        if (data.id === id) setAnswer(data);
+      };
+      w.onerror = fallback;
+      w.postMessage({ id, settings, shots });
+    } catch {
+      fallback();
+    }
+  }, [id]); // id 包含設定與砲擊的完整內容
+  return answer?.id === id ? answer.found : [];
+}
+
 export function useBattle({ game, me, uid, act }: BattleProps) {
   const opp = opponentOf(game, uid)!;
   const oppName = game.players[opp]?.name ?? '對手';
@@ -80,8 +117,7 @@ export function useBattle({ game, me, uid, act }: BattleProps) {
   const [cursor, setCursor] = useState<Cell | null>(null);
   const [firing, setFiring] = useState(false);
   const [markMode, setMarkMode] = useState(false);
-  // 飛機版「標示邊界」：找到機頭後推理那架飛機的位置，框出飛機並標出周圍一定是空的格子。
-  // 預設關閉，按了才開（偏好記在這台裝置上）
+  // 方向確定就畫出整架。「標示邊界」只控制周圍空格的小點。
   const [autoMark, setAutoMark] = useLocalState('planehunt.autoMark', false);
   const canAutoMark = settings.mode === 'plane' && total > 1;
   // 推理筆記只存在自己的瀏覽器分頁，不會傳給伺服器
@@ -167,10 +203,7 @@ export function useBattle({ game, me, uid, act }: BattleProps) {
   const mySunk = isShip ? (game.sunk?.[uid] ?? []) : [];
   const oppSunk = isShip ? (game.sunk?.[opp] ?? []) : [];
   const sunkPlaced = mySunk.map((p) => ({ plane: p, shape: shapes[p.k] }));
-  const deduced = useMemo(
-    () => (canAutoMark && autoMark && settings.mode === 'plane' ? deduceFoundPlanes(settings, myShots) : []),
-    [canAutoMark, autoMark, settings, myShots],
-  );
+  const deduced = useFoundPlanes(settings, myShots, playing);
   const knownPlanes = finished ? [] : deduced.flatMap((d) => (d.known ? [d.known] : []));
   // 對手棋盤上已經畫出飛機或船的格子（擊沉的、推出來的、結束後公開的）
   const drawn = new Set(
@@ -180,14 +213,14 @@ export function useBattle({ game, me, uid, act }: BattleProps) {
   );
   const onEnemyPiece = (c: Cell) => drawn.has(cellKey(c.x, c.y));
 
-  // 剛打中機頭：整架飛機不會自己現形，很容易被當成 BUG，要講清楚
+  // 剛打中機頭時，告訴玩家方向是否已經確定
   const lastMine = myShots.length ? myShots.reduce((a, b) => (b.n > a.n ? b : a)) : null;
   const headHit = playing && canAutoMark && lastMine?.r === 'head' ? lastMine : null;
   const headInfo = headHit ? deduced.find((d) => d.head.x === headHit.x && d.head.y === headHit.y) : undefined;
   const emptyAround =
     isShip && total > 1
       ? surroundingCells(sunkPlaced, size).filter((c) => !shotAt.has(cellKey(c.x, c.y)))
-      : finished
+      : finished || !autoMark
         ? []
         : [...new Map(deduced.flatMap((d) => d.empty).map((c) => [cellKey(c.x, c.y), c])).values()];
 

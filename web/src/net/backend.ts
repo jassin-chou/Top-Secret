@@ -67,28 +67,46 @@ export class ApiError extends Error {
   }
 }
 
-export async function callApi<T>(base: string, token: string, action: string, body: object = {}): Promise<T> {
-  let res: Response;
+/** 即使 SDK 不支援取消，逾時也要讓畫面解除等待。 */
+export async function withTimeout<T>(task: Promise<T>, ms: number, controller?: AbortController): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new ApiError('TIMEOUT', '連線逾時，請確認網路後再試', 0));
+      controller?.abort();
+    }, ms);
+  });
   try {
-    res = await fetch(`${base.replace(/\/$/, '')}/${action}`, {
+    return await Promise.race([task, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function callApi<T>(base: string, token: string, action: string, body: object = {}): Promise<T> {
+  const controller = new AbortController();
+  const request = async () => {
+    const res = await fetch(`${base.replace(/\/$/, '')}/${action}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(body),
+      signal: controller.signal,
     });
-  } catch {
-    throw new ApiError('NETWORK', '連不上伺服器，請確認後端有啟動', 0);
-  }
-  let data: unknown = null;
+    // 收到標頭後，讀取內容也可能卡住或中斷。
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      const err = data?.error;
+      throw new ApiError(err?.code ?? 'HTTP_' + res.status, err?.message ?? `伺服器回應錯誤（${res.status}）`, res.status);
+    }
+    if (data === null) throw new ApiError('NETWORK', '沒有收到完整的回應，請稍後再試', 0);
+    return data as T;
+  };
   try {
-    data = await res.json();
-  } catch {
-    // 非 JSON 回應
+    return await withTimeout(request(), action === 'state' ? 6000 : 10000, controller);
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    throw new ApiError('NETWORK', '連不上伺服器，請確認網路後再試', 0);
   }
-  if (!res.ok) {
-    const err = (data as { error?: { code?: string; message?: string } } | null)?.error;
-    throw new ApiError(err?.code ?? 'HTTP_' + res.status, err?.message ?? `伺服器回應錯誤（${res.status}）`, res.status);
-  }
-  return data as T;
 }
 
 export async function createBackend(): Promise<Backend> {

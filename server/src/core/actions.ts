@@ -147,6 +147,12 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
     const rec = await store.update(id, (r) => {
       // 超過 24 小時沒動靜的房間不能再加入或下棋（離開不受限制）
       if (!opts.allowExpired) assertRoomActive(r.pub, uid, now());
+      // 和寫入放在同一個交易內。舊版沒有帶序號，仍可正常遊玩。
+      if (['fire', 'guess', 'stone', 'move', 'play'].includes(action) &&
+          ((body.seq !== undefined && int(body.seq, 'seq') !== r.pub.seq) ||
+           (body.round !== undefined && int(body.round, 'round') !== r.pub.round))) {
+        throw new GameError('STALE_MOVE', '棋局已更新，這一步沒有重複執行');
+      }
       const next = fn(r);
       ended = r.pub.status !== 'finished' && next.pub.status === 'finished';
       return next;

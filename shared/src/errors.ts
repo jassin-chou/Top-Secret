@@ -9,6 +9,7 @@ export type ErrorCode =
   | 'TOO_FAST'
   | 'NOT_PLAYER'
   | 'WRONG_PHASE'
+  | 'STALE_MOVE'
   | 'NOT_YOUR_TURN'
   | 'ALREADY_SHOT'
   | 'INVALID_PLACEMENT'
@@ -40,6 +41,7 @@ export const HTTP_STATUS: Record<ErrorCode, number> = {
   SAME_ACCOUNT: 409,
   TOO_FAST: 429,
   WRONG_PHASE: 409,
+  STALE_MOVE: 409,
   NOT_YOUR_TURN: 409,
   ALREADY_SHOT: 409,
   OPPONENT_LEFT: 409,

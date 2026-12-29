@@ -21,6 +21,16 @@ select,
 }
 
 @media (max-width: 640px) {
+  /* 經典版的最後一排也要能直接點到，預留頂部資訊和固定聊天列。 */
+  .battle:has(> .battle-grid) > .banner {
+    margin-bottom: 6px;
+  }
+
+  .enemy > .board--main {
+    max-width: max(232px, calc(100dvh - 320px - env(safe-area-inset-bottom, 0px)));
+    justify-self: center;
+  }
+
   /* ---------- 大小 ---------- */
 
   .btn--small,

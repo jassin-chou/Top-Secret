@@ -296,7 +296,11 @@ try {
   /** 用某個帳號打開手機畫面 */
   const openAs = async (who, path) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    await ctx.addInitScript((m) => localStorage.setItem('planehunt.localAccount', JSON.stringify(m)), who);
+    await ctx.addInitScript((m) => {
+      localStorage.setItem('planehunt.localAccount', JSON.stringify(m));
+      // 已經玩過的帳號也要有本機暱稱，從排行榜進設定才不會跳出首次取名視窗。
+      localStorage.setItem('planehunt.name', m.name);
+    }, who);
     const page = await ctx.newPage();
     watchErrors(who.name, page);
     await page.goto(`${BASE}#${path}`);

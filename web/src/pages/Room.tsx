@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   checkerColorOf,
   isParty,
@@ -10,14 +10,14 @@ import {
   pairsSummary,
   type GameDoc,
   type GameView,
-  type PrivateDoc,
   type Settings,
 } from '@planehunt/shared';
 import { ShapePreview } from '../components/ShapePreview';
 import { ChatWidget } from '../components/chat';
 import { RoomSlots } from '../components/room/slots';
 import { FleetPreview } from '../components/Fleet';
-import type { Backend, ConnectionState } from '../net/backend';
+import { ApiError, type Backend } from '../net/backend';
+import { useRoomView } from './useRoomView';
 import { copyText, inviteLink, prettyCode, useCoarsePointer } from '../lib/util';
 import { NicknameChip, useNickname } from '../components/Nickname';
 import { useToast } from '../components/Toasts';
@@ -90,10 +90,7 @@ interface RoomProps {
 
 export function Room({ backend, uid, code, navigate }: RoomProps) {
   const toast = useToast();
-  const [game, setGame] = useState<GameDoc | null>(null);
-  const [me, setMe] = useState<PrivateDoc | null>(null);
-  const [fatal, setFatal] = useState<string | null>(null);
-  const [conn, setConn] = useState<ConnectionState>('online');
+  const { game, me, fatal, conn, apply, recover, current } = useRoomView(backend, code);
   // 斷線超過 2 秒才提示：剛進房間時先顯示快取、馬上又跟伺服器對上，不用嚇人
   const [showOffline, setShowOffline] = useState(false);
   useEffect(() => {
@@ -105,107 +102,37 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
     return () => clearTimeout(t);
   }, [conn]);
 
-  const applyGame = useCallback((next: GameDoc) => {
-    // 動作的回應與即時推播可能先後抵達，只接受較新的狀態
-    setGame((prev) => (prev && prev.updatedAt > next.updatedAt ? prev : next));
-  }, []);
-
-  // 重新訂閱用：數字一變，下面的 watch 就會整個重來
-  const [subKey, setSubKey] = useState(0);
-  // 最後一次收到房間更新的時間（給下面的「太久沒消息」檢查用）
-  const lastUpdate = useRef(Date.now());
-
-  useEffect(() => {
-    lastUpdate.current = Date.now();
-    return backend.watch(code, {
-      onView: (p) => {
-        lastUpdate.current = Date.now();
-        if (p.game) applyGame(p.game);
-        if (p.me !== undefined) setMe(p.me);
-      },
-      onFatal: setFatal,
-      onConnection: setConn,
-    });
-  }, [backend, code, applyGame, subKey]);
-
   // 擺好、開戰、分出勝負時畫面整個換掉：回到最上面，不要停在剛剛捲到的地方
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [game?.status, game?.round]);
 
-  const gameRef = useRef<GameDoc | null>(null);
-  gameRef.current = game;
-
-  /**
-   * 直接跟伺服器要一次最新狀態。
-   * always：一定把即時連線重接（切回前景時）；不然只有發現漏掉更新時才重接。
-   */
-  const resync = useCallback(
-    async (always: boolean) => {
-      lastUpdate.current = Date.now();
-      let missed = always;
-      try {
-        const v = await backend.call<GameView>('state', { gameId: code });
-        const before = gameRef.current?.updatedAt ?? 0;
-        if (v?.game && v.game.updatedAt > before) missed = true;
-        if (v?.game) applyGame(v.game);
-        if (v?.me !== undefined) setMe(v.me);
-      } catch {
-        // 拿不到就算了，重接之後會再推
-      }
-      if (!missed) return;
-      await backend.reconnect?.().catch(() => {});
-      setSubKey((k) => k + 1);
-    },
-    [backend, code, applyGame],
-  );
-
-  // iOS 切回前景、從上一頁回來、網路恢復時：即時連線常常卡住不更新，主動補一次
-  useEffect(() => {
-    let hiddenAt = 0;
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') hiddenAt = Date.now();
-      else if (hiddenAt && Date.now() - hiddenAt > 1500) void resync(true);
-    };
-    const onPageShow = (e: PageTransitionEvent) => {
-      if (e.persisted) void resync(true);
-    };
-    const onOnline = () => void resync(true);
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pageshow', onPageShow);
-    window.addEventListener('online', onOnline);
-    // 保險：畫面開著但太久沒收到任何更新（連線默默卡死），就自己問一次伺服器
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible' && Date.now() - lastUpdate.current > 25_000) void resync(false);
-    }, 5_000);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pageshow', onPageShow);
-      window.removeEventListener('online', onOnline);
-      clearInterval(timer);
-    };
-  }, [resync]);
-
-  // 一直顯示「重新連線中」超過 8 秒：多半是連線卡住了，重接一次
-  useEffect(() => {
-    if (conn !== 'reconnecting') return;
-    const t = setTimeout(() => void resync(true), 8_000);
-    return () => clearTimeout(t);
-  }, [conn, resync]);
-
+  const seq = game?.seq;
+  const round = game?.round;
   const act: Act = useCallback(
     async (action, body = {}) => {
+      const move = ['fire', 'guess', 'stone', 'move', 'play'].includes(action) && seq !== undefined;
+      const payload = { gameId: code, ...body, ...(move ? { seq, round } : {}) };
+      const send = () => backend.call<GameView>(action, payload);
       try {
-        const v = await backend.call<GameView>(action, { gameId: code, ...body });
-        if (v?.game) applyGame(v.game);
-        if (v?.me !== undefined) setMe(v.me);
+        let view: GameView;
+        try {
+          view = await send();
+        } catch (e) {
+          // 只重送有交易序號保護的走棋，沿用原來的局數和步數。建房、聊天等不能重送。
+          if (!move || !(e instanceof ApiError) || e.status !== 0 || !navigator.onLine) throw e;
+          if (current.current?.seq !== seq || current.current?.round !== round) return true;
+          view = await send();
+        }
+        apply(view);
         return true;
       } catch (e) {
+        if (e instanceof ApiError && (e.status === 0 || e.code === 'STALE_MOVE')) recover.current();
         toast((e as Error).message);
         return false;
       }
     },
-    [backend, code, applyGame, toast],
+    [backend, code, seq, round, apply, current, recover, toast],
   );
 
   /** 安靜版的 act：失敗不跳提示（例如另一位玩家已經先提醒電腦走了） */
@@ -213,12 +140,12 @@ export function Room({ backend, uid, code, navigate }: RoomProps) {
     async (action: string, body: object = {}) => {
       try {
         const v = await backend.call<GameView>(action, { gameId: code, ...body });
-        if (v?.game) applyGame(v.game);
+        apply(v);
       } catch {
         // ignore
       }
     },
-    [backend, code, applyGame],
+    [backend, code, apply],
   );
 
   const leave = async () => {

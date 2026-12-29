@@ -104,7 +104,7 @@ try {
   const ogTitle = /property="og:title" content="([^"]*)"/.exec(card)?.[1];
   if (ogTitle !== '阿明 邀請你玩「尋機頭（飛機版）」｜絕對機密 Top Secret') throw new Error(`預覽卡片標題不對：${ogTitle}`);
   if (!/property="og:description" content="房號 [A-Z0-9]+：7×7 空域，每人 2 架「火箭」/.test(card)) throw new Error('預覽卡片說明要有設定');
-  if (!/property="og:image" content="http[^"]+\/og\/plane\.png"/.test(card)) throw new Error('預覽卡片要有飛機版的圖');
+  if (!/property="og:image" content="http[^"]+\/og\/plane\.png\?v=2"/.test(card)) throw new Error('預覽卡片要有飛機版的圖');
   if ((await fetch(/property="og:image" content="([^"]+)"/.exec(card)[1])).status !== 200) throw new Error('預覽圖要抓得到');
 
   step('從 LINE 內建瀏覽器打開：上方有提醒，按 Google 登入不會開彈窗、改成提示');
@@ -268,12 +268,13 @@ try {
       await clickCell(A, 0, m.x, m.y);
       await A.waitForFunction((n) => document.querySelectorAll('.enemy .shot').length > n, before);
       if (aMoves.length === 1) {
-        // 剛打中第一個機頭：「標示邊界」預設關著，按了才幫忙推理、標出一定空的格子（偏好記在這台裝置）
-        const hints = () => A.locator('.enemy .empty-hint, .enemy .plane--sunk').count();
+        // 「標示邊界」只控制小點。自訂火箭在這組隨機擺法下可能還有數種方向。
+        const hints = () => A.locator('.enemy .empty-hint').count();
+        const planes = () => A.locator('.enemy .plane--sunk').count();
         await A.getByRole('button', { name: '標示邊界', exact: true }).waitFor();
-        if ((await hints()) !== 0) throw new Error('預設不該自動標記');
-        // 打中機頭時整架不會現形：要有醒目的提醒，不然玩家會以為是 BUG
-        await A.locator('.headhit-note', { hasText: /這架算找到了.*可以開「標示邊界」/ }).waitFor();
+        await A.locator('.headhit-note', { hasText: /種可能的方向|位置推出來了/ }).waitFor();
+        const known = (await A.locator('.headhit-note').innerText()).includes('位置推出來了');
+        if (await hints() || await planes() !== Number(known)) throw new Error('預設只顯示確定的飛機');
         await shot(A, '07a-head-hit-note');
         await A.getByRole('button', { name: '標示邊界', exact: true }).click();
         await A.getByRole('button', { name: '標示邊界：開' }).waitFor();
@@ -283,7 +284,7 @@ try {
         if (!(await A.evaluate(() => localStorage.getItem('planehunt.autoMark')))) throw new Error('偏好要記在這台裝置');
         await A.getByRole('button', { name: '標示邊界：開' }).click();
         await A.getByRole('button', { name: '標示邊界', exact: true }).waitFor();
-        if ((await hints()) !== 0) throw new Error('關掉後不該有自動的點');
+        if (await hints() || await planes() !== Number(known)) throw new Error('關掉邊界只移除小點');
         step(`標示邊界：預設關，打開後標出 ${on} 個提示，可以再關掉`);
       }
       if (!tookA && turns >= 3) {

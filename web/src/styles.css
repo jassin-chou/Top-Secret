@@ -1614,7 +1614,7 @@ input {
 
 .banner--mine .banner-dot {
   background: var(--hl);
-  animation: dot-pulse 1.6s ease-out infinite;
+  animation: dot-pulse 1.6s ease-out 2;
 }
 
 .banner--mine .banner-sub {
@@ -3351,8 +3351,7 @@ html.is-poked .content {
     gap: 10px;
     padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--grid);
-    background: rgba(255, 255, 255, 0.96);
-    backdrop-filter: blur(6px);
+    background: #fff;
   }
 
   .chat-dock-open {
@@ -5908,8 +5907,7 @@ button.medal-card:focus-visible {
     margin: 0 calc(-1 * var(--gutter)) -64px;
     padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--grid);
-    background: rgba(255, 255, 255, 0.96);
-    backdrop-filter: blur(6px);
+    background: #fff;
   }
 
   .create-actions > .btn {
