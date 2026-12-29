@@ -35,6 +35,13 @@ export async function setNick(page, name) {
   await dlg.waitFor({ state: 'hidden' });
 }
 
+export async function setAccountNick(page, name) {
+  const dialog = page.locator('dialog[open]:has(#account-nickname)');
+  await dialog.locator('#account-nickname').fill(name);
+  await dialog.getByRole('button', { name: '儲存暱稱' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+}
+
 /** 「怎麼玩」：一路按下一步看完，最後一步按「知道了」。回傳總共幾步 */
 export async function readLessons(page, eachStep = async () => {}) {
   const dlg = page.locator('.modal--lessons');

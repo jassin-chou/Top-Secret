@@ -41,7 +41,7 @@ export function createLocalBackend(apiBase: string): Backend {
   let token = mock?.token ?? guestToken();
   let uid = '';
 
-  /** 送給後端的 token：模擬的 Google 帳號會在後面接「|Email」，後端才知道排行榜名字 */
+  /** 送給後端的 token：模擬的 Google 帳號會在後面接「|Email」，模擬 Google 登入狀態 */
   const authToken = () => (mock ? `${token}|${mock.email}` : token);
 
   const account = (): Account => ({
@@ -67,7 +67,7 @@ export function createLocalBackend(apiBase: string): Backend {
     account,
     async signInWithGoogle() {
       // 本機沒有真的 Google：沿用目前訪客的 token 當成「帳號」，就像 Firebase 把訪客升級成 Google 帳號一樣
-      // 每個模擬帳號一個不同的 Email，排行榜上才分得出來
+      // 每個模擬帳號使用不同的測試信箱
       const tag = Array.from(crypto.getRandomValues(new Uint8Array(2)), (b) => b.toString(16).padStart(2, '0')).join('');
       mock = { token, name: '測試帳號', email: `tester${tag}@example.com` };
       localStorage.setItem(ACCOUNT_KEY, JSON.stringify(mock));

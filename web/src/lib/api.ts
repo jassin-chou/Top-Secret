@@ -13,7 +13,7 @@ export function useMainBackend() {
 }
 
 /** 後端回傳的自己戰績（對手只給人數） */
-export type MyStats = Omit<PlayerStats, 'opponents' | 'medals'> & {
+export type MyStats = Omit<PlayerStats, 'opponents' | 'medals' | 'friendCode'> & {
   opponentCount: number;
   medals: Partial<Record<MedalId, { at: number; game: string }>>;
 };

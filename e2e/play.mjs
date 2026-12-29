@@ -1,7 +1,7 @@
 // 端對端實測（經典版介面）：開兩個獨立瀏覽器身分，從開房間一路打到分出勝負，並截圖。
 // 用法：先 npm run dev，再另開終端機執行 npm run e2e
 // 需要 Playwright：npm i -D playwright && npx playwright install chromium
-import { BASE, cellPoint, clickCell, myPlanes, openBrowser, readLessons, setNick, shot, shotAll, step, tapCell, watchErrors } from './helpers.mjs';
+import { BASE, setAccountNick, cellPoint, clickCell, myPlanes, openBrowser, readLessons, setNick, shot, shotAll, step, tapCell, watchErrors } from './helpers.mjs';
 
 const browser = await openBrowser('classic');
 const ctxA = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -558,6 +558,7 @@ try {
 
   step('用（模擬的）Google 登入：身分不變，紀錄還在');
   await Q.getByRole('button', { name: '用 Google 登入' }).click();
+  await setAccountNick(Q, '特務小Q');
   await Q.getByText(/tester[0-9a-f]*@example\.com/).waitFor();
   await Q.getByRole('link', { name: '我的帳號' }).waitFor();
   await Q.locator('.history-item').first().waitFor();
@@ -643,11 +644,12 @@ try {
   await A.locator('.medal-card.is-earned', { hasText: '初登場勝利' }).waitFor();
   await A.getByText(/已獲得 \d+ \/ 45/).waitFor();
 
-  step('排行榜：幾位（模擬的）Google 玩家互相打幾A幾B，名字用 Gmail 前綴');
+  step('排行榜：幾位（模擬的）Google 玩家互相打幾A幾B，顯示帳號暱稱');
   const G = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   G.on('pageerror', (e) => console.error('[G pageerror]', e.message));
   await G.goto(`${BASE}#/history`);
   await G.getByRole('button', { name: '用 Google 登入' }).click();
+  await setAccountNick(G, '星空特務');
   await G.getByRole('link', { name: '我的帳號' }).waitFor();
   const gToken = await G.evaluate(() => {
     const acct = JSON.parse(localStorage.getItem('planehunt.localAccount'));
@@ -666,6 +668,7 @@ try {
   const rnd = () => Math.random().toString(16).slice(2, 10);
   const me = api(gToken.token);
   const rivals = ['captain.lee', 'meimei0912', 'xiaoming.chen'].map((n) => ({ n, call: api(`e2e-${n.replace(/\./g, "_")}-${rnd()}${rnd()}|${n}@gmail.com`) }));
+  await rivals[0].call('setNickname', { name: '李隊長' });
   /** 一局幾A幾B：贏的人直接猜中對方的密碼 */
   const abGame = async (host, guest, hostWins) => {
     const { game } = await host('create', { name: '主', settings: { mode: 'ab', digits: 3 } });
@@ -683,8 +686,8 @@ try {
   await abGame(rivals[1].call, rivals[2].call, false);
 
   await G.getByRole('link', { name: '排行榜' }).click();
-  await G.locator('.lb-row.is-me', { hasText: gToken.prefix }).waitFor();
-  await G.locator('.lb-row', { hasText: 'captain.lee' }).first().waitFor();
+  await G.locator('.lb-row.is-me', { hasText: '星空特務' }).waitFor();
+  await G.locator('.lb-row', { hasText: '李隊長' }).first().waitFor();
   await G.locator('.lb-row.is-me .lb-rate', { hasText: '83' }).waitFor();
   await G.locator('.lb-row.is-me').getByRole('button', { name: /密碼破譯大師/ }).waitFor();
   if ((await G.locator('.lb-row.is-me .medal-btn').count()) !== 4) throw new Error('名字後面最多顯示 4 面獎牌');
@@ -692,7 +695,7 @@ try {
   if (!(await G.locator('.lb-row.is-me .medal-btn').first().locator('.medal--t4').count())) throw new Error(`最稀有的獎牌要排第一（${firstMedal}）`);
   await G.locator('.lb-row.is-me').getByRole('button', { name: /密碼破譯大師/ }).click();
   await G.locator('.toast', { hasText: '幾A幾B 跟真人連贏 5 場' }).waitFor();
-  if (await G.locator('.lb-row', { hasText: '測試' }).count()) throw new Error('不該出現暱稱，要用 Gmail 前綴');
+  if (await G.locator('.lb-row', { hasText: gToken.prefix }).count()) throw new Error('排行榜不該顯示信箱前綴');
   await G.locator('.medal-card.is-earned', { hasText: '好人緣' }).count();
   await shot(G, '23-leaderboard');
 
@@ -1166,14 +1169,16 @@ try {
     await pg.goto(`${BASE}#/friends`);
     await pg.getByRole('heading', { name: '登入 Google 才能加好友' }).waitFor();
     await pg.getByRole('button', { name: '用 Google 登入' }).first().click();
+    await setAccountNick(pg, nick + '特務');
     await pg.locator('.my-id-value').waitFor();
     return pg;
   };
   const F1 = await signedIn(false, 'F1', '阿一');
   const F2 = await signedIn(true, 'F2', '阿二');
-  const id1 = (await F1.locator('.my-id-value').innerText()).trim();
-  const id2 = (await F2.locator('.my-id-value').innerText()).trim();
-  await F2.getByLabel('加好友').fill(id1.toUpperCase()); // 大小寫不分
+  const id1 = '阿一特務';
+  const id2 = '阿二特務';
+  const friendCode = (await F1.locator('.my-id-value').innerText()).trim();
+  await F2.getByLabel('加好友').fill(friendCode.toLowerCase());
   await F2.getByRole('button', { name: '送出申請' }).click();
   await F2.locator('.toast', { hasText: '已送出好友申請' }).waitFor();
   await F2.locator('.friend-row', { hasText: id1 }).getByRole('button', { name: '取消申請' }).waitFor();

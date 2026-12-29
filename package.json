@@ -16,10 +16,11 @@
     "dev": "concurrently -k -n api,web -c blue,magenta \"npm run dev -w server\" \"npm run dev -w web\"",
     "dev:firebase": "concurrently -k -n emu,api,web -c yellow,blue,magenta \"npx --yes firebase-tools@15 emulators:start --project demo-planehunt\" \"npm run dev:firebase -w server\" \"npm run dev:firebase -w web\"",
     "test": "npm run test -w shared && npm run test -w server",
+    "migrate:profiles": "tsx server/src/migrate-profiles.ts",
     "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w web",
     "build": "npm run build -w web",
     "vercel-build": "node scripts/build-vercel.mjs",
-    "e2e": "node e2e/play.mjs && node e2e/fresh.mjs && node e2e/party.mjs && node e2e/phone.mjs && node e2e/recovery.mjs"
+    "e2e": "node e2e/profile.mjs && node e2e/play.mjs && node e2e/fresh.mjs && node e2e/party.mjs && node e2e/phone.mjs && node e2e/recovery.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

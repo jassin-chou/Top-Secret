@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import {
   GameError,
   normalizeSocial,
+  normalizeStats,
   playDay,
   stalePlayDays,
   type GameMode,
@@ -19,6 +20,7 @@ export class MemoryStore implements ObservableStore {
   private games = new Map<string, GameRecord>();
   private history = new Map<string, Map<string, HistoryEntry>>();
   private stats = new Map<string, PlayerStats>();
+  private codes = new Map<string, string>();
   private avatars = new Map<string, StoredAvatar>();
   private social = new Map<string, SocialDoc>();
   private presence = new Map<string, Presence>();
@@ -79,7 +81,11 @@ export class MemoryStore implements ObservableStore {
   }
 
   async updateStats(uid: string, fn: (s: PlayerStats | null) => PlayerStats): Promise<PlayerStats> {
-    const next = fn(await this.getStats(uid));
+    const current = this.stats.get(uid);
+    const next = fn(current ? structuredClone(current) : null);
+    if (next.hasNickname && next.name && (!current?.hasNickname || next.name !== current.name)) {
+      this.presence.set(uid, { ...this.presence.get(uid), nickname: next.name });
+    }
     this.stats.set(uid, structuredClone(next));
     return structuredClone(next);
   }
@@ -107,9 +113,18 @@ export class MemoryStore implements ObservableStore {
     return structuredClone(this.plays);
   }
 
-  async findPlayerByName(name: string): Promise<{ uid: string; name: string } | null> {
-    for (const [uid, s] of this.stats) if (s.google && s.name === name) return { uid, name };
-    return null;
+  async claimProfile(uid: string, code: string, fallback: string) {
+    const current = normalizeStats(this.stats.get(uid));
+    if (current.friendCode) return structuredClone(current);
+    if (this.codes.has(code)) return null;
+    const next = { ...current, google: true, name: fallback, friendCode: code, hasNickname: false };
+    this.codes.set(code, uid);
+    this.stats.set(uid, structuredClone(next));
+    return next;
+  }
+
+  async findPlayerByCode(code: string) {
+    return this.codes.get(code) ?? null;
   }
 
   async getSocial(uid: string): Promise<SocialDoc> {

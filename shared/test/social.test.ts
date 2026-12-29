@@ -31,13 +31,13 @@ test('friend requests: send, mutual request becomes friends, decline, remove cle
   assert.equal(r2.result, 'accepted');
   b = r2.mine;
   a = r2.theirs;
-  assert.equal(a.friends[B.uid].name, 'bob');
-  assert.equal(b.friends[A.uid].name, 'ann');
+  assert.deepEqual(a.friends[B.uid], { at: 2 });
+  assert.deepEqual(b.friends[A.uid], { at: 2 });
   assert.deepEqual([a.outgoing, a.incoming, b.outgoing, b.incoming], [{}, {}, {}, {}]);
   assert.equal(requestFriend(a, b, A, B, 3).result, 'already');
 
   // 邀請：只能邀請好友；同一間房間只留一則；會過期
-  const inv = { id: 'i1', from: A.uid, fromName: 'ann', gameId: 'ROOM11', game: '跳棋', detail: '2 人', at: 10 };
+  const inv = { id: 'i1', from: A.uid, gameId: 'ROOM11', game: '跳棋', detail: '2 人', at: 10 };
   b = addInvite(b, inv, 10);
   b = addInvite(b, { ...inv, id: 'i2', at: 20 }, 20);
   assert.deepEqual(b.invites.map((i) => i.id), ['i2']);

@@ -8,10 +8,12 @@
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { HEARTBEAT_MS, type FriendView, type SocialView } from '@planehunt/shared';
+import { AccountNicknameDialog } from '../components/AccountNicknameDialog';
 import type { Account, Backend } from '../net/backend';
 
 interface SocialCtx {
   view: SocialView | null;
+  editNickname(): void;
   refresh(): Promise<void>;
   /** 換成 API 回來的最新資料（加好友、回覆申請之後） */
   apply(v: SocialView): void;
@@ -21,6 +23,7 @@ interface SocialCtx {
 
 const Ctx = createContext<SocialCtx>({
   view: null,
+  editNickname: () => {},
   refresh: async () => {},
   apply: () => {},
   wantLive: () => () => {},
@@ -55,18 +58,31 @@ export function SocialProvider({
   const signedIn = !!backend && !!account && !account.guest && backend.mode !== 'practice';
   const uid = account?.uid;
 
+  const [editing, setEditing] = useState(false);
+  const [skipped, setSkipped] = useState(false);
+  const generation = useRef(0);
+  const apply = useCallback((next: SocialView) => {
+    generation.current++;
+    setView(next);
+  }, []);
+
   const refresh = useCallback(async () => {
     if (!signedIn || !backend) return;
     try {
-      setView(await backend.call<SocialView>('social'));
+      const version = generation.current;
+      const next = await backend.call<SocialView>('social');
+      if (version === generation.current && next.me?.uid === uid) setView(next);
     } catch {
       // 暫時讀不到就維持原本的畫面
     }
-  }, [signedIn, backend]);
+  }, [signedIn, backend, uid]);
 
   // 登入、換帳號：重新讀；訪客清空
   useEffect(() => {
+    generation.current++;
     setView(null);
+    setSkipped(false);
+    setEditing(false);
     if (signedIn) void refresh();
   }, [signedIn, uid, refresh]);
 
@@ -121,14 +137,36 @@ export function SocialProvider({
     return () => setLiveCount((n) => n - 1);
   }, []);
 
-  return <Ctx.Provider value={{ view, refresh, apply: setView, wantLive }}>{children}</Ctx.Provider>;
+  const current = signedIn && view?.me?.uid === uid ? view : null;
+  const close = () => {
+    setEditing(false);
+    setSkipped(true);
+  };
+  return (
+    <Ctx.Provider value={{ view: current, refresh, apply, wantLive, editNickname: () => setEditing(true) }}>
+      {children}
+      {backend && current?.me && (editing || (!current.me.hasNickname && !skipped)) && (
+        <AccountNicknameDialog
+          key={current.me.uid}
+          me={current.me}
+          backend={backend}
+          onClose={close}
+          onSave={(me) => {
+            generation.current++;
+            setView((prev) => prev?.me?.uid === me.uid ? { ...prev, me } : prev);
+            close();
+          }}
+        />
+      )}
+    </Ctx.Provider>
+  );
 }
 
 // ---------------------------------------------------------------------------
 // 「挑戰好友」：從好友頁選好玩法開房，開好就自動邀請他
 // ---------------------------------------------------------------------------
 
-const CHALLENGE_KEY = 'ph-challenge';
+const CHALLENGE_KEY = 'ph-challenge-v2';
 
 export function startChallenge(friend: { uid: string; name: string }) {
   try {

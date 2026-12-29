@@ -73,10 +73,6 @@ export default function App() {
     return acc;
   };
 
-  // 用 Google 登入的人：讓後端記下排行榜名字（Gmail 的 @ 前面那段）
-  useEffect(() => {
-    if (backend && account && !account.guest) void backend.call('profile').catch(() => {});
-  }, [backend, account?.uid, account?.guest]);
   const signOut = async () => {
     if (!backend?.signOut) return;
     applyAccount(await backend.signOut());

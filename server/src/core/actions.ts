@@ -5,7 +5,7 @@ import {
   withoutDetail,
   settingsSummary,
   applyResult,
-  nameFromEmail,
+  accountNickname,
   normalizeShowcase,
   normalizeStats,
   popularGames,
@@ -57,6 +57,7 @@ import {
   type Rng,
 } from '@planehunt/shared';
 import type { GameStore } from '../store/types.js';
+import { ensureProfile, fallbackName, parseFriendCode, safeStats } from './profile.js';
 import { decodeAvatar } from './avatar.js';
 import { withExclusive } from './exclusive.js';
 import { MODE_TITLE } from './invite.js';
@@ -66,7 +67,7 @@ export interface ActionDeps {
   store: GameStore;
   /** 用來驗證「另一個身分」的 token（merge 動作）；沒有提供時 merge 無法使用 */
   auth?: Authenticator;
-  /** 呼叫者的身分（含 Google Email），排行榜名字用 */
+  /** 呼叫者的登入身分 */
   me?: Identity;
   now?: () => number;
   rng?: Rng;
@@ -114,6 +115,7 @@ export const ACTIONS = [
   'merge',
   'say',
   'profile',
+  'setNickname',
   'leaderboard',
   'showcase',
   'stats',
@@ -199,17 +201,10 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
     }
   };
 
-  /** 用 Google 登入的人：記下排行榜名字（Gmail 的 @ 前面那段） */
-  const syncProfile = async (): Promise<PlayerStats> => {
-    const me = deps.me;
-    const cur = await store.getStats(uid);
-    if (!me?.google) return normalizeStats(cur);
-    const name = nameFromEmail(me.email);
-    if (cur?.google && cur.name === name) return cur;
-    return store.updateStats(uid, (s) => ({ ...normalizeStats(s), google: true, name }));
-  };
+  const syncProfile = async () => deps.me?.google
+    ? ensureProfile(store, uid)
+    : safeStats(uid, await store.getStats(uid));
 
-  /** 開房、加入房間前：順便記下排行榜名字，回傳自己的頭貼（失敗也不影響開房） */
   const enter = async (): Promise<string | null> => {
     try {
       return (await syncProfile()).avatar;
@@ -225,11 +220,10 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
     return { avatar };
   };
 
-  /** 好友功能要用 Google 登入（訪客沒有固定身分）；回傳自己的 ID（排行榜名字） */
-  const requireGoogle = async (): Promise<{ uid: string; name: string }> => {
+  const requireGoogle = async () => {
+    if (!deps.me?.google) throw new GameError('NOT_SIGNED_IN', '請先登入 Google');
     const s = await syncProfile();
-    if (!deps.me?.google || !s.name) throw new GameError('NOT_SIGNED_IN', '登入 Google 才能使用好友功能');
-    return { uid, name: s.name };
+    return { uid, name: s.name!, friendCode: s.friendCode!, hasNickname: s.hasNickname };
   };
 
   /** 好友的 uid 要是乾淨的字串（不能是任意路徑） */
@@ -257,19 +251,20 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
   };
 
   /** 前端好友頁要的資料：好友清單（含線上狀態）、申請、邀請 */
-  const socialView = async (me: { uid: string; name: string } | null, s: SocialDoc): Promise<SocialView> => {
+  const socialView = async (me: SocialView['me'], s: SocialDoc): Promise<SocialView> => {
     const t = now();
     const ids = Object.keys(s.friends);
     const presence = await presenceOf([...ids, ...Object.keys(s.incoming), ...Object.keys(s.outgoing)]);
+    const nameOf = (id: string) => presence[id]?.nickname ?? fallbackName(id);
     const avatarOf = (id: string) => presence[id]?.avatar ?? null;
-    const requests = (m: SocialDoc['incoming']) => Object.entries(m).map(([id, v]) => ({ uid: id, name: v.name, avatar: avatarOf(id), at: v.at }));
+    const requests = (m: SocialDoc['incoming']) => Object.entries(m).map(([id, v]) => ({ uid: id, name: nameOf(id), avatar: avatarOf(id), at: v.at }));
     const order = { playing: 1, online: 0, offline: 2 } as const;
     return {
       me,
       friends: ids
         .map((id) => ({
           uid: id,
-          name: s.friends[id].name,
+          name: nameOf(id),
           avatar: avatarOf(id),
           since: s.friends[id].at,
           state: onlineState(presence[id], t),
@@ -279,7 +274,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
         .sort((a, b) => order[a.state] - order[b.state] || (b.lastSeen ?? 0) - (a.lastSeen ?? 0) || a.name.localeCompare(b.name)),
       incoming: requests(s.incoming),
       outgoing: requests(s.outgoing),
-      invites: liveInvites(s, t),
+      invites: liveInvites(s, t).map((i) => ({ ...i, fromName: nameOf(i.from) })),
     };
   };
 
@@ -300,15 +295,11 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
 
     case 'friendAdd': {
       const me = await requireGoogle();
-      // 可以貼整個 Gmail，只取 @ 前面那段；先照原樣找，找不到再用小寫找（Gmail 不分大小寫）
-      const name = String(body.name ?? '')
-        .trim()
-        .replace(/@.*$/, '')
-        .slice(0, 30);
-      if (!name) throw new GameError('BAD_REQUEST', '請輸入朋友的 ID');
-      if (name.toLowerCase() === me.name.toLowerCase()) throw new GameError('BAD_REQUEST', '這是你自己的 ID');
-      const them = (await store.findPlayerByName(name)) ?? (await store.findPlayerByName(name.toLowerCase()));
-      if (!them) throw new GameError('NOT_FOUND', `找不到 ID 是「${name}」的玩家；對方要先用 Google 登入過一次`);
+      const code = parseFriendCode(body.code);
+      if (me.friendCode === code) throw new GameError('BAD_REQUEST', '這是你自己的好友碼');
+      const other = await store.findPlayerByCode(code);
+      if (!other) throw new GameError('NOT_FOUND', '找不到這個好友碼，請確認後再試');
+      const them = { uid: other };
       let result = '';
       const next = await store.updateSocialPair(uid, them.uid, (a, b) => {
         const r = requestFriend(a, b, me, them, now());
@@ -322,7 +313,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
       const me = await requireGoogle();
       const other = friendUid(body.uid);
       const next = await store.updateSocialPair(uid, other, (a, b) => {
-        const them = { uid: other, name: a.incoming[other]?.name ?? '' };
+        const them = { uid: other };
         const r = respondFriend(a, b, me, them, body.accept === true, now());
         return { a: r.mine, b: r.theirs };
       });
@@ -334,7 +325,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
       const me = await requireGoogle();
       const other = friendUid(body.uid);
       const next = await store.updateSocialPair(uid, other, (a, b) => {
-        const r = removeFriend(a, b, me, { uid: other, name: '' }, now());
+        const r = removeFriend(a, b, me, { uid: other }, now());
         return { a: r.mine, b: r.theirs };
       });
       return { social: await socialView(me, next.a) };
@@ -342,7 +333,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
 
     case 'invite': {
       // 邀請好友進我的房間（還在等人的房間才能邀請）
-      const me = await requireGoogle();
+      await requireGoogle();
       const other = friendUid(body.uid);
       const id = normalizeRoomCode(body.gameId);
       const rec = await store.get(id);
@@ -359,7 +350,6 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
           {
             id: `${id}-${uid.slice(0, 8)}-${now().toString(36)}`,
             from: uid,
-            fromName: me.name,
             gameId: id,
             game: MODE_TITLE[g.settings.mode],
             detail: settingsSummary(g.settings),
@@ -550,14 +540,20 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
     }
 
     case 'profile': {
-      // 登入 Google 後由前端呼叫一次：讓自己出現在排行榜上
       const s = await syncProfile();
-      return { google: s.google, name: s.name };
+      return { google: s.google, name: s.name, hasNickname: s.hasNickname, friendCode: s.friendCode };
+    }
+
+    case 'setNickname': {
+      const me = await requireGoogle();
+      const name = accountNickname(body.name);
+      await store.updateStats(uid, (s) => ({ ...normalizeStats(s), name, hasNickname: true }));
+      return { ...me, name, hasNickname: true };
     }
 
     case 'stats': {
       // 自己的戰績與獎牌（獎牌收藏、這局拿到哪些新獎牌）
-      const s = withExclusive(uid, normalizeStats(await store.getStats(uid)));
+      const s = withExclusive(uid, safeStats(uid, await store.getStats(uid)));
       return { stats: publicStats(s) };
     }
 
@@ -583,7 +579,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
         store.listRankedPlayers(),
         store.getPlays().catch(() => ({})), // 讀不到熱門遊戲，排行榜還是要看得到
       ]);
-      const players = ranked.map((p) => ({ ...p, stats: withExclusive(p.uid, p.stats) }));
+      const players = ranked.map((p) => ({ ...p, stats: withExclusive(p.uid, safeStats(p.uid, p.stats)) }));
       const boards = Object.fromEntries(
         (['all', ...ALL_MODES] as const).map((scope) => [scope, rankPlayers(players, scope, uid)]),
       );
@@ -598,7 +594,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
         const stats = normalizeStats(cur);
         return { ...stats, showcase: normalizeShowcase(body.medals, withExclusive(uid, stats)) };
       });
-      return { stats: publicStats(withExclusive(uid, s)) };
+      return { stats: publicStats(withExclusive(uid, safeStats(uid, s))) };
     }
 
     case 'say': {
@@ -641,7 +637,7 @@ export async function runAction(deps: ActionDeps, uid: string, action: ActionNam
 
 /** 給前端看的戰績：對手 uid 只回傳人數 */
 function publicStats(s: PlayerStats) {
-  const { opponents, ...rest } = normalizeStats(s);
+  const { opponents, friendCode: _code, ...rest } = normalizeStats(s);
   return { ...rest, opponentCount: opponents.length };
 }
 

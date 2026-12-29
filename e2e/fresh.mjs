@@ -1,6 +1,6 @@
 // 端對端實測（新版介面）：規則和連線由 play.mjs 測過了，這裡測新版自己的畫面——
 // 風格切換、首頁直接選遊戲與輸入房號、下方選單、對局工具列、固定在旁邊的聊天、每一頁手機版不會左右滑動。
-import { BASE, clickCell, cellPoint, myPlanes, openBrowser, setNick, shot, shotAll, step, tapCell, watchErrors } from './helpers.mjs';
+import { BASE, setAccountNick, clickCell, cellPoint, myPlanes, openBrowser, setNick, shot, shotAll, step, tapCell, watchErrors } from './helpers.mjs';
 
 const browser = await openBrowser();
 const ctxA = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -235,6 +235,7 @@ try {
   const mine = A.getByRole('dialog', { name: '我的' });
   await mine.getByText('登入後可以上傳照片').waitFor();
   await mine.getByRole('button', { name: /登入/ }).click();
+  await setAccountNick(A, '小隊長');
   await mine.getByRole('button', { name: '上傳照片' }).waitFor();
   const picker = A.getByLabel('選頭貼照片');
   await picker.setInputFiles({ name: 'x.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a photo') });
@@ -279,14 +280,14 @@ try {
   };
   const tag = Date.now().toString(36);
   const [star, pal] = ['star', 'pal'].map((n) => ({ token: `e2e-${n}-${tag}-token`, name: n, email: `${n}.${tag}@gmail.com` }));
-  await api(star, 'profile');
-  await api(pal, 'profile');
+  await api(star, 'setNickname', { name: '明星特務' });
+  const { friendCode } = await api(pal, 'setNickname', { name: '夥伴特務' });
   const jpeg = await seen.evaluate(async (img) => {
     const bytes = new Uint8Array(await (await fetch(img.src)).arrayBuffer());
     return btoa(String.fromCharCode(...bytes));
   });
   await api(star, 'avatar', { image: jpeg });
-  await api(star, 'friendAdd', { name: `pal.${tag}` });
+  await api(star, 'friendAdd', { code: friendCode });
   await api(pal, 'friendRespond', { uid: (await api(star, 'whoami')).uid, accept: true });
   for (let i = 0; i < 3; i++) {
     const { game } = await api(star, 'create', { name: '明星', settings: { mode: 'ab', digits: 3 } });
@@ -328,12 +329,12 @@ try {
   await tabs.getByText('玩家').click();
   await S.locator('.lb-row.is-me').waitFor();
   await S.goto(`${BASE}#/friends`);
-  const palRow = S.locator('.friend-row', { hasText: `pal.${tag}` });
+  const palRow = S.locator('.friend-row', { hasText: '夥伴特務' });
   await palRow.locator('.avatar svg').waitFor();
   must((await palRow.locator('.avatar img').count()) === 0, '沒上傳的朋友要是小動物');
   await S.context().close();
   const P = await openAs(pal, '/friends');
-  await P.locator('.friend-row', { hasText: `star.${tag}` }).locator('.avatar img').waitFor();
+  await P.locator('.friend-row', { hasText: '明星特務' }).locator('.avatar img').waitFor();
   await fits(P, '好友');
   await shot(P, 'n09f-avatar-friends');
   await P.context().close();

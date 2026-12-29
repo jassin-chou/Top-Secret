@@ -15,12 +15,14 @@ import { AvatarRow } from '../avatar/AvatarRow';
 import { Icon } from '../Icon';
 import { Logo } from '../Logo';
 import { Modal } from '../Modal';
+import { useSocial } from '../../lib/social';
 import { useNickname } from '../Nickname';
 import { VersionLink } from '../version/VersionLink';
 
 type Props = Pick<LobbyProps, 'account' | 'onSignIn' | 'onSignOut'> & { stats: MyStats | null };
 
 export function PlayerCard({ account, onSignIn, onSignOut, stats }: Props) {
+  const { view, editNickname } = useSocial();
   const { name, ask } = useNickname();
   const { theme, setPicking } = useTheme();
   const [avatar, setAvatar] = useMyAvatar(account?.uid, stats);
@@ -73,7 +75,7 @@ export function PlayerCard({ account, onSignIn, onSignOut, stats }: Props) {
       <Modal open={open} title="我的" className="me-modal" onClose={() => setOpen(false)}>
         {account && <AvatarRow account={account} avatar={avatar} onChange={setAvatar} />}
         <div className="me-row">
-          <span className="me-label">暱稱</span>
+          <span className="me-label">房間暱稱</span>
           <span className="me-value">{name || '還沒取'}</span>
           <button
             type="button"
@@ -86,6 +88,13 @@ export function PlayerCard({ account, onSignIn, onSignOut, stats }: Props) {
             {name ? '改暱稱' : '取暱稱'}
           </button>
         </div>
+        {view?.me && (
+          <div className="me-row">
+            <span className="me-label">帳號暱稱</span>
+            <span className="me-value">{view.me.name}</span>
+            <button type="button" className="btn btn--outline btn--small" onClick={editNickname}>修改</button>
+          </div>
+        )}
         {account && <AccountRow account={account} onSignIn={onSignIn} onSignOut={onSignOut} />}
         <div className="me-row">
           <span className="me-label">外觀</span>

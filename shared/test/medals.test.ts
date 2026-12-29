@@ -4,7 +4,6 @@ import {
   applyResult,
   emptyStats,
   medalBook,
-  nameFromEmail,
   rankPlayers,
   sortMedals,
   tierName,
@@ -158,7 +157,6 @@ test('leaderboard: Google players with enough games, best win rate first', () =>
   }
   // 沒玩過的玩法（終極密碼、珠璣妙算）不會出現在那個玩法的榜上
   assert.equal(rankPlayers([{ uid: 'm', stats: mixed }], 'range', null).length, 0);
-  assert.equal(nameFromEmail('jassin.chou@gmail.com'), 'jassin.chou');
   assert.deepEqual(sortMedals(['first_win', 'nope', 'bot_master']), ['bot_master', 'first_win']);
 });
 

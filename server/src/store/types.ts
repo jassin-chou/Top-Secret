@@ -42,8 +42,9 @@ export interface GameStore {
   getPlays(): Promise<PlayLog>;
 
   // ---- 好友 ----
-  /** 用排行榜名字（Gmail 的 @ 前面那段）找人；找不到回傳 null */
-  findPlayerByName(name: string): Promise<{ uid: string; name: string } | null>;
+  /** 同一筆交易保留好友碼並建立帳號，已經有碼就沿用；撞碼回傳 null。 */
+  claimProfile(uid: string, code: string, fallback: string): Promise<PlayerStats | null>;
+  findPlayerByCode(code: string): Promise<string | null>;
   getSocial(uid: string): Promise<SocialDoc>;
   /** 原子性地同時更新兩個人的社交文件（加好友、刪好友都要兩邊一起改） */
   updateSocialPair(

@@ -5,18 +5,29 @@
  */
 import { GameError } from './errors.js';
 
+export function accountNickname(value: unknown): string {
+  const name = typeof value === 'string' ? value.normalize('NFC').trim().replace(/ +/g, ' ') : '';
+  if (/[@＠\p{Cc}\p{Cf}]/u.test(name)) throw new GameError('BAD_REQUEST', '暱稱不能包含 @、換行或隱藏字元');
+  const length = [...name].length;
+  if (length < 2 || length > 12 || !/[\p{L}\p{N}\p{S}]/u.test(name)) {
+    throw new GameError('BAD_REQUEST', '請輸入 2～12 字的暱稱，至少包含一個文字、數字或符號');
+  }
+  return name;
+}
+
 export interface FriendEntry {
-  /** 好友的 ID（排行榜名字） */
-  name: string;
   /** 什麼時候成為好友／送出申請 */
   at: number;
 }
 
 /** 好友傳來的遊戲邀請 */
-export interface GameInvite {
+export interface GameInvite extends StoredInvite {
+  fromName: string;
+}
+
+interface StoredInvite {
   id: string;
   from: string;
-  fromName: string;
   gameId: string;
   /** 邀請的玩法名稱，例如「跳棋」 */
   game: string;
@@ -31,7 +42,7 @@ export interface SocialDoc {
   incoming: Record<string, FriendEntry>;
   /** 我送出、對方還沒回覆的好友申請 */
   outgoing: Record<string, FriendEntry>;
-  invites: GameInvite[];
+  invites: StoredInvite[];
   updatedAt: number;
 }
 
@@ -56,7 +67,7 @@ export function normalizeSocial(raw: unknown): SocialDoc {
   const map = (m: unknown): Record<string, FriendEntry> => {
     const out: Record<string, FriendEntry> = {};
     for (const [k, v] of Object.entries((m ?? {}) as Record<string, Partial<FriendEntry>>)) {
-      if (typeof v?.name === 'string' && typeof v.at === 'number') out[k] = { name: v.name, at: v.at };
+      if (typeof v?.at === 'number') out[k] = { at: v.at };
     }
     return out;
   };
@@ -64,19 +75,20 @@ export function normalizeSocial(raw: unknown): SocialDoc {
     friends: map(o.friends),
     incoming: map(o.incoming),
     outgoing: map(o.outgoing),
-    invites: Array.isArray(o.invites) ? o.invites.filter((i) => i && typeof i.id === 'string') : [],
+    invites: Array.isArray(o.invites) ? o.invites
+      .filter((i) => i && typeof i.id === 'string' && typeof i.from === 'string')
+      .map(({ id, from, gameId, game, detail, at }) => ({ id, from, gameId, game, detail, at })) : [],
     updatedAt: typeof o.updatedAt === 'number' ? o.updatedAt : 0,
   };
 }
 
 /** 拿掉過期的邀請 */
-export function liveInvites(s: SocialDoc, now: number): GameInvite[] {
+export function liveInvites(s: SocialDoc, now: number): StoredInvite[] {
   return s.invites.filter((i) => now - i.at < INVITE_TTL_MS);
 }
 
 export interface Person {
   uid: string;
-  name: string;
 }
 
 /**
@@ -101,8 +113,8 @@ export function requestFriend(
   if (Object.keys(a.friends).length >= MAX_FRIENDS) throw new GameError('BAD_REQUEST', `好友最多 ${MAX_FRIENDS} 位`);
   if (Object.keys(b.incoming).length >= MAX_PENDING) throw new GameError('BAD_REQUEST', '對方還有太多好友申請沒處理，晚點再試');
   if (Object.keys(a.outgoing).length >= MAX_PENDING) throw new GameError('BAD_REQUEST', '你送出的申請太多了，先等對方回覆');
-  a.outgoing[them.uid] = { name: them.name, at: now };
-  b.incoming[me.uid] = { name: me.name, at: now };
+  a.outgoing[them.uid] = { at: now };
+  b.incoming[me.uid] = { at: now };
   a.updatedAt = b.updatedAt = now;
   return { mine: a, theirs: b, result: 'sent' };
 }
@@ -147,7 +159,7 @@ export function removeFriend(mine: SocialDoc, theirs: SocialDoc, me: Person, the
 }
 
 /** 把遊戲邀請放進對方的社交文件（同一個人同一間房間只留一則） */
-export function addInvite(theirs: SocialDoc, invite: GameInvite, now: number): SocialDoc {
+export function addInvite(theirs: SocialDoc, invite: StoredInvite, now: number): SocialDoc {
   const b = clone(theirs);
   if (!b.friends[invite.from]) throw new GameError('BAD_REQUEST', '只能邀請好友');
   b.invites = [invite, ...liveInvites(b, now).filter((i) => !(i.from === invite.from && i.gameId === invite.gameId))].slice(
@@ -170,8 +182,8 @@ function befriend(a: SocialDoc, b: SocialDoc, me: Person, them: Person, now: num
   delete a.outgoing[them.uid];
   delete b.incoming[me.uid];
   delete b.outgoing[me.uid];
-  a.friends[them.uid] = { name: them.name, at: now };
-  b.friends[me.uid] = { name: me.name, at: now };
+  a.friends[them.uid] = { at: now };
+  b.friends[me.uid] = { at: now };
 }
 
 function clone(s: SocialDoc): SocialDoc {
@@ -180,6 +192,7 @@ function clone(s: SocialDoc): SocialDoc {
 
 /** 好友清單會一直重新讀的東西，放在同一份文件裡，一位好友只要讀一次 */
 export interface Presence {
+  nickname?: string;
   lastSeen?: number;
   /** 正在對戰（自己回報的：在房間裡、而且遊戲已經開始） */
   playing?: boolean;
@@ -213,7 +226,7 @@ export interface FriendView {
 }
 
 export interface SocialView {
-  me: { uid: string; name: string } | null;
+  me: { uid: string; name: string; friendCode: string; hasNickname: boolean } | null;
   friends: FriendView[];
   incoming: RequestView[];
   outgoing: RequestView[];

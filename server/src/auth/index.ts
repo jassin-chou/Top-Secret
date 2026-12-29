@@ -4,7 +4,7 @@ import { GameError } from '@planehunt/shared';
 /** 驗證後知道的身分 */
 export interface Identity {
   uid: string;
-  /** 用 Google 登入時的 Email（排行榜名字用它的 @ 前面那段） */
+  /** 登入身分的 Email，僅供驗證 */
   email: string | null;
   google: boolean;
 }

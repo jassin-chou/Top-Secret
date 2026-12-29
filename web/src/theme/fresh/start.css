@@ -311,7 +311,7 @@
 
   .me-row {
     display: grid;
-    grid-template-columns: 3em minmax(0, 1fr) auto;
+    grid-template-columns: 3.8em minmax(0, 1fr) auto;
     align-items: center;
     gap: 10px;
     min-height: 44px;

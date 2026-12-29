@@ -349,6 +349,8 @@ test('leaderboard: Google players, games against people only, medals', async () 
   const bob = client('token-bob-bob-bob-bob-b|bob@gmail.com');
   const guest = client('token-guest-lb-guest-lb');
 
+  await amy('setNickname', { name: '特務小艾' });
+  await bob('setNickname', { name: '特務小鮑' });
   // 三局幾A幾B：Amy 贏兩局、Bob 贏一局
   const gameIds: string[] = [];
   for (const winner of [amy, amy, bob]) {
@@ -377,8 +379,8 @@ test('leaderboard: Google players, games against people only, medals', async () 
   assert.deepEqual(
     lb.boards.all.map((r) => [r.name, r.wins, r.games, r.rate, r.me]),
     [
-      ['amy.lin', 2, 3, 67, true],
-      ['bob', 1, 3, 33, false],
+      ['特務小艾', 2, 3, 67, true],
+      ['特務小鮑', 1, 3, 33, false],
     ],
   );
   assert.equal(lb.boards.plane.length, 0);
@@ -388,7 +390,8 @@ test('leaderboard: Google players, games against people only, medals', async () 
   // 名字後面預設只顯示最稀有的 4 面，其餘算在 more
   assert.deepEqual(lb.boards.all[0].medals, sortMedals(Object.keys(lb.me.medals)).slice(0, 4));
   assert.equal(lb.boards.all[0].medals.length + lb.boards.all[0].more, Object.keys(lb.me.medals).length);
-  assert.equal(lb.me.name, 'amy.lin');
+  assert.equal(lb.me.name, '特務小艾');
+  assert.doesNotMatch(JSON.stringify(lb), /amy\.lin|friendCode/);
 
   const mine = await bob<{ stats: { games: number; medals: Record<string, { game: string }>; opponentCount: number } }>('stats');
   assert.equal(mine.stats.games, 3);
@@ -677,26 +680,27 @@ test('friends: request, accept, presence, invite to a room, head-to-head history
   const ann = client('token-friend-ann-ann-ann|ann.friendtest@gmail.com');
   const bob = client('token-friend-bob-bob-bob|bob.friendtest@gmail.com');
   const guest = client('token-friend-guest-guest');
-  await ann('profile');
-  await bob('profile');
+  const annProfile = await ann<{ friendCode: string }>('setNickname', { name: '小安' });
+  const bobProfile = await bob<{ friendCode: string }>('setNickname', { name: '小安' });
+  assert.notEqual(annProfile.friendCode, bobProfile.friendCode);
 
   // 訪客：不能加好友，好友清單是空的
   const g0 = await guest<Social>('social');
   assert.equal(g0.me, null);
-  await assert.rejects(guest('friendAdd', { name: 'bob.friendtest' }), { code: 'NOT_SIGNED_IN' });
-
-  await assert.rejects(ann('friendAdd', { name: 'nobody-here' }), { code: 'NOT_FOUND' });
-  await assert.rejects(ann('friendAdd', { name: 'ann.friendtest' }), /自己/);
-  // 貼整個 Gmail 也可以，大小寫不分
-  const sent = await ann<{ result: string; social: Social }>('friendAdd', { name: 'Bob.FriendTest@gmail.com' });
+  await assert.rejects(guest('friendAdd', { code: bobProfile.friendCode }), { code: 'NOT_SIGNED_IN' });
+  await assert.rejects(guest('setNickname', { name: '訪客' }), { code: 'NOT_SIGNED_IN' });
+  await assert.rejects(ann('friendAdd', { name: 'bob.friendtest' }), { code: 'BAD_REQUEST' });
+  await assert.rejects(ann('friendAdd', { code: 'bob.friendtest@gmail.com' }), { code: 'BAD_REQUEST' });
+  await assert.rejects(ann('friendAdd', { code: annProfile.friendCode }), /自己/);
+  const sent = await ann<{ result: string; social: Social }>('friendAdd', { code: '#' + bobProfile.friendCode.toLowerCase() });
   assert.equal(sent.result, 'sent');
-  assert.equal(sent.social.outgoing[0].name, 'bob.friendtest');
+  assert.equal(sent.social.outgoing[0].name, '小安');
   const bobView = await bob<Social>('social');
-  assert.equal(bobView.incoming[0].name, 'ann.friendtest');
+  assert.equal(bobView.incoming[0].name, '小安');
   const annUid = bobView.incoming[0].uid;
 
   const acc = await bob<{ social: Social }>('friendRespond', { uid: annUid, accept: true });
-  assert.equal(acc.social.friends[0].name, 'ann.friendtest');
+  assert.equal(acc.social.friends[0].name, '小安');
   assert.equal(acc.social.friends[0].state, 'offline');
 
   // ann 送心跳 → bob 看到她在線上
@@ -712,7 +716,13 @@ test('friends: request, accept, presence, invite to a room, head-to-head history
   const inv = (await bob<Social>('social')).invites;
   assert.equal(inv.length, 1);
   assert.equal(inv[0].game, '幾A幾B');
-  assert.equal(inv[0].fromName, 'ann.friendtest');
+  assert.equal(inv[0].fromName, '小安');
+  const renamed = await ann<{ friendCode: string }>('setNickname', { name: '新名字' });
+  assert.equal(renamed.friendCode, annProfile.friendCode);
+  const updated = await bob<Social>('social');
+  assert.equal(updated.invites[0].fromName, '新名字');
+  assert.equal(updated.friends[0].name, '新名字');
+  assert.ok(!JSON.stringify(updated).includes(annProfile.friendCode));
   await bob('join', { gameId: room, name: '鮑' });
   await bob('inviteDismiss', { id: inv[0].id });
   assert.equal((await bob<Social>('social')).invites.length, 0);
@@ -802,11 +812,11 @@ test('頭貼：排行榜和好友清單看得到；換掉、刪掉也跟著變�
   const bob = client('token-avlist-bob-bob-bob|bob.avlist@gmail.com');
   const { uid: annUid } = await ann<{ uid: string }>('whoami');
   const { uid: bobUid } = await bob<{ uid: string }>('whoami');
-  await bob('profile');
+  const { friendCode } = await bob<{ friendCode: string }>('profile');
   const { avatar } = await ann<{ avatar: string }>('avatar', { image: fakeJpeg() });
 
   // 好友申請裡就看得到；沒上傳的人是 null
-  await ann('friendAdd', { name: 'bob.avlist' });
+  await ann('friendAdd', { code: friendCode });
   assert.deepEqual((await bob<Social>('social')).incoming.map((r) => [r.uid, r.avatar]), [[annUid, avatar]]);
   assert.deepEqual((await ann<Social>('social')).outgoing.map((r) => [r.uid, r.avatar]), [[bobUid, null]]);
 

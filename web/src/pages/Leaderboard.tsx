@@ -2,7 +2,7 @@
  * 排行榜與獎牌：#/leaderboard、#/medals
  * - 排行榜分成「玩家」和「熱門遊戲」（#/leaderboard/games）兩頁，一次只看一種
  * - 只計算跟真人的對戰；用 Google 登入、打滿 MIN_RANKED_GAMES 場才會上榜
- * - 名字是 Gmail 的 @ 前面那段，後面接著獎牌：
+ * - 顯示帳號暱稱，後面接著獎牌：
  *   固定最多顯示 4 面：登入的人可以自己挑，沒挑過就自動顯示最稀有的 4 面；
  *   沒顯示出來的獎牌用 +N 表示
  */
@@ -28,6 +28,7 @@ import { GameFilter } from '../components/GameFilter';
 import { PopularGames } from '../components/popular/PopularGames';
 import type { LeaderRowView, MyStats } from '../lib/api';
 import { ALL_MODES, MODE_NAME } from '../lib/modes';
+import { useSocial } from '../lib/social';
 import { useTheme } from '../theme/theme';
 
 interface Props {
@@ -73,6 +74,7 @@ function when(ts: number) {
 }
 
 export function LeaderboardPage({ page, games, backend, account, onSignIn }: Props) {
+  const { view, editNickname } = useSocial();
   const onePage = useTheme().theme === 'classic';
   const showRank = onePage || page === 'leaderboard';
   const showMedals = page === 'medals' || (onePage && !games);
@@ -159,9 +161,16 @@ export function LeaderboardPage({ page, games, backend, account, onSignIn }: Pro
             <div className="account-card account-card--guest">
               <div>
                 <h2>登入 Google 才會上榜</h2>
-                <p>排行榜上的名字會用你 Gmail 的 @ 前面那段。訪客打的局，登入後也會一起算進去。</p>
+                <p>排行榜會顯示你自訂的帳號暱稱。訪客打的局，登入後也會一起算進去。</p>
               </div>
               <GoogleButton onSignIn={onSignIn} />
+            </div>
+          )}
+
+          {!guest && view?.me && (
+            <div className="account-name-row">
+              <span>帳號暱稱　<strong>{view.me.name}</strong></span>
+              <button type="button" className="btn btn--outline btn--small" onClick={editNickname}>修改帳號暱稱</button>
             </div>
           )}
 
@@ -187,7 +196,7 @@ export function LeaderboardPage({ page, games, backend, account, onSignIn }: Pro
                   <ListAvatar id={r.uid} photo={r.avatar} />
                   <span className="lb-who">
                     <span className="lb-name">
-                      {r.name}
+                      {r.me && view?.me ? view.me.name : r.name}
                       {r.me && <span className="lb-you">你</span>}
                     </span>
                     <MedalStrip ids={r.medals} more={r.more} />
@@ -221,7 +230,7 @@ export function LeaderboardPage({ page, games, backend, account, onSignIn }: Pro
             me &&
             (picking ? (
               <ShowcaseEditor
-                name={me.name ?? '你'}
+                name={view?.me?.name ?? me.name ?? '你'}
                 picked={picked}
                 busy={saving}
                 onRemove={(id) => setPicked(picked.filter((p) => p !== id))}
@@ -233,7 +242,7 @@ export function LeaderboardPage({ page, games, backend, account, onSignIn }: Pro
               <div className="showcase-now">
                 <span className="showcase-now-label">排行榜上顯示</span>
                 <span className="showcase-now-medals">
-                  <span className="lb-name">{me.name}</span>
+                  <span className="lb-name">{view?.me?.name ?? me.name}</span>
                   <MedalStrip ids={shownMedals(me).medals} more={shownMedals(me).more} />
                 </span>
                 <span className="muted">

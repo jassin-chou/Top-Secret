@@ -26,7 +26,9 @@ export interface EarnedMedal {
 }
 
 export interface PlayerStats {
-  /** 排行榜上的名字：Gmail 的 @ 前面那段；訪客是 null */
+  /** 帳號暱稱，舊版 name 是信箱前綴，沒有設定標記時不能顯示。 */
+  hasNickname: boolean;
+  friendCode: string | null;
   name: string | null;
   google: boolean;
   /** 自己上傳的頭貼（代號，見 avatar.ts）；沒有是 null */
@@ -66,6 +68,8 @@ const everyMode = (of: (m: GameMode) => ModeRecord) => Object.fromEntries(ALL_MO
 
 export function emptyStats(): PlayerStats {
   return {
+    hasNickname: false,
+    friendCode: null,
     name: null,
     google: false,
     avatar: null,
@@ -98,12 +102,6 @@ export function normalizeStats(raw: Partial<PlayerStats> | null | undefined): Pl
     showcase: Array.isArray(raw.showcase) ? raw.showcase : null,
     recent: raw.recent ?? [],
   };
-}
-
-/** Gmail 的 @ 前面那段，當排行榜名字 */
-export function nameFromEmail(email: string | null | undefined): string | null {
-  const prefix = email?.split('@')[0]?.trim();
-  return prefix ? prefix.slice(0, 30) : null;
 }
 
 // ---------------------------------------------------------------------------

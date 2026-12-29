@@ -16,6 +16,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.9.0',
+    date: '2026-12-29',
+    notes: [
+      '排行榜和好友名單改用帳號暱稱，不再顯示信箱前綴。房間裡仍可另外取名',
+      '到好友頁複製自己的 6 碼好友碼，改名後仍可用同一組碼加好友',
+    ],
+  },
+  {
     version: '2.8.1',
     date: '2026-12-29',
     notes: [

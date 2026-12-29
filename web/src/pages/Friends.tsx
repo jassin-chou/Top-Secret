@@ -1,6 +1,6 @@
 /**
  * 好友：#/friends
- *   - 自己的 ID（朋友用它加你）、輸入朋友的 ID 送出申請
+ *   - 自己的好友碼（朋友用它加你）、輸入朋友的好友碼送出申請
  *   - 收到的好友申請、遊戲邀請
  *   - 好友清單：線上狀態、挑戰、看跟他的對戰紀錄、刪除
  * 要用 Google 登入才能用（訪客沒有固定身分）。
@@ -24,8 +24,8 @@ interface Props {
 
 export function FriendsPage({ backend, account, onSignIn, navigate }: Props) {
   const toast = useToast();
-  const { view, apply } = useSocial({ live: true });
-  const [name, setName] = useState('');
+  const { view, apply, editNickname } = useSocial({ live: true });
+  const [code, setCode] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const guest = !account || account.guest;
 
@@ -45,10 +45,10 @@ export function FriendsPage({ backend, account, onSignIn, navigate }: Props) {
 
   const add = (e: FormEvent) => {
     e.preventDefault();
-    const id = name.trim();
+    const id = code.trim();
     if (!id) return;
-    void run('add', 'friendAdd', { name: id }, (r) => {
-      setName('');
+    void run('add', 'friendAdd', { code: id }, (r) => {
+      setCode('');
       if (r.result === 'accepted') toast('對方也申請過你，你們已經是好友了', 'info');
       else if (r.result === 'already') toast('你們已經是好友了', 'info');
       else toast('已送出好友申請，等對方接受', 'info');
@@ -69,7 +69,7 @@ export function FriendsPage({ backend, account, onSignIn, navigate }: Props) {
         <div className="account-card account-card--guest">
           <div>
             <h2>登入 Google 才能加好友</h2>
-            <p>登入後會有一個自己的 ID（Gmail 的 @ 前面那段），朋友輸入它就能加你。成為好友之後可以看到對方在不在線上、直接邀請他來玩，不用再傳連結。</p>
+            <p>登入後會有一個自己的好友碼，朋友輸入它就能加你。成為好友之後可以看到對方在不在線上、直接邀請他來玩，不用再傳連結。</p>
           </div>
           <GoogleButton onSignIn={onSignIn} />
         </div>
@@ -77,12 +77,13 @@ export function FriendsPage({ backend, account, onSignIn, navigate }: Props) {
     );
   }
 
-  if (!view) return <p className="loading">讀取好友中…</p>;
+  if (!view?.me) return <p className="loading">讀取好友中…</p>;
 
+  const myCode = `#${view.me.friendCode}`;
   const copyId = async () => {
     try {
-      await navigator.clipboard.writeText(view.me?.name ?? '');
-      toast('已複製你的 ID', 'info');
+      await navigator.clipboard.writeText(myCode);
+      toast('已複製你的好友碼', 'info');
     } catch {
       toast('複製失敗，請自己選取文字複製');
     }
@@ -94,14 +95,21 @@ export function FriendsPage({ backend, account, onSignIn, navigate }: Props) {
         <h1 className="room-title">好友</h1>
       </header>
 
+      <div className="account-name-row">
+        <span>帳號暱稱　<strong>{view.me.name}</strong></span>
+        <button type="button" className="btn btn--outline btn--small" onClick={editNickname}>修改帳號暱稱</button>
+      </div>
+
       <div className="friends-top">
         <div className="my-id">
-          <p className="my-id-label">你的 ID</p>
-          <p className="my-id-value">{view.me?.name}</p>
-          <button type="button" className="btn btn--outline btn--small" onClick={copyId}>
-            複製 ID
-          </button>
-          <p className="hint">把它告訴朋友，對方在這頁輸入就能加你。</p>
+          <p className="my-id-label">你的好友碼</p>
+          <div className="friend-code-row">
+            <p className="my-id-value">{myCode}</p>
+            <button type="button" className="btn btn--outline btn--small" onClick={copyId}>
+              複製好友碼
+            </button>
+          </div>
+          <p className="hint">改暱稱後，好友碼也不會變。</p>
         </div>
 
         <form className="add-friend field" onSubmit={add}>
@@ -109,19 +117,18 @@ export function FriendsPage({ backend, account, onSignIn, navigate }: Props) {
           <div className="add-friend-row">
             <input
               id="friend-id"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="朋友的 ID（Gmail 的 @ 前面那段）"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="#A7K9X2"
               autoComplete="off"
-              autoCapitalize="none"
+              autoCapitalize="characters"
               spellCheck={false}
-              maxLength={60}
             />
-            <button type="submit" className="btn" disabled={!name.trim() || busy === 'add'}>
+            <button type="submit" className="btn" disabled={!code.trim() || busy === 'add'}>
               {busy === 'add' ? '送出中…' : '送出申請'}
             </button>
           </div>
-          <p className="hint">對方要先用 Google 登入過這個網站一次，才找得到。</p>
+          <p className="hint">輸入 6 碼，大小寫皆可，# 可省略。</p>
         </form>
       </div>
 
@@ -168,7 +175,7 @@ export function FriendsPage({ backend, account, onSignIn, navigate }: Props) {
       <section className="friends-section" aria-labelledby="friends-title">
         <h2 id="friends-title">我的好友{view.friends.length ? `（${view.friends.length}）` : ''}</h2>
         {view.friends.length === 0 ? (
-          <p className="muted">還沒有好友。在上面輸入朋友的 ID 送出申請，對方接受後就會出現在這裡。</p>
+          <p className="muted">還沒有好友。在上面輸入朋友的好友碼送出申請，對方接受後就會出現在這裡。</p>
         ) : (
           <ul className="friend-list">
             {view.friends.map((f) => (

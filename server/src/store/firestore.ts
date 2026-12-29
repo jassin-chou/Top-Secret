@@ -29,9 +29,10 @@ const KEEP_MS = 2 * 24 * 60 * 60 * 1000;
  *   games/{roomCode}/private/{uid}   該玩家的飛機位置（security rules 只允許本人讀取）
  *   users/{uid}/history/{entryId}    對戰紀錄（只透過後端讀寫）
  *   players/{uid}                    戰績、獎牌、排行榜名字（只透過後端讀寫）
+ *   friendCodes/{code}               好友碼對應的 uid（只透過後端讀寫）
  *   avatars/{uid}                    自己上傳的頭貼圖檔（只透過後端讀寫；瀏覽器從 /api/avatar/<代號> 拿圖）
  *   social/{uid}                     好友、好友申請、遊戲邀請（security rules 只允許本人讀取，前端即時監聽）
- *   presence/{uid}                   最後上線時間、頭貼代號（好友清單用，只透過後端讀寫）
+ *   presence/{uid}                   最後上線時間、帳號暱稱、頭貼代號（好友清單用，只透過後端讀寫）
  *   site/plays                       最近每天每種遊戲幾人次（熱門遊戲用，只透過後端讀寫）
  * 所有寫入都由後端以 Admin SDK 進行，前端沒有任何寫入權限。
  */
@@ -106,6 +107,9 @@ export class FirestoreStore implements GameStore {
     return this.db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const next = fn(snap.exists ? normalizeStats(snap.data() as PlayerStats) : null);
+      if (next.hasNickname && next.name && (!snap.get('hasNickname') || next.name !== snap.get('name'))) {
+        tx.set(this.db.collection('presence').doc(uid), { nickname: next.name }, { merge: true });
+      }
       tx.set(ref, next);
       return next;
     });
@@ -145,10 +149,24 @@ export class FirestoreStore implements GameStore {
     return (snap.data()?.days ?? {}) as PlayLog;
   }
 
-  async findPlayerByName(name: string): Promise<{ uid: string; name: string } | null> {
-    const snap = await this.db.collection('players').where('name', '==', name).limit(5).get();
-    const hit = snap.docs.find((d) => (d.data() as PlayerStats).google);
-    return hit ? { uid: hit.id, name } : null;
+  async claimProfile(uid: string, code: string, fallback: string) {
+    const player = this.playerRef(uid);
+    const index = this.db.collection('friendCodes').doc(code);
+    return this.db.runTransaction(async (tx) => {
+      const snap = await tx.get(player);
+      const current = normalizeStats(snap.data() as PlayerStats | undefined);
+      if (current.friendCode) return current;
+      if ((await tx.get(index)).exists) return null;
+      const next = { ...current, google: true, name: fallback, friendCode: code, hasNickname: false };
+      tx.create(index, { uid });
+      tx.set(player, next);
+      return next;
+    });
+  }
+
+  async findPlayerByCode(code: string): Promise<string | null> {
+    const snap = await this.db.collection('friendCodes').doc(code).get();
+    return snap.get('uid') ?? null;
   }
 
   private socialRef(uid: string) {
@@ -157,7 +175,9 @@ export class FirestoreStore implements GameStore {
 
   async getSocial(uid: string): Promise<SocialDoc> {
     const snap = await this.socialRef(uid).get();
-    return normalizeSocial(snap.exists ? snap.data() : null);
+    // 舊文件只在初次讀取時清理，交易內重新讀取以保留同時送達的好友申請。
+    if (snap.exists && snap.get('schema') !== 2) return this.updateSocial(uid, (s) => s);
+    return normalizeSocial(snap.data());
   }
 
   async updateSocial(uid: string, fn: (s: SocialDoc) => SocialDoc): Promise<SocialDoc> {
@@ -165,7 +185,7 @@ export class FirestoreStore implements GameStore {
     return this.db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const next = fn(normalizeSocial(snap.exists ? snap.data() : null));
-      tx.set(ref, next);
+      tx.set(ref, { ...next, schema: 2 });
       return next;
     });
   }
@@ -176,8 +196,8 @@ export class FirestoreStore implements GameStore {
     return this.db.runTransaction(async (tx) => {
       const [sa, sb] = await tx.getAll(ra, rb);
       const next = fn(normalizeSocial(sa.exists ? sa.data() : null), normalizeSocial(sb.exists ? sb.data() : null));
-      tx.set(ra, next.a);
-      tx.set(rb, next.b);
+      tx.set(ra, { ...next.a, schema: 2 });
+      tx.set(rb, { ...next.b, schema: 2 });
       return next;
     });
   }
